@@ -46,7 +46,10 @@ export default function HomeBanner({ banner: b, member, person, next, resume, pr
                 {text(b.highlight)}
                 {!member && (
                   <svg viewBox="0 0 360 19" preserveAspectRatio="none" aria-hidden="true">
-                    <path d="M2 16Q122 -11 354 8Q364 10 357 12Q140 6 6 19Z" fill="#f56839" />
+                    <path
+                      d="M2 16Q122 -11 354 8Q364 10 357 12Q140 6 6 19Z"
+                      fill="var(--color-tertiary)"
+                    />
                   </svg>
                 )}
               </span>

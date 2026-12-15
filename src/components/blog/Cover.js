@@ -1,18 +1,22 @@
 import Image from "next/image";
 
+const ink = "var(--color-night)";
+const paper = "white";
+const blue = "var(--color-brand)";
+const orange = "var(--color-tertiary)";
+const softBlue = "color-mix(in srgb, var(--color-brand) 30%, white)";
+const softOrange = "color-mix(in srgb, var(--color-tertiary) 40%, white)";
 const palettes = {
-  planner: ["#1645bb", "#98befe", "#ffc342"],
-  speech: ["#f7bd49", "#fff0c9", "#2355d2"],
-  notebook: ["#b7d2ff", "#4c79e8", "#ffd155"],
-  reading: ["#263a84", "#809fee", "#ffad86"],
-  map: ["#a2dccd", "#288c8f", "#ff835e"],
-  audio: ["#7659c8", "#c7bafd", "#ffcd59"],
-  cards: ["#ffb49a", "#ff745c", "#ffd064"],
-  mail: ["#b6d6f0", "#88aaf8", "#fa8956"],
-  timer: ["#2d837e", "#8ddac2", "#ffca55"],
+  planner: [blue, softBlue, orange],
+  speech: [orange, softOrange, blue],
+  notebook: [softBlue, blue, orange],
+  reading: [ink, softBlue, orange],
+  map: [softOrange, orange, blue],
+  audio: [blue, softBlue, orange],
+  cards: [softBlue, blue, orange],
+  mail: [softOrange, orange, blue],
+  timer: [ink, softBlue, orange],
 };
-const ink = "#102342",
-  paper = "#fffaf0";
 function Star({ x, y, r = 1, fill = paper }) {
   return (
     <path
@@ -42,9 +46,9 @@ function Pencil() {
       strokeLinejoin="round"
       strokeWidth={3.5}
     >
-      <rect x="-13" y="0" width="26" height="180" rx="7" fill="#ff8566" />
-      <path d="M-13 23H13V180L0 211-13 180Z" fill="#ffc13f" />
-      <path d="M-4 25V178" stroke="#fff2a5" strokeWidth="6" />
+      <rect x="-13" y="0" width="26" height="180" rx="7" fill={softOrange} />
+      <path d="M-13 23H13V180L0 211-13 180Z" fill={orange} />
+      <path d="M-4 25V178" stroke={softOrange} strokeWidth="6" />
       <path d="M-13 180H13L0 211Z" fill={paper} />
       <path d="M-4 201H4L0 211Z" fill={ink} />
       <path d="M-13 18H13V28H-13Z" fill={paper} />
@@ -123,7 +127,7 @@ function Motif({ art, tint, accent }) {
               stroke={ink}
               strokeWidth={4}
             />
-            <path d="M196 53V286" stroke="#ea7d78" strokeWidth={2} />
+            <path d="M196 53V286" stroke={orange} strokeWidth={2} />
             {Array.from({ length: 8 }, (_, i) => (
               <rect key={i} x={148} y={72 + i * 27} width="24" height="7" rx="4" fill={ink} />
             ))}
@@ -271,7 +275,7 @@ function Motif({ art, tint, accent }) {
             <Rules width={143} count={4} />
           </g>
           <path d="M143 134L280 217L417 134V280H143Z" fill={accent} />
-          <path d="M143 280L280 197L417 280Z" fill="#ffd071" />
+          <path d="M143 280L280 197L417 280Z" fill={softOrange} />
         </g>
       );
     default:

@@ -332,7 +332,7 @@ export default function Player({ initial, logged, instructions, classCode }) {
             >
               {q.passage.split(/(\[\d+\])/g).map((part, i) =>
                 part.match(/^\[\d+\]$/) && q.prompt.startsWith(part) ? (
-                  <mark className="rounded bg-amber-200 px-1 font-bold text-black" key={i}>
+                  <mark className="rounded bg-tertiary/25 px-1 font-bold text-primary" key={i}>
                     {part}
                   </mark>
                 ) : (

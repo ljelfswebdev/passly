@@ -21,15 +21,11 @@
     transform var(--transition-default),
     box-shadow var(--transition-default);
 }
-.btn-primary {
-  --btn: var(--color-navy);
-  --ink: white;
-  --hover: var(--color-brand);
-}
+.btn-primary,
 .btn-secondary {
   --btn: var(--color-brand);
   --ink: white;
-  --hover: var(--color-navy);
+  --hover: var(--brand-hover);
 }
 .btn-tertiary {
   --btn: var(--color-tertiary);
@@ -40,7 +36,7 @@
   --btn: var(--color-surface);
   --ink: var(--color-primary);
   --outline: var(--color-line);
-  --hover: var(--color-background);
+  --hover: var(--color-tint);
 }
 .btn-light-outline {
   --btn: rgb(255 255 255 / 4%);

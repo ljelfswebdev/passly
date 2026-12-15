@@ -1,25 +1,29 @@
 @theme {
   --color-brand: #2252bb;
-  --color-navy: #11284a;
-  --color-primary: #11284a;
-  --color-secondary: #2252bb;
-  --color-tertiary: #ffb553;
-  --color-background: #f5f7fb;
-  --color-surface: #ffffff;
-  --color-success: #08764b;
-  --color-error: #bd303b;
-  --color-muted: #50617b;
-  --color-line: #dbe3ef;
-  --color-tint: #eaf0ff;
-  --color-night: #091931;
-  --color-cloud: #dfe8fa;
-  --color-azure: #4286ff;
+  --color-tertiary: #ff693d;
+  --color-night: #191e27;
+  --color-primary: var(--color-night);
+  --color-navy: var(--color-night);
+  --color-secondary: var(--color-brand);
+  --color-azure: var(--color-secondary);
+  --color-background: #f6f7f9;
+  --color-surface: #fff;
+  --color-muted: #505968;
+  --color-line: #dce0e6;
+  --color-cloud: #e1e4e9;
+  --color-tint: color-mix(in srgb, var(--color-brand) 8%, var(--color-surface));
+  --color-success: #076744;
+  --color-error: #ae2735;
   --radius-panel: 1rem;
-  --shadow-panel: 0 6px 25px rgb(16 35 66 / 5%);
-  --shadow-lift: 0 12px 42px rgb(16 35 66 / 11%);
+  --shadow-panel: 0 6px 25px rgb(25 30 39 / 5%);
+  --shadow-lift: 0 12px 42px rgb(25 30 39 / 11%);
 }
 :root {
-  --field-line: color-mix(in srgb, var(--color-muted) 56%, white);
+  --field-line: color-mix(in srgb, var(--color-muted) 68%, var(--color-surface));
+  --brand-hover: color-mix(in srgb, var(--color-brand) 80%, var(--color-night));
+  --accent-tint: color-mix(in srgb, var(--color-tertiary) 18%, var(--color-surface));
+  --error-tint: color-mix(in srgb, var(--color-error) 8%, var(--color-surface));
+  --hero-paper: #fcf6eb;
   --container-width: 1400px;
   --container-gutter: clamp(20px, 5.6vw, 80px);
   --section-padding-small: clamp(24px, 3vw, 38px);
@@ -43,17 +47,17 @@
   --hero-shade: linear-gradient(
     90deg,
     var(--color-night) 0%,
-    rgb(9 25 49 / 92%) 17%,
-    rgb(9 25 49 / 70%) 38%,
-    rgb(9 25 49 / 12%) 64%,
+    rgb(25 30 39 / 92%) 17%,
+    rgb(25 30 39 / 70%) 38%,
+    rgb(25 30 39 / 12%) 64%,
     transparent 79%
   );
   --hero-mobile-shade: linear-gradient(
     to top,
     var(--color-night) 0%,
     var(--color-night) 49%,
-    rgb(9 25 49 / 96%) 57%,
-    rgb(9 25 49 / 10%) 78%,
+    rgb(25 30 39 / 96%) 57%,
+    rgb(25 30 39 / 10%) 78%,
     transparent 96%
   );
 }

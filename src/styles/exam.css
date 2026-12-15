@@ -1,6 +1,6 @@
 .exam-hero {
-  background: #fcf6eb;
-  color: #10294a;
+  background: var(--hero-paper);
+  color: var(--color-primary);
   overflow: hidden;
   isolation: isolate;
 }
@@ -25,7 +25,7 @@
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  color: #234fac;
+  color: var(--color-secondary);
   font-size: 0.82rem;
   font-weight: 820;
   letter-spacing: 0.115em;
@@ -43,7 +43,7 @@
   position: relative;
   display: block;
   width: fit-content;
-  color: #2253bc;
+  color: var(--color-secondary);
 }
 .exam-copy :is(h1, h2) svg {
   position: absolute;
@@ -58,7 +58,7 @@
 .exam-intro {
   margin: 1.7rem 0 1.8rem;
   font-size: clamp(1.05rem, 1.38vw, 1.23rem);
-  color: #3c4e65;
+  color: var(--color-muted);
   max-width: min(45ch, 92%);
   line-height: 1.53;
 }
@@ -67,16 +67,6 @@
   padding: 0.9rem clamp(0.85rem, 1.7vw, 1.6rem);
   border-radius: 0.85rem;
   font-size: clamp(0.92rem, 1.2vw, 1.06rem);
-}
-.exam-copy .btn-primary {
-  --btn: #142e54;
-  --hover: #2253bc;
-}
-.exam-copy .btn-primary-outline {
-  --btn: transparent;
-  --outline: #a4a6a8;
-  --ink: #142e54;
-  --hover: white;
 }
 .exam-benefits {
   display: flex;
@@ -92,7 +82,7 @@
   gap: 0.35rem;
 }
 .exam-benefits svg {
-  color: #127966;
+  color: var(--color-secondary);
   stroke-width: 3;
 }
 .exam-choice {
@@ -107,24 +97,9 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 [data-level] {
-  --paper: #ffead5;
-  --ink-level: #a1390e;
-  --accent: #d04c14;
-}
-[data-level="B1"] {
-  --paper: #ddebff;
-  --ink-level: #164caa;
-  --accent: #245cbd;
-}
-[data-level="B2"] {
-  --paper: #d6f3e7;
-  --ink-level: #07634d;
-  --accent: #0c805f;
-}
-[data-level="C1"] {
-  --paper: #eee4ff;
-  --ink-level: #6639a2;
-  --accent: #7743b5;
+  --paper: var(--color-tint);
+  --ink-level: var(--color-secondary);
+  --accent: var(--color-brand);
 }
 .exam-card {
   position: relative;
@@ -216,7 +191,7 @@
 }
 .exam-tabs a:is([aria-current], :hover) {
   color: white;
-  background: var(--ink-level, var(--color-brand));
+  background: var(--color-brand);
 }
 .exam-link {
   display: flex;

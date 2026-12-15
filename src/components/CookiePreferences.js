@@ -40,12 +40,7 @@ export default function CookiePreferences({ copy }) {
           ref={banner}
           tabIndex={-1}
           aria-labelledby="cookie-title"
-          className={
-            "cookie-panel grid gap-4 rounded-panel border border-line bg-surface p-5 text-left text-sm text-primary shadow-lift " +
-            (revisiting
-              ? "fixed bottom-4 left-4 z-[60] max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[400px] overflow-auto"
-              : "w-full items-center md:grid-cols-[auto_1fr_auto]")
-          }
+          className="cookie-panel fixed z-[60] grid gap-4 overflow-auto rounded-panel border border-line bg-surface p-5 text-left text-sm text-primary shadow-lift"
         >
           <div className="flex items-center gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-tint text-secondary">

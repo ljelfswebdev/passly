@@ -41,12 +41,12 @@ export function Brand({ light = false, descriptor = "" }) {
       className="passly-brand inline-flex shrink-0 items-center gap-2 text-[2rem] font-[850] leading-none tracking-[-0.065em]"
     >
       <svg aria-hidden="true" width="40" height="40" viewBox="0 0 44 42">
-        <path fill="#ff6335" d="M2 7Q11 7 20 15V37Q12 31 2 31Z" />
+        <path fill="var(--color-tertiary)" d="M2 7Q11 7 20 15V37Q12 31 2 31Z" />
         <path
           className={light ? "fill-white" : "fill-secondary"}
           d="M23 15Q30 8 42 7V31Q32 31 23 37Z"
         />
-        <path fill="#ff6335" d="M12 1Q19 2 24 8L21 12Q17 8 12 6Z" />
+        <path fill="var(--color-tertiary)" d="M12 1Q19 2 24 8L21 12Q17 8 12 6Z" />
       </svg>
       <span className="grid gap-1">
         Passly

@@ -128,7 +128,7 @@ body:has(.mobile-menu[open]) {
   max-height: none;
   overflow: hidden;
   color: var(--color-primary);
-  background: #fcf6eb;
+  background: var(--color-background);
   clip-path: circle(0 var(--origin));
   transition:
     clip-path 340ms cubic-bezier(0.55, 0, 0.4, 1),
@@ -147,9 +147,6 @@ body:has(.mobile-menu[open]) {
   flex-direction: column;
   clip-path: circle(150% var(--origin));
   transition: clip-path 520ms var(--ease-out);
-}
-[data-theme="dark"] .mobile-menu {
-  background: var(--color-background);
 }
 .mobile-menu .menu-toggle {
   background: var(--color-brand);
@@ -221,7 +218,7 @@ body:has(.mobile-menu[open]) {
   color: var(--color-secondary);
 }
 .mobile-menu .header-parent button[aria-expanded="true"] svg {
-  color: #ff6335;
+  color: var(--color-tertiary);
 }
 .mobile-menu li a:is([aria-current], :focus-visible, :active) svg {
   transform: translateX(3px);

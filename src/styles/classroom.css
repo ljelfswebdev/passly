@@ -1,5 +1,9 @@
 .teacher-banner {
-  background-image: radial-gradient(ellipse at 82% 0%, rgb(59 117 237 / 42%), transparent 65%);
+  background-image: radial-gradient(
+    ellipse at 82% 0%,
+    color-mix(in srgb, var(--color-brand) 30%, transparent),
+    transparent 65%
+  );
 }
 .teacher-banner :is(h2, strong) {
   color: white;
@@ -33,16 +37,16 @@
   border-radius: 0.5rem;
 }
 .mark-green {
-  background: #ccf6df;
-  color: #075636;
+  background: color-mix(in srgb, var(--color-success) 10%, var(--color-surface));
+  color: var(--color-success);
 }
 .mark-gold {
-  background: #fff0cd;
-  color: #784608;
+  background: var(--accent-tint);
+  color: var(--color-primary);
 }
 .mark-red {
-  background: #ffe5e1;
-  color: #a12828;
+  background: var(--error-tint);
+  color: var(--color-error);
 }
 .mark-grey {
   background: var(--color-tint);

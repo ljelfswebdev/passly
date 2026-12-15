@@ -5,8 +5,8 @@
   }
   .campus-shade {
     background:
-      linear-gradient(90deg, #06152cf7, #091931bd 38%, #0a1b3230 76%),
-      linear-gradient(0deg, #06152c80, transparent 50%);
+      linear-gradient(90deg, #191e27f7, #191e27bd 38%, #191e2730 76%),
+      linear-gradient(0deg, #191e2780, transparent 50%);
   }
   .campus-stat {
     display: grid;
@@ -98,8 +98,8 @@
     }
     .campus-shade {
       background:
-        linear-gradient(0deg, #06152cfc 2%, #06152cac 54%, #06152c15),
-        linear-gradient(90deg, #09193199, transparent 78%);
+        linear-gradient(0deg, #191e27fc 2%, #191e27ac 54%, #191e2715),
+        linear-gradient(90deg, #191e2799, transparent 78%);
     }
     .campus-stat {
       padding: 0.9rem;
@@ -133,7 +133,7 @@
   border-radius: 40px;
   background: var(--color-navy);
   color: white;
-  box-shadow: 0 5px 24px #09193133;
+  box-shadow: 0 5px 24px #191e2733;
   transition:
     background 0.2s,
     transform 0.2s;
@@ -149,7 +149,7 @@
   border-color: var(--color-tertiary);
   box-shadow:
     0 0 0 2px var(--color-tertiary),
-    0 5px 24px #09193133;
+    0 5px 24px #191e2733;
 }
 .study-popover {
   position: absolute;
@@ -157,7 +157,7 @@
   right: 0;
   width: min(340px, calc(100vw - 32px));
   border-radius: 1rem;
-  box-shadow: 0 15px 50px #09193135;
+  box-shadow: 0 15px 50px #191e2735;
   max-height: calc(100dvh - 120px);
   overflow: auto;
   overscroll-behavior: contain;
