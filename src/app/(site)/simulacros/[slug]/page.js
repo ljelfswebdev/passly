@@ -32,7 +32,9 @@ export default async function Page({ params, searchParams }) {
         {p.hasAudio && !volver ? (
           <Back href="/listening">{settings.listings.listening.title}</Back>
         ) : (
-          <Back href={"/simulacros" + (volver ? "?" + new URLSearchParams(volver) : "")}>
+          <Back
+            href={"/simulacros" + (volver ? "?" + new URLSearchParams(volver) + "#practica" : "")}
+          >
             Simulacros
           </Back>
         )}

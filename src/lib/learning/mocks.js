@@ -16,3 +16,27 @@ export function mockExams(profiles, papers) {
     }).filter(Boolean);
   });
 }
+
+// Component numbers differ by certificate. A2 combines two skills in its first paper.
+export function paperSkills(paper, profile) {
+  if (paper.hasAudio) return ["listening"];
+  const section = profile?.parts[paper.component]?.[0] || paper.title;
+  const skills = [];
+  if (/reading/i.test(section)) skills.push("reading");
+  if (/writing/i.test(section)) skills.push("writing");
+  if (/listening/i.test(section)) skills.push("listening");
+  if (/speaking/i.test(section)) skills.push("speaking");
+  if (/use of english/i.test(section)) skills.push("use-of-english");
+  if (paper.mock || skills.length < 2) return skills;
+  // Standalone exercises can cover just one half of a combined paper.
+  if (skills.includes("writing")) {
+    if (/^writing\b/i.test(paper.title)) return ["writing"];
+    if (/^reading\s*·/i.test(paper.title)) return ["reading"];
+  }
+  if (
+    skills.includes("use-of-english") &&
+    /^(key word transformations|use of english|open cloze|word formation)\b/i.test(paper.title)
+  )
+    return ["use-of-english"];
+  return skills;
+}

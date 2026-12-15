@@ -35,7 +35,11 @@ export default async function Page({ searchParams }) {
         user={user}
         copy={copy}
       />
-      {copy.bankTitle && <h2 className="h3">{copy.bankTitle}</h2>}
+      {copy.bankTitle && (
+        <h2 id="practica" className="h3">
+          {copy.bankTitle}
+        </h2>
+      )}
       <Catalog data={data} params={params} user={user} history={history} papers />
     </Section>
   );

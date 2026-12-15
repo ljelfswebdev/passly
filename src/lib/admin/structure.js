@@ -1,6 +1,21 @@
 import { RequestError } from "../request-error.js";
 import { safeNext } from "../learning/constants.js";
 
+export const skillFields = [
+  "skillLabel",
+  "skillAll",
+  "skillReading",
+  "skillWriting",
+  "skillListening",
+  "skillSpeaking",
+  "skillUse",
+];
+
+export function validateSkills(mocks) {
+  if (!mocks || !skillFields.some((key) => Object.hasOwn(mocks, key))) return;
+  for (const key of skillFields) plain(mocks[key], "listings.mocks." + key, 50);
+}
+
 export const pricingFields = [
   "comingSoon",
   "openIntro",

@@ -1,3 +1,4 @@
+import { paperSkills } from "@/lib/learning/mocks";
 import SearchForm from "next/form";
 import Link from "@/components/SiteLink";
 import { IconTile, Empty, Action } from "../ui/Shared";
@@ -17,6 +18,24 @@ export function Catalog({ data, params = {}, history, user, papers = false, book
   const { profiles } = data,
     root = papers ? "/simulacros" : "/gramatica";
   const all = papers ? data.papers : data.lessons;
+  const mocks = data.settings.listings.mocks;
+  const destination = papers && mocks.bankTitle ? root + "#practica" : root;
+  const byRoute = new Map(profiles.map((profile) => [profile.id, profile]));
+  const skills =
+    papers && mocks.skillLabel
+      ? {
+          "": mocks.skillAll,
+          reading: mocks.skillReading,
+          writing: mocks.skillWriting,
+          listening: mocks.skillListening,
+          speaking: mocks.skillSpeaking,
+          "use-of-english": mocks.skillUse,
+        }
+      : null;
+  const selectedSkill =
+    skills && typeof params.destreza === "string" && Object.hasOwn(skills, params.destreza)
+      ? params.destreza
+      : "";
   const byId = Map.groupBy(
     history.filter((a) => a.submitted),
     (a) => (papers ? a.source : a.topic),
@@ -37,6 +56,7 @@ export function Catalog({ data, params = {}, history, user, papers = false, book
   const items = all.filter(
     (t) =>
       (!bookmarks || user.bookmarks.includes(t.id)) &&
+      (!selectedSkill || paperSkills(t, byRoute.get(t.routes[0])).includes(selectedSkill)) &&
       (!params.acceso || t.access === params.acceso) &&
       (!params.nivel || t.level === params.nivel) &&
       (!params.ruta || t.routes.includes(params.ruta)) &&
@@ -61,8 +81,13 @@ export function Catalog({ data, params = {}, history, user, papers = false, book
       {!bookmarks && (
         <SearchForm
           key={query}
-          action={root}
-          className="panel grid items-end gap-4 p-5 sm:grid-cols-2 md:grid-cols-3 min-[71.25rem]:grid-cols-[minmax(190px,1.5fr)_minmax(145px,1.05fr)_minmax(160px,1.05fr)_minmax(112px,1fr)_minmax(166px,1.15fr)_auto]"
+          action={destination}
+          className={
+            "panel grid items-end gap-4 p-5 sm:grid-cols-2 md:grid-cols-3 " +
+            (skills
+              ? "skill-filters"
+              : "min-[71.25rem]:grid-cols-[minmax(190px,1.5fr)_minmax(145px,1.05fr)_minmax(160px,1.05fr)_minmax(112px,1fr)_minmax(166px,1.15fr)_auto]")
+          }
         >
           <label className="field max-sm:w-full">
             {papers ? "Buscar simulacro" : "Buscar tema"}
@@ -80,6 +105,14 @@ export function Catalog({ data, params = {}, history, user, papers = false, book
             defaultValue={params.ruta}
             choices={{ "": "Todos", ...Object.fromEntries(profiles.map((r) => [r.id, r.short])) }}
           />
+          {skills && (
+            <SelectField
+              name="destreza"
+              label={mocks.skillLabel}
+              defaultValue={selectedSkill}
+              choices={skills}
+            />
+          )}
           {papers ? (
             <SelectField
               label="Duración"
@@ -126,7 +159,7 @@ export function Catalog({ data, params = {}, history, user, papers = false, book
           {items.length} {countLabel}
         </p>
         {query && (
-          <Link className="text-link" href={root}>
+          <Link className="text-link" href={destination}>
             Quitar filtros
           </Link>
         )}
@@ -134,7 +167,7 @@ export function Catalog({ data, params = {}, history, user, papers = false, book
       {!items.length ? (
         <Empty
           title={bookmarks ? "Todavía no has guardado temas" : "No hay resultados"}
-          href={root}
+          href={destination}
           cta="Ver todo"
         >
           {bookmarks

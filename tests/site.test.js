@@ -73,6 +73,11 @@ test("editorial backups restore once and empty stores never serve starter lesson
     assert.throws(() => validateBackup(invalid));
     assert.equal(backup.settings, undefined);
   }
+  if (backup.fields.listings.mocks.skillLabel) {
+    const invalid = structuredClone(backup);
+    invalid.fields.listings.mocks.skillReading = "";
+    assert.throws(() => validateBackup(invalid));
+  }
   const incomplete = structuredClone(backup);
   delete incomplete.fields.forms;
   assert.throws(() => validateBackup(incomplete));

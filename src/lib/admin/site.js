@@ -1,5 +1,7 @@
 import {
   structure,
+  skillFields,
+  validateSkills,
   pricingFields,
   validatePricing,
   validateRecipients,
@@ -143,6 +145,12 @@ export async function saveSite(user, { version, changes }) {
     // Older catalogues can add this optional instruction through the editor.
     if (section === "instructions" && input?.audioClock !== undefined) {
       site.fields.instructions.audioClock ??= "";
+    }
+    if (section === "listings" && input?.mocks) {
+      validateSkills(input.mocks);
+      for (const key of skillFields) {
+        if (Object.hasOwn(input.mocks, key)) site.fields.listings.mocks[key] ??= "";
+      }
     }
     if (section === "pricing") {
       validatePricing(input);

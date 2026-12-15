@@ -90,7 +90,13 @@ async function visit(url, data, method = data ? "POST" : "GET") {
     assert.doesNotMatch(body, /<(?:select|option|optgroup|datalist)\b/i, url);
     const expectedControls = {
       "/gramatica": ["ruta", "nivel", "acceso", "estado"],
-      "/simulacros": ["ruta", "tiempo", "acceso", "estado"],
+      "/simulacros": [
+        "ruta",
+        ...(snapshot.fields.listings.mocks.skillLabel ? ["destreza"] : []),
+        "tiempo",
+        "acceso",
+        "estado",
+      ],
       "/mi-cuenta/ejercicios": ["ruta", "estado"],
       "/mi-cuenta/simulacros": ["ruta", "estado"],
       "/mi-cuenta/perfil": ["route", "preference", "zone"],
@@ -197,6 +203,15 @@ try {
     assert.ok(openPricing.body.includes(snapshot.fields.pricing.comingSoon));
   assert.doesNotMatch(openPricing.body, /billing\/checkout|2,99 €/);
   await checkPlusTopic(false);
+  if (snapshot.fields.listings.mocks.skillLabel) {
+    const filtered = await visit(
+      "/simulacros?ruta=cambridge-b1-preliminary&destreza=listening&acceso=free",
+    );
+    assert.match(filtered.body, /name="destreza"[^>]*value="listening"/);
+    assert.doesNotMatch(filtered.body, /href="[^"]*b1-mock-01-reading\?volver=/);
+    const cleared = await visit("/simulacros?destreza=");
+    assert.match(cleared.body, /name="destreza"[^>]*value=""/);
+  }
   const combinedFilters = "/gramatica?acceso=free&ruta=cambridge-a2-key&nivel=Bases&estado=pending";
   for (const path of [
     "/blog",
