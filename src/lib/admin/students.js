@@ -8,7 +8,7 @@ export async function setStudentTier(actor, { id, tier, version, confirmBilling 
   if (
     typeof id !== "string" ||
     !/^[a-zA-Z0-9_-]{1,100}$/.test(id) ||
-    !["auto", "free", "plus"].includes(tier) ||
+    !["auto", "free", "plus", "teacher"].includes(tier) ||
     !Number.isSafeInteger(version) ||
     version < 1
   )

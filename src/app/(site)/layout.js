@@ -5,9 +5,13 @@ import { TimerProvider } from "@/components/account/StudyTimer";
 import Header from "@/components/Header";
 import Link, { NavigationProvider } from "@/components/SiteLink";
 import { Brand } from "@/components/ui/Shared";
+import { teacherAccount } from "@/lib/billing/access";
 import { session } from "@/lib/auth";
 export default async function Site({ children }) {
-  const [{ user }, { general, menus, cookieBanner }] = await Promise.all([session(), siteFields()]);
+  const [{ user }, { general, menus, cookieBanner, classroom }] = await Promise.all([
+    session(),
+    siteFields(),
+  ]);
   const { header, mobile, footer } = publicMenus(general, menus);
   return (
     <TimerProvider>
@@ -31,6 +35,16 @@ export default async function Site({ children }) {
                     aria-label="Pie de página"
                     className="flex flex-wrap gap-x-7 gap-y-4 text-sm font-semibold"
                   >
+                    {classroom && (
+                      <>
+                        <Link href="/clase" className="hover:underline">
+                          {classroom.studentCta}
+                        </Link>
+                        <Link href="/profesores" className="hover:underline">
+                          {teacherAccount(user) ? classroom.dashboard : classroom.teacherCta}
+                        </Link>
+                      </>
+                    )}
                     {footer.map(({ link, label }, i) => (
                       <Link key={link + i} href={link} className="hover:underline">
                         {label}

@@ -25,6 +25,7 @@ export function testStore({ empty = false, posts = false, payments = false } = {
   }
   function matches(doc, query) {
     return Object.entries(query).every(([k, v]) => {
+      if (k === "students.account") return doc.students.some((s) => s.account === v);
       if (k === "billing.redemptions.code") {
         const rows = doc.billing?.redemptions || [];
         return typeof v === "string"

@@ -36,12 +36,24 @@ export default async function Page({ params, searchParams }) {
   const settings = await siteFields();
   if (!(infoPages.includes(page) || page === "preguntas-frecuentes" || Object.hasOwn(auth, page)))
     notFound();
-  if (Object.hasOwn(auth, page))
+  if (Object.hasOwn(auth, page)) {
+    const next = safeNext(query.next);
+    const c = settings.classroom;
+    const copy = { ...settings.account[auth[page]] };
+    if (c && page === "registro" && next === "/profesores") {
+      copy.title = c.teacherRegister;
+      copy.intro = c.teacherBenefits;
+    }
+    if (c && page === "registro" && /^\/clase\/\d{8}$/.test(next)) {
+      copy.title = c.classroomRegister;
+      copy.intro = c.joinNote;
+      copy.nameLabel = c.enterName;
+    }
     return (
       <Section layout="grid place-items-center">
         <Access
           action={auth[page]}
-          copy={settings.account[auth[page]]}
+          copy={copy}
           next={safeNext(query.next)}
           token={query.token}
           resetDone={query.restablecida === "1"}
@@ -49,6 +61,7 @@ export default async function Page({ params, searchParams }) {
         />
       </Section>
     );
+  }
   const email = process.env.SUPPORT_EMAIL;
   return (
     <Section layout="mx-auto grid max-w-[820px] gap-6">

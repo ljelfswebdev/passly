@@ -1,3 +1,4 @@
+import { classroomLabels } from "../classroom/labels.js";
 import { RequestError } from "../request-error.js";
 import { safeNext } from "../learning/constants.js";
 
@@ -188,6 +189,9 @@ export function validateRecipients(items) {
       return [f.id, email];
     }),
   );
+}
+export function validateClassroom(value) {
+  return record(value, Object.keys(classroomLabels).join(" "), "classroom", 450);
 }
 export const structure = {
   forms: validateForms,

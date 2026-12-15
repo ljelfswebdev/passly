@@ -1,4 +1,4 @@
-import { structure, validatePricing, validateSkills } from "./structure.js";
+import { validateClassroom, structure, validatePricing, validateSkills } from "./structure.js";
 import { createHash } from "node:crypto";
 import { store } from "../db.js";
 import { RequestError } from "../request-error.js";
@@ -61,6 +61,7 @@ export function validateBackup(data) {
     validate(data.fields[name]);
   }
   if (data.fields.forms?.items.some((f) => Object.hasOwn(f, "recipient"))) fail();
+  if (data.fields.classroom !== undefined) validateClassroom(data.fields.classroom);
   if (data.fields.pricing) validatePricing(data.fields.pricing);
   const mocks = data.fields.listings?.mocks;
   validateSkills(mocks);

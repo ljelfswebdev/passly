@@ -174,12 +174,12 @@ export function Access({ action, next, token, staff = false, mailReady, copy, re
         <Form
           path={"auth/" + action}
           label={staff ? t("Iniciar sesión") : copy.button}
-          data={{ next, token, staff }}
+          data={{ next, token, staff, teacher: register && next === "/profesores" }}
           variant="gold"
         >
           {register && (
             <label className="field">
-              Nombre
+              {copy?.nameLabel || "Nombre"}
               <input name="name" required maxLength={65} autoComplete="given-name" />
             </label>
           )}

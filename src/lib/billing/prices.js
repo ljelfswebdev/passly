@@ -2,7 +2,7 @@ import { cache } from "react";
 import { can } from "../admin/definitions.js";
 import { store } from "../db.js";
 import { RequestError } from "../request-error.js";
-import { fee } from "./access.js";
+import { fee, teacherFee } from "./access.js";
 
 function check(ok, message) {
   if (!ok) throw new RequestError(message, 422);
@@ -75,7 +75,15 @@ export async function quotePrice(code = "") {
   return { amount: rule.amount, code: name, version: v };
 }
 
-export async function confirmPrice(input) {
+export async function confirmPrice(input, teacher = false) {
+  if (teacher) {
+    check(
+      input.plan === "teacher" && input.amount === teacherFee && !input.code,
+      "Precio no válido.",
+    );
+    return { plan: "teacher", amount: teacherFee, code: "" };
+  }
+  check(!input.plan || input.plan === "plus", "Precio no válido.");
   const quote = await quotePrice(input.code);
   if (quote.version !== input.version || quote.amount !== input.amount)
     throw new RequestError("El precio ha cambiado. Recarga la página y revisa el importe.", 409);

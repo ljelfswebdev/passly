@@ -1,4 +1,5 @@
 export const fee = 299;
+export const teacherFee = 899;
 export function hasPaidPlus(user, now = Date.now()) {
   const b = user?.billing;
   return Boolean(
@@ -13,13 +14,31 @@ export function hasPaidPlus(user, now = Date.now()) {
 }
 // Only the access checks use the override. Stripe always owns billing state.
 export function tierOverride(user) {
-  return user?.role === "student" && user.active && ["free", "plus"].includes(user.tierOverride)
+  return user?.role === "student" &&
+    user.active &&
+    ["free", "plus", "teacher"].includes(user.tierOverride)
     ? user.tierOverride
     : "auto";
 }
 export function hasPlus(user, now = Date.now()) {
   const tier = tierOverride(user);
-  return tier === "auto" ? hasPaidPlus(user, now) : tier === "plus";
+  return tier === "auto" ? hasPaidPlus(user, now) : tier === "plus" || tier === "teacher";
+}
+
+export function isTeacher(user, now = Date.now()) {
+  if (!user?.active || user.role !== "student") return false;
+  const tier = tierOverride(user);
+  return (
+    tier === "teacher" ||
+    (tier === "auto" &&
+      hasPaidPlus(user, now) &&
+      user.billing.agreement?.plan === "teacher" &&
+      user.billing.agreement.amount === teacherFee)
+  );
+}
+
+export function teacherAccount(user) {
+  return isTeacher(user) || (user?.accountType === "teacher" && tierOverride(user) === "auto");
 }
 export function hasSubscription(user) {
   const b = user?.billing;

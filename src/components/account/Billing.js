@@ -1,16 +1,27 @@
 import Checkout from "./Checkout";
 import { euros } from "@/lib/billing/money";
 import { fmt } from "@/lib/learning/constants";
-import { fee, hasPlus, hasPaidPlus, hasSubscription, tierOverride } from "@/lib/billing/access";
+import {
+  fee,
+  teacherFee,
+  teacherAccount,
+  hasPlus,
+  hasPaidPlus,
+  hasSubscription,
+  tierOverride,
+} from "@/lib/billing/access";
 import { Form, Pending } from "./Forms";
 import { Action, Tag } from "../ui/Shared";
 export default function Billing({ user, pricing, salesOpen, price }) {
-  const plus = hasPlus(user),
+  const teacher = teacherAccount(user),
+    plus = hasPlus(user),
     b = user.billing || {},
     active = hasSubscription(user),
     paid = hasPaidPlus(user),
     tier = tierOverride(user),
     managed = tier !== "auto";
+  // TeacherPlan handles new subscriptions. Keep existing invoice and renewal controls here.
+  if (teacher && !active && !paid && !b.pending) return null;
   if (!salesOpen && !managed && !active && !paid && !b.pending)
     return (
       <div className="panel grid justify-items-start gap-4">
@@ -24,13 +35,27 @@ export default function Billing({ user, pricing, salesOpen, price }) {
     );
   return (
     <div className="panel grid gap-5">
-      <Tag tone={plus ? "gold" : "blue"}>{plus ? "Plus" : "Gratis"}</Tag>
+      <Tag tone={plus ? "gold" : "blue"}>
+        {teacher ? pricing.plusTitle : plus ? "Plus" : "Gratis"}
+      </Tag>
       <h2 className="h3">
-        {plus ? pricing.plusTitle : managed ? pricing.freeTitle : "Tu suscripción"}
+        {teacher
+          ? "Tu suscripción"
+          : plus
+            ? pricing.plusTitle
+            : managed
+              ? pricing.freeTitle
+              : "Tu suscripción"}
       </h2>
       {managed && (
         <div className="grid justify-items-start gap-3 rounded-xl bg-tint p-4">
-          <strong>{plus ? "Acceso Plus de cortesía" : "Acceso gratuito asignado"}</strong>
+          <strong>
+            {teacher
+              ? pricing.plusTitle
+              : plus
+                ? "Acceso Plus de cortesía"
+                : "Acceso gratuito asignado"}
+          </strong>
           <p>
             {plus
               ? "El equipo de Passly te ha dado acceso a todos los temas, ejercicios y simulacros."
@@ -46,8 +71,8 @@ export default function Billing({ user, pricing, salesOpen, price }) {
       )}
       {(active || paid || b.pending) && (
         <p>
-          {euros(b.pendingPlan?.amount ?? b.agreement?.amount ?? fee)} al mes.{" "}
-          {b.ending ? "La renovación está cancelada." : pricing.plusDetails}
+          {euros(b.pendingPlan?.amount ?? b.agreement?.amount ?? (teacher ? teacherFee : fee))} al
+          mes. {b.ending ? "La renovación está cancelada." : !teacher && pricing.plusDetails}
         </p>
       )}
       {paid && (
@@ -83,6 +108,7 @@ export default function Billing({ user, pricing, salesOpen, price }) {
           <Form path="billing/status" label="Actualizar estado" reload variant="outline" />
         </>
       ) : (
+        !teacher &&
         !managed &&
         !plus &&
         salesOpen &&

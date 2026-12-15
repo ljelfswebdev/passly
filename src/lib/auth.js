@@ -1,3 +1,4 @@
+import { cleanMemberships, studentName } from "./classroom/identity.js";
 import { mail, mailReady } from "./mail.js";
 import { getAdminPath } from "./admin-path.js";
 import { cookies } from "next/headers.js";
@@ -11,7 +12,7 @@ import { readPublished } from "./admin/catalogue.js";
 import { preferences, safeNext } from "./learning/constants.js";
 import { publicPrice } from "./billing/prices.js";
 import { paymentSettings } from "./billing/settings.js";
-import { hasBillingActivity } from "./billing/access.js";
+import { hasBillingActivity, teacherAccount } from "./billing/access.js";
 
 export const demo = process.env.NODE_ENV === "development" && process.env.POLITEST_DEMO === "1";
 export const siteUrl = () =>
@@ -143,6 +144,7 @@ export async function createUser(input, admin = false) {
     active: true,
     version: 1,
     role: admin ? "admin" : "student",
+    ...(!admin && input.teacher === true ? { accountType: "teacher" } : {}),
     route: "unknown",
     zone: "Europe/Madrid",
     preference: "es",
@@ -213,7 +215,11 @@ export async function authenticate(action, input, current) {
     return { next: "/" };
   }
   if (action === "register") {
-    const u = await createUser(input);
+    const u = await createUser(
+      /^\/clase\/\d{8}$/.test(next)
+        ? { ...input, name: studentName(input.name), teacher: false }
+        : input,
+    );
     await login(u, true);
     await sendLink(u, "verify").catch(() => false);
     return { next };
@@ -247,7 +253,7 @@ export async function authenticate(action, input, current) {
     if (input.staff && u.role === "student")
       throw new RequestError("Esta cuenta no tiene acceso al panel.", 403);
     await login(u, u.role === "student");
-    return { next };
+    return { next: teacherAccount(u) && next === "/mi-cuenta" ? "/profesores" : next };
   }
   if (["verify", "reset"].includes(action)) {
     if (typeof input.token !== "string" || !input.token) throw new RequestError("Falta el enlace.");
@@ -335,6 +341,7 @@ export async function authenticate(action, input, current) {
     if (!(await bcrypt.compare(String(input.password || ""), user.password)))
       throw new RequestError("Contraseña incorrecta.");
     await db.save("users", { ...user, active: false, version: user.version + 1 }, user.v);
+    await cleanMemberships(user._id);
     for (const name of ["sessions", "attempts", "reports"])
       await db.remove(name, { owner: user._id });
     await db.remove("users", { _id: user._id });

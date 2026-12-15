@@ -6,12 +6,16 @@ import { RequestError } from "../request-error.js";
 
 export async function recordingFor(id, question, owner, user) {
   const attempt = await owned(id, owner, user);
+  if (!permitted(attempt, user)) throw new RequestError("Acceso restringido.", 403);
+  return recordingData(attempt, question);
+}
+
+export async function recordingData(attempt, question) {
   const item = attempt.questions.find((q) => q.id === question);
   const complete = question === "complete" && attempt.playback;
   if (attempt.mode !== "paper" || (!complete && !item?.hasAudio)) {
     throw new RequestError("Audio no disponible.", 404);
   }
-  if (!permitted(attempt, user)) throw new RequestError("Acceso restringido.", 403);
   const paper = await revision(attempt.revision);
   if (complete && paper.programme) return programmeAudio(paper);
   if (!item?.hasAudio) throw new RequestError("Audio no disponible.", 404);

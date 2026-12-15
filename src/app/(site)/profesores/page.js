@@ -1,0 +1,106 @@
+import { session, publicCatalogue } from "@/lib/auth";
+import { isTeacher } from "@/lib/billing/access";
+import { teacherRooms } from "@/lib/classroom/rooms";
+import { assignments } from "@/lib/classroom/assignments";
+import { register, summaries, totals } from "@/lib/classroom/work";
+import TeacherPlan from "@/components/classroom/TeacherPlan";
+import { NameForm, Command, RefreshRegister } from "@/components/classroom/TeacherControls";
+import { Section, Tag, Label, Action } from "@/components/ui/Shared";
+import Link from "@/components/SiteLink";
+import Icon from "@/components/ui/Icon";
+import { notFound } from "next/navigation";
+
+export const metadata = { robots: { index: false, follow: false } };
+async function RoomCard({ room, copy: c }) {
+  const tasks = await assignments(room);
+  const last = tasks[0];
+  const works = last ? await summaries(room, { assignment: last._id }) : [];
+  const rows = last ? register(room, last, works) : [];
+  const done = rows.filter((r) => r.completed === last.tasks.length).length;
+  const average = totals(rows.flatMap((row) => row.cells.map((cell) => cell.done)));
+  return (
+    <article className="panel grid min-w-0 gap-4">
+      <Link href={"/profesores/" + room._id} className="group grid gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Tag>{room.archived ? c.archived : c.code + " · " + room.code}</Tag>
+          <Icon name="arrow" className="text-secondary transition group-hover:translate-x-1" />
+        </div>
+        <h2 className="h4 wrap-anywhere">{room.name}</h2>
+        <p className="text-sm text-muted">
+          {room.students.length} {c.students} · {tasks.length} {c.assignments}
+        </p>
+        {last && (
+          <div className="grid gap-2 rounded-xl bg-tint p-4">
+            <strong className="wrap-anywhere">{last.title}</strong>
+            <progress className="w-full" max={room.students.length || 1} value={done} />
+            <p className="text-sm">
+              {c.completed} · {done}/{room.students.length} · {c.average} {average.percent}
+            </p>
+          </div>
+        )}
+      </Link>
+      {room.archived && (
+        <Command endpoint="manage" values={{ room: room._id, action: "restore" }}>
+          {c.restore}
+        </Command>
+      )}
+    </article>
+  );
+}
+
+export default async function Teachers() {
+  const [{ user }, data] = await Promise.all([session(), publicCatalogue()]);
+  const c = data.settings.classroom;
+  if (!c) notFound();
+  if (!isTeacher(user))
+    return (
+      <Section layout="grid gap-5">
+        <h1 className="sr-only">{c.teacherPlan}</h1>
+        <TeacherPlan data={data} user={user} entry />
+      </Section>
+    );
+  const rooms = await teacherRooms(user);
+  const active = rooms.filter((r) => !r.archived);
+  const archived = rooms.filter((r) => r.archived);
+  return (
+    <Section spacing="small" layout="grid min-w-0 gap-6">
+      <RefreshRegister />
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="grid gap-2">
+          <Label>{c.teacherPlan}</Label>
+          <h1>{c.dashboard}</h1>
+        </div>
+        <Action href="/mi-cuenta" variant="outline" icon="user">
+          {user.name}
+        </Action>
+      </div>
+      <div className="panel grid items-center gap-5 md:grid-cols-[auto_1fr]">
+        <div className="flex items-center gap-3">
+          <span className="grid size-12 place-items-center rounded-xl bg-tint text-secondary">
+            <Icon name="cap" size={27} />
+          </span>
+          <strong className="h4">{active.length}/20</strong>
+        </div>
+        {active.length < 20 && <NameForm copy={c} />}
+      </div>
+      {!active.length && <p className="text-muted">{c.emptyClasses}</p>}
+      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        {active.map((room) => (
+          <RoomCard key={room._id} room={room} copy={c} />
+        ))}
+      </div>
+      {!!archived.length && (
+        <details>
+          <summary className="cursor-pointer font-bold">
+            {c.archived} ({archived.length})
+          </summary>
+          <div className="mt-4 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {archived.map((room) => (
+              <RoomCard key={room._id} room={room} copy={c} />
+            ))}
+          </div>
+        </details>
+      )}
+    </Section>
+  );
+}

@@ -1,4 +1,5 @@
 "use client";
+import { classroomLabels } from "@/lib/classroom/labels";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import SelectField from "../ui/SelectField";
@@ -11,6 +12,7 @@ import Tabs from "./Tabs";
 import { MenuEditor, FormsEditor } from "./CollectionEditors";
 
 const labels = {
+  classroom: ["Classrooms", "Clases"],
   contact: ["Contact", "Contacto"],
   helpTitle: ["Help heading", "Título de ayuda"],
   helpText: ["Help text", "Texto de ayuda"],
@@ -473,7 +475,21 @@ export default function SiteEditor({ initial, version, ready, listing, diagnosti
         className="grid min-w-0 gap-4"
         inert={busy || upload}
       >
-        {active === "menus" ? (
+        {active === "classroom" ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {Object.entries(classroomLabels).map(([key, names]) => (
+              <label key={key} className="field">
+                {names[en ? 0 : 1]}
+                <textarea
+                  required
+                  maxLength={450}
+                  value={state.classroom[key]}
+                  onChange={(event) => change({ ...state.classroom, [key]: event.target.value })}
+                />
+              </label>
+            ))}
+          </div>
+        ) : active === "menus" ? (
           <MenuEditor value={state.menus} change={change} en={en} />
         ) : active === "forms" ? (
           <FormsEditor value={state.forms} change={change} en={en} />

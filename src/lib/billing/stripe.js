@@ -6,7 +6,13 @@ import { mail } from "../mail.js";
 import { billingReady, paymentSettings } from "./settings.js";
 import { siteUrl, requireUser } from "../auth.js";
 import { fmt } from "../learning/constants.js";
-import { paidThrough, hasPaidPlus, tierOverride, hasSubscription } from "./access.js";
+import {
+  teacherAccount,
+  paidThrough,
+  hasPaidPlus,
+  tierOverride,
+  hasSubscription,
+} from "./access.js";
 export { billingReady };
 
 const config = process.env;
@@ -78,7 +84,7 @@ export async function checkout(user, stripe, input = {}) {
     "El equipo gestiona tu acceso. No necesitas iniciar un pago.",
   );
   ensure(!hasPaidPlus(user), "Ya tienes Plus.");
-  const quote = await confirmPrice(input);
+  const quote = await confirmPrice(input, teacherAccount(user));
   const client = stripe || (await stripeClient());
   const p = await monthlyPrice(client, quote.amount);
   const agreement = { ...quote, price: p.id };
@@ -114,7 +120,7 @@ export async function checkout(user, stripe, input = {}) {
       !subs.data.some((s) => !["canceled", "incomplete_expired"].includes(s.status)),
     "Ya tienes una suscripción pendiente o activa.",
   );
-  await confirmPrice(quote);
+  await confirmPrice(quote, teacherAccount(u));
   ensure((await paymentSettings()).enabled, "Los pagos aún no están disponibles.");
   const session = await client.checkout.sessions.create(
     {

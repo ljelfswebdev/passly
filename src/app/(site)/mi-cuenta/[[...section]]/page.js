@@ -10,14 +10,16 @@ import { Catalog } from "@/components/learning/Catalogue";
 import { Tag, Section } from "@/components/ui/Shared";
 import Icon from "@/components/ui/Icon";
 import { getAdminPath } from "@/lib/admin-path";
-import { hasPlus } from "@/lib/billing/access";
+import MyClasses from "@/components/classroom/MyClasses";
+import TeacherPlan from "@/components/classroom/TeacherPlan";
+import { teacherAccount, hasPlus } from "@/lib/billing/access";
 import { personalMenu, sectionLink } from "@/lib/learning/constants";
 export const metadata = { title: "Mi cuenta", robots: { index: false, follow: false } };
 const icons = ["home", "bars", "pencil", "paper", "repeat", "bookmark", "card", "user"];
 export default async function Page({ params, searchParams }) {
   const { section = [] } = await params;
   const key = section[0] || "";
-  if (section.length > 1 || !Object.hasOwn(personalMenu, key)) notFound();
+  if (section.length > 1 || (key !== "clases" && !Object.hasOwn(personalMenu, key))) notFound();
   const [{ user }, query, history, data] = await Promise.all([
     session(),
     searchParams,
@@ -25,6 +27,10 @@ export default async function Page({ params, searchParams }) {
     publicCatalogue(),
   ]);
   if (!user) redirect("/login?next=" + sectionLink(key));
+  const c = data.settings.classroom;
+  if (key === "clases" && !c) notFound();
+  const accountPage = key === "clases" ? c.myClasses : personalMenu[key];
+  const teacher = teacherAccount(user);
   const props = { history, data, user, params: query };
   const { name, email, zone, route, preference, examDate, goal } = user;
   const nav = (
@@ -35,6 +41,15 @@ export default async function Page({ params, searchParams }) {
           {label}
         </Link>
       ))}
+      {c && (
+        <Link
+          href={teacher ? "/profesores" : "/mi-cuenta/clases"}
+          aria-current={key === "clases" ? "page" : undefined}
+        >
+          <Icon name="cap" size={17} />
+          {c.myClasses}
+        </Link>
+      )}
       {user.role !== "student" && (
         <Link href={"/" + getAdminPath()}>
           <Icon name="target" size={17} />
@@ -51,8 +66,10 @@ export default async function Page({ params, searchParams }) {
           <span className="grid size-8 place-content-center rounded-full bg-navy text-white">
             {name.slice(0, 1).toUpperCase()}
           </span>
-          <span className="grow">Mi cuenta · {personalMenu[key]}</span>
-          <Tag tone={hasPlus(user) ? "gold" : "blue"}>{hasPlus(user) ? "Plus" : "Gratis"}</Tag>
+          <span className="grow">Mi cuenta · {accountPage}</span>
+          <Tag tone={hasPlus(user) ? "gold" : "blue"}>
+            {teacher ? c.teacherPlan : hasPlus(user) ? "Plus" : "Gratis"}
+          </Tag>
           <Icon name="down" size={18} />
         </summary>
         {nav}
@@ -64,15 +81,21 @@ export default async function Page({ params, searchParams }) {
             : "grid min-w-0 grid-cols-1 gap-5"
         }
       >
-        {key ? <h1 className="h2">{personalMenu[key]}</h1> : <Campus {...props} />}
+        {key ? <h1 className="h2">{accountPage}</h1> : <Campus {...props} />}
         {key === "progreso" && <Dashboard {...props} details />}
         {["ejercicios", "simulacros"].includes(key) && <History {...props} section={key} />}
         {key === "errores" && <Errors {...props} />}
         {key === "guardados" && <Catalog data={data} user={user} history={history} bookmarks />}
+        {key === "clases" && <MyClasses user={user} copy={c} />}
+        {key === "suscripcion" && teacher && <TeacherPlan user={user} data={data} entry />}
         {key === "suscripcion" && (
           <Billing
             user={user}
-            pricing={data.settings.pricing}
+            pricing={
+              teacher
+                ? { ...data.settings.pricing, plusTitle: c.teacherPlan }
+                : data.settings.pricing
+            }
             salesOpen={data.salesOpen}
             price={data.price}
           />

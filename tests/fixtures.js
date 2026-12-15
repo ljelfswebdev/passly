@@ -1,5 +1,6 @@
 // Generated, synthetic records for isolated tests. No page or application
 // imports this module. Set POLITEST_TEST_SNAPSHOT to check a CMS export instead.
+import { classroomLabels } from "../src/lib/classroom/labels.js";
 import { readFileSync } from "node:fs";
 import { menuEditorData } from "../src/lib/admin/structure.js";
 import { describe } from "../src/lib/admin/catalogue.js";
@@ -267,6 +268,9 @@ export function synthetic() {
   };
   for (const page of ["privacidad", "aviso-legal", "cookies", "condiciones", "ayuda"])
     fields[page] = { title: page, sections: [["Test", "Sample"]] };
+  fields.classroom = Object.fromEntries(
+    Object.keys(classroomLabels).map((key) => [key, "Class " + key]),
+  );
   fields.menus = menuEditorData(fields);
   delete fields.general.nav;
   delete fields.general.footerLinks;

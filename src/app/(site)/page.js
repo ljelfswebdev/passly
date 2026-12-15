@@ -1,4 +1,6 @@
 import Link from "@/components/SiteLink";
+import { TeacherSection } from "@/components/classroom/TeacherPlan";
+import { teacherAccount } from "@/lib/billing/access";
 import HomeBanner from "@/components/HomeBanner";
 import { Section, Action, Label, IconTile } from "@/components/ui/Shared";
 import Icon from "@/components/ui/Icon";
@@ -135,7 +137,12 @@ export default async function Home() {
           </HomeExample>
         </Section>
       )}
-      {h.showPlans && (
+      {settings.classroom && (
+        <Section spacing="small">
+          <TeacherSection data={data} user={user} />
+        </Section>
+      )}
+      {h.showPlans && !teacherAccount(user) && (
         <Section layout="grid gap-9">
           <div className="grid justify-items-center gap-3 text-center">
             <Label>{h.plansLabel}</Label>

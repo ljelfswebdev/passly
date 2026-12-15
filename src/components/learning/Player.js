@@ -35,7 +35,7 @@ export function Report({ attempt, id, translation = false }) {
     </div>
   );
 }
-export default function Player({ initial, logged, instructions }) {
+export default function Player({ initial, logged, instructions, classCode }) {
   const [a, set] = useState(initial),
     [index, select] = useState(initial.index),
     [values, change] = useState(initial.answers);
@@ -66,8 +66,9 @@ export default function Player({ initial, logged, instructions }) {
     : [];
   const n = a.questions.length,
     answered = a.questions.filter((q) => hasAnswer(q, values[q.id])).length;
-  const base = "attempts/" + a.id,
-    result = "/resultados/" + a.id;
+  const classroom = classCode ? "/clase/" + classCode : null;
+  const base = classCode ? "classroom/" + classCode + "/" + a.id : "attempts/" + a.id,
+    result = classroom ? classroom + "/" + a.id + "?resultado=1" : "/resultados/" + a.id;
   const router = useRouter();
   const destination = useRef(null);
   const leave = useCallback((href) => {
@@ -205,7 +206,8 @@ export default function Player({ initial, logged, instructions }) {
     wait(true);
     const ok = await flush({ value: answer });
     if (ok) {
-      if (modal === "exit") return go(destination.current || (logged ? "/mi-cuenta" : "/"));
+      if (modal === "exit")
+        return go(destination.current || classroom || (logged ? "/mi-cuenta" : "/"));
       else return finish(false);
     }
     wait(false);
@@ -291,6 +293,7 @@ export default function Player({ initial, logged, instructions }) {
           </div>
           {q.hasAudio && (
             <Listening
+              classCode={classCode}
               onPlaying={onPlaying}
               waiting={!!a.pendingAudioSeconds}
               playback={a.playback}
@@ -448,12 +451,14 @@ export default function Player({ initial, logged, instructions }) {
           <button className="btn btn-primary-outline" disabled={off} onClick={() => show("finish")}>
             Entregar intento
           </button>
-          <Report
-            key={id + String(!!correction)}
-            id={id}
-            attempt={a.id}
-            translation={q.type === "translation" && correction?.correct === false}
-          />
+          {!classCode && (
+            <Report
+              key={id + String(!!correction)}
+              id={id}
+              attempt={a.id}
+              translation={q.type === "translation" && correction?.correct === false}
+            />
+          )}
         </aside>
       </Section>
       <Modal

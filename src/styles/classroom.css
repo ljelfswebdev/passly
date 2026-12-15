@@ -1,0 +1,60 @@
+.teacher-banner {
+  background-image: radial-gradient(ellipse at 82% 0%, rgb(59 117 237 / 42%), transparent 65%);
+}
+.teacher-banner :is(h2, strong) {
+  color: white;
+}
+.register-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.register-table :is(td, th) {
+  padding: 0.9rem;
+  min-width: 8rem;
+  max-width: 16rem;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--color-line);
+}
+.register-table th:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--color-surface);
+}
+.register-table thead th {
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+.register-mark {
+  padding: 0.25rem 0.6rem;
+  font-weight: 750;
+  border-radius: 0.5rem;
+}
+.mark-green {
+  background: #ccf6df;
+  color: #075636;
+}
+.mark-gold {
+  background: #fff0cd;
+  color: #784608;
+}
+.mark-red {
+  background: #ffe5e1;
+  color: #a12828;
+}
+.mark-grey {
+  background: var(--color-tint);
+  color: var(--color-primary);
+}
+@media print {
+  .site-frame > :is(header, footer),
+  .site-header {
+    display: none;
+  }
+  .register-table :is(th, td) {
+    min-width: 0;
+    padding: 0.25rem;
+  }
+}

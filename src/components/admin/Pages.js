@@ -15,6 +15,7 @@ const pages = [
   ["simulacros", "Mock exams", "Simulacros", "/simulacros", ["listings"], "mocks"],
   ["listening", "Listening practice", "Práctica auditiva", "/listening", ["listings"], "listening"],
   ["blog", "Blog", "Blog", "/blog", ["listings"], "blog"],
+  ["clases", "Classrooms", "Clases", "/profesores", ["classroom"]],
   ["precios", "Plans and pricing", "Planes y precios", "/precios", ["pricing"]],
   [
     "requisitos",

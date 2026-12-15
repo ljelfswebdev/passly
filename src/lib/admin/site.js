@@ -2,6 +2,7 @@ import {
   structure,
   skillFields,
   validateSkills,
+  validateClassroom,
   pricingFields,
   validatePricing,
   validateRecipients,
@@ -132,6 +133,10 @@ export async function saveSite(user, { version, changes }) {
   if (!site || site.v !== version) conflict();
   ensure(changes && typeof changes === "object" && Object.keys(changes).length > 0, "changes");
   for (const [section, input] of Object.entries(changes)) {
+    if (section === "classroom") {
+      site.fields.classroom = validateClassroom(input);
+      continue;
+    }
     if (Object.hasOwn(structure, section)) {
       const value = structure[section](input);
       if (section === "forms" && input.items.some((f) => Object.hasOwn(f, "recipient"))) {

@@ -23,6 +23,14 @@ export async function dbConnect() {
           db
             .collection("users")
             .createIndex({ "billing.subscription": 1 }, { unique: true, sparse: true }),
+          db.collection("classes").createIndex({ "students.account": 1 }),
+          db.collection("classes").createIndex({ code: 1 }, { unique: true }),
+          db.collection("classes").createIndex({ teacher: 1, created: -1 }),
+          db.collection("classes").createIndex({ activeSlot: 1 }, { unique: true, sparse: true }),
+          db.collection("assignments").createIndex({ room: 1, created: -1 }),
+          db
+            .collection("classWork")
+            .createIndex({ room: 1, assignment: 1, student: 1, started: -1 }),
           db.collection("attempts").createIndex({ owner: 1, started: -1 }),
           db.collection("attempts").createIndex({ owner: 1, submitted: -1 }),
           db.collection("attempts").createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }),

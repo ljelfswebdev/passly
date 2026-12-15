@@ -687,6 +687,105 @@ try {
   const saved = await api("admin/commit", { raw, mode: "update", token: dry.token });
   assert.equal((await db.get("catalogues", "main")).lastImport, saved.id);
   await api("admin/workflow", { action: "undo", id: saved.id, version: 1 });
+  if (snapshot.fields.classroom) {
+    const copy = snapshot.fields.classroom;
+    assert.ok((await visit("/admin/paginas/clases")).body.includes("Teacher plan"));
+    jar.clear();
+    await api("auth/register", {
+      email: "teacher@example.test",
+      name: "Instructor",
+      password,
+      teacher: true,
+      next: "/profesores",
+    });
+    const teacherJar = new Map(jar);
+    const [teacher] = await db.list("users", { email: "teacher@example.test" });
+    assert.equal((await visit("/api/classes/create", { name: "Test" })).status, 403);
+    assert.ok((await visit("/precios")).body.includes("8,99"));
+    switchSession(staffJar);
+    await api("admin/tier", { id: teacher._id, tier: "teacher", version: teacher.v });
+    switchSession(teacherJar);
+    assert.ok((await visit("/profesores")).body.includes(copy.newClass));
+    assert.equal((await visit("/api/admin/backup")).status, 403);
+    const createdRoom = await api("classes/create", { name: "Fixture classroom" });
+    const room = await db.get("classes", createdRoom.id);
+    const dashboard = "/profesores/" + room._id;
+    assert.ok((await visit(dashboard)).body.includes(room.code));
+    assert.ok((await visit(dashboard + "?nueva=1")).body.includes(copy.publish));
+    const published = await api("classes/publish", {
+      room: room._id,
+      title: "Homework",
+      tasks: [{ id: "g05", stage: "easy" }],
+      feedback: "manual",
+    });
+    const assignment = await db.get("assignments", published.id);
+    const panel = "/clase/" + room.code;
+    const classroom = "classroom/" + room.code;
+    const start = { action: "start", assignment: published.id, task: assignment.tasks[0].id };
+    jar.clear();
+    assert.ok((await visit("/clase")).body.includes(copy.studentCta));
+    assert.ok((await visit(panel)).body.includes(copy.guestJoin));
+    assert.equal((await visit("/api/" + classroom, start)).status, 403);
+    const joined = await api(classroom, { action: "join", name: "Ana L" });
+    assert.match(joined.pin, /^\d{8}$/);
+    assert.ok((await visit(panel)).body.includes("Homework"));
+    const guestJar = new Map(jar);
+    const exercise = await api(classroom, start);
+    const workPath = classroom + "/" + exercise.id;
+    const workPage = panel + "/" + exercise.id;
+    assert.match((await visit(workPage)).body, /Pregunta /);
+    const work = await db.get("classWork", exercise.id);
+    const draft = await api(
+      workPath,
+      { index: 0, value: work.questions[0].answer || "", v: 1 },
+      "PATCH",
+    );
+    assert.deepEqual(draft.corrections, {});
+    await api(workPath + "/submit", { v: draft.v });
+    assert.ok((await visit(workPage)).body.includes(copy.waiting));
+    switchSession(studentJar);
+    assert.equal((await visit("/api/classes/export?room=" + room._id)).status, 403);
+    await api(classroom, { action: "join", name: "Sam C" });
+    assert.ok((await visit("/mi-cuenta/clases")).body.includes("Fixture classroom"));
+    assert.equal((await visit("/api/" + workPath, { v: 2 }, "PATCH")).status, 404);
+    assert.doesNotMatch((await visit(panel)).body, /Ana L\./);
+    jar.clear();
+    const registration = await visit("/registro?next=" + encodeURIComponent(panel));
+    assert.ok(registration.body.includes(copy.enterName));
+    const learner = await api("auth/register", {
+      email: "class-learner@example.test",
+      name: "Paz R.",
+      password,
+      next: panel,
+    });
+    assert.equal(learner.next, panel);
+    assert.ok((await visit(panel)).body.includes(copy.accountJoin));
+    const linked = await api(classroom, { action: "join", name: "Paz R." });
+    assert.equal(linked.pin, undefined);
+    const personalWork = await api(classroom, start);
+    assert.notEqual(personalWork.id, exercise.id);
+    await api(classroom + "/" + personalWork.id + "/submit", { v: 1 });
+    assert.match((await visit("/mi-cuenta/clases")).body.replaceAll("<!-- -->", ""), /1\/1/);
+    assert.ok((await visit(panel)).body.includes(personalWork.id));
+    switchSession(teacherJar);
+    const report = await visit(dashboard);
+    assert.match(report.body, /Ana L\./);
+    assert.match(report.body, /Paz R\./);
+    assert.doesNotMatch(report.body, /new-student@example.test|class-learner@example.test|pinHash/);
+    const studentId = work.student;
+    assert.ok((await visit(dashboard + "?alumno=" + studentId)).body.includes(copy.response));
+    const csv = await visit("/api/classes/export?room=" + room._id);
+    assert.match(csv.body, /Ana L\./);
+    assert.doesNotMatch(csv.body, /@example.test/);
+    await api("classes/assignment", {
+      room: room._id,
+      assignment: published.id,
+      action: "release",
+    });
+    switchSession(guestJar);
+    assert.ok((await visit(workPage)).body.includes(copy.response));
+    switchSession(staffJar);
+  }
   const backup = await api("admin/backup");
   assert.equal(backup.revisions.length, snapshot.revisions.length);
   assert.deepEqual(backup.fields, snapshot.fields);

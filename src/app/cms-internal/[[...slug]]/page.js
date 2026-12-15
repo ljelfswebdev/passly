@@ -16,7 +16,13 @@ import { session } from "@/lib/auth";
 import { store } from "@/lib/db";
 import { catalogue, revision, published } from "@/lib/admin/catalogue";
 import { adminMenu, can } from "@/lib/admin/definitions";
-import { hasPlus, hasPaidPlus, hasBillingActivity, tierOverride } from "@/lib/billing/access";
+import {
+  isTeacher,
+  hasPlus,
+  hasPaidPlus,
+  hasBillingActivity,
+  tierOverride,
+} from "@/lib/billing/access";
 import StudentAccess from "@/components/admin/StudentAccess";
 import AdminChrome, { allowedMenu } from "@/components/admin/AdminChrome";
 import AdminApp from "@/components/admin/AdminApp";
@@ -270,7 +276,7 @@ async function People({ tr, user, query, base, lang }) {
               </div>
               {student && (
                 <Tag tone={plus ? "gold" : "blue"}>
-                  {plus ? "Plus" : tr("Gratis")} ·{" "}
+                  {isTeacher(u) ? "Teacher" : plus ? "Plus" : tr("Gratis")} ·{" "}
                   {tier === "auto" ? tr("Automático") : tr("Manual")}
                 </Tag>
               )}

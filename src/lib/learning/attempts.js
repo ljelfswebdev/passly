@@ -21,7 +21,7 @@ function shuffle(list) {
   }
   return copy;
 }
-function freeze(q) {
+export function freeze(q) {
   if (q.type === "pairs") {
     const left = shuffle(q.pairs.map((p) => p.es));
     const right = shuffle(q.pairs.map((p) => p.en));

@@ -5,6 +5,7 @@ import Icon from "../ui/Icon";
 
 export default function Listening({
   attempt,
+  classCode,
   question,
   transcript,
   labels,
@@ -12,6 +13,9 @@ export default function Listening({
   onPlaying = undefined,
   waiting = false,
 }) {
+  const audioBase = classCode
+    ? "/api/classroom/" + classCode + "/" + attempt
+    : "/api/attempts/" + attempt;
   const [complete, setComplete] = useState(Boolean(playback));
   const position = useRef(0);
   const [failed, setFailed] = useState(false);
@@ -69,7 +73,7 @@ export default function Listening({
             preload="metadata"
             className="w-full"
             aria-label={playback.continuous}
-            src={"/api/attempts/" + attempt + "/audio/complete"}
+            src={audioBase + "/audio/complete"}
             onPlaying={onPlaying}
             onLoadedMetadata={resume}
             onTimeUpdate={remember}
@@ -82,7 +86,7 @@ export default function Listening({
       ) : (
         <Clip
           key={question}
-          attempt={attempt}
+          audioBase={audioBase}
           question={question}
           labels={labels}
           transcript={transcript}
@@ -94,7 +98,7 @@ export default function Listening({
   );
 }
 
-function Clip({ attempt, question, transcript, labels, onPlaying }) {
+function Clip({ audioBase, question, transcript, labels, onPlaying }) {
   const [plays, setPlays] = useState(0);
   const [failed, setFailed] = useState(false);
   const review = !!transcript;
@@ -123,7 +127,7 @@ function Clip({ attempt, question, transcript, labels, onPlaying }) {
         preload={review ? "none" : "metadata"}
         className="w-full"
         aria-label={labels.replay}
-        src={"/api/attempts/" + attempt + "/audio/" + question}
+        src={audioBase + "/audio/" + question}
         onPlaying={onPlaying}
         onEnded={finish}
         onError={() => setFailed(true)}
