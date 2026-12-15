@@ -17,6 +17,7 @@ export default async function Page({ searchParams }) {
       lessons,
       profiles,
       settings: {
+        pricing,
         listings: { practice: copy },
       },
     },
@@ -90,6 +91,7 @@ export default async function Page({ searchParams }) {
         </div>
       )}
       <TopicPicker
+        comingSoon={pricing.comingSoon}
         key={active?.id || "all"}
         route={active?.id}
         topics={topics}

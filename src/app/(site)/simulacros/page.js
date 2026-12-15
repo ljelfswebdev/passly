@@ -28,6 +28,7 @@ export default async function Page({ searchParams }) {
         {copy.intro}
       </Head>
       <MockExams
+        comingSoon={data.settings.pricing.comingSoon}
         profiles={data.profiles.filter((p) => !params.ruta || p.id === params.ruta)}
         papers={data.papers}
         history={history}

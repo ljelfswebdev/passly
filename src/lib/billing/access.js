@@ -4,7 +4,7 @@ export function hasPaidPlus(user, now = Date.now()) {
   return Boolean(
     b?.paidThrough > now &&
     b?.verified &&
-    b.price === process.env.STRIPE_PRICE_ID &&
+    b.price === (b.agreement?.price ?? process.env.STRIPE_PRICE_ID) &&
     b.product === process.env.STRIPE_PRODUCT_ID &&
     b.product &&
     b.price &&
@@ -38,14 +38,18 @@ export function hasBillingActivity(user, now = Date.now()) {
 export function permitted(item, user) {
   return item?.access === "free" || (item?.access === "plus" && hasPlus(user));
 }
-export function paidThrough(invoice, subscription, config = process.env) {
+export function paidThrough(invoice, subscription, config = process.env, agreement = null) {
+  const amount = agreement?.amount ?? fee;
+  const priceId = agreement?.price ?? config.STRIPE_PRICE_ID;
   const item = subscription?.items?.data?.[0];
   if (
     !item ||
     subscription.items.data.length !== 1 ||
     invoice.status !== "paid" ||
     invoice.currency !== "eur" ||
-    invoice.amount_paid !== fee ||
+    !Number.isSafeInteger(amount) ||
+    amount < 50 ||
+    invoice.amount_paid !== amount ||
     invoice.customer !== subscription.customer ||
     invoice.parent?.subscription_details?.subscription !== subscription.id ||
     invoice.livemode !== subscription.livemode ||
@@ -55,11 +59,11 @@ export function paidThrough(invoice, subscription, config = process.env) {
   const p = item.price;
   if (
     !config.STRIPE_PRODUCT_ID ||
-    !config.STRIPE_PRICE_ID ||
-    p.id !== config.STRIPE_PRICE_ID ||
+    !priceId ||
+    p.id !== priceId ||
     p.product !== config.STRIPE_PRODUCT_ID ||
     p.currency !== "eur" ||
-    p.unit_amount !== fee ||
+    p.unit_amount !== amount ||
     p.recurring?.interval !== "month" ||
     p.recurring.interval_count !== 1 ||
     item.quantity !== 1
@@ -70,7 +74,7 @@ export function paidThrough(invoice, subscription, config = process.env) {
       l.parent?.subscription_item_details?.subscription_item === item.id &&
       !l.parent.subscription_item_details.proration &&
       l.pricing?.price_details?.price === p.id &&
-      l.amount === fee,
+      l.amount === amount,
   );
   return line?.period?.end ? 1000 * line.period.end : 0;
 }

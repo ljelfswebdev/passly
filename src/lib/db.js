@@ -16,6 +16,7 @@ export async function dbConnect() {
         const db = m.connection.db;
         await Promise.all([
           db.collection("users").createIndex({ email: 1 }, { unique: true }),
+          db.collection("users").createIndex({ "billing.redemptions.code": 1, created: -1 }),
           db
             .collection("users")
             .createIndex({ "billing.customer": 1 }, { unique: true, sparse: true }),

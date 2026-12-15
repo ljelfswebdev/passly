@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import StudyLink from "@/components/learning/StudyLink";
 import Link from "@/components/SiteLink";
 import Icon from "@/components/ui/Icon";
 import { Section, Head } from "@/components/ui/Shared";
@@ -52,7 +53,9 @@ export default async function ListeningPage() {
                   const open = permitted(t, user);
                   const resume = open && previous && !previous.submitted;
                   return (
-                    <Link
+                    <StudyLink
+                      compact
+                      comingSoon={!permitted(t, user) && settings.pricing.comingSoon}
                       className="exam-link"
                       key={t.id}
                       href={resume ? "/intentos/" + previous._id : "/simulacros/" + t.slug}
@@ -71,7 +74,7 @@ export default async function ListeningPage() {
                       <span className="exam-go">
                         <Icon name={open ? "play" : "lock"} size={17} />
                       </span>
-                    </Link>
+                    </StudyLink>
                   );
                 })}
               </div>

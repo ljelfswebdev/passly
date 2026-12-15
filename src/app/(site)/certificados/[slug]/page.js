@@ -1,6 +1,7 @@
 import MockExams from "@/components/learning/MockExams";
 import Image from "next/image";
 import { notFound } from "next/navigation";
+import StudyLink from "@/components/learning/StudyLink";
 import Link from "@/components/SiteLink";
 import { Section, Action } from "@/components/ui/Shared";
 import Icon from "@/components/ui/Icon";
@@ -67,6 +68,7 @@ export default async function Page({ params }) {
         )}
       </div>
       <MockExams
+        comingSoon={settings.pricing.comingSoon}
         profiles={[p]}
         papers={tests}
         history={history}
@@ -105,7 +107,9 @@ export default async function Page({ params }) {
                 .filter((t) => t.component === i)
                 .sort((a, b) => Number(!permitted(a, user)) - Number(!permitted(b, user)))
                 .map((t) => (
-                  <Link
+                  <StudyLink
+                    compact
+                    comingSoon={!permitted(t, user) && settings.pricing.comingSoon}
                     key={t.id}
                     className="exam-link"
                     href={"/simulacros/" + t.slug + "?volver=" + encodeURIComponent(query.slice(1))}
@@ -120,7 +124,7 @@ export default async function Page({ params }) {
                     <Icon
                       name={!permitted(t, user) ? "lock" : completed.has(t.id) ? "circle" : "arrow"}
                     />
-                  </Link>
+                  </StudyLink>
                 ))}
             </article>
           ))}
@@ -146,13 +150,19 @@ export default async function Page({ params }) {
           <div className="panel">
             <h2 className="h4 mb-4">{settings.listings.grammar.title}</h2>
             {topics.slice(0, 6).map((t) => (
-              <Link key={t.id} href={"/gramatica/" + t.slug} className="exam-link">
+              <StudyLink
+                compact
+                comingSoon={!permitted(t, user) && settings.pricing.comingSoon}
+                key={t.id}
+                href={"/gramatica/" + t.slug}
+                className="exam-link"
+              >
                 <span>
                   {t.title.en}
                   <small>{t.title.es}</small>
                 </span>
                 <Icon name={permitted(t, user) ? "chevron" : "lock"} />
-              </Link>
+              </StudyLink>
             ))}
             <Action href={"/gramatica" + query} variant="outline">
               {settings.homepage.features?.[0]?.title || settings.listings.grammar.label} (

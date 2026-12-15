@@ -1,3 +1,5 @@
+import { savePrice } from "@/lib/billing/prices";
+import { savePayments } from "@/lib/billing/settings";
 import { manageSubmission } from "@/lib/forms";
 import { setStudentTier } from "@/lib/admin/students";
 import { saveSite, siteDocument } from "@/lib/admin/site";
@@ -11,6 +13,8 @@ import { roles } from "@/lib/admin/definitions";
 export const POST = endpoint(
   async ({ user, body, params: { action } }) => {
     if (action === "submission") return manageSubmission(user, body);
+    if (action === "prices") return savePrice(user, body);
+    if (action === "payments") return savePayments(user, body);
     if (action === "site") return saveSite(user, body);
     if (action === "blog") {
       const post = await savePost(user, body);

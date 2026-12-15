@@ -143,6 +143,7 @@ export function Catalog({ data, params = {}, history, user, papers = false, book
         </Empty>
       ) : (
         <CatalogueCards
+          comingSoon={data.settings.pricing.comingSoon}
           papers={papers}
           root={root}
           suffix={query ? "?volver=" + encodeURIComponent(query) : ""}
@@ -171,12 +172,17 @@ export function Locked({ title, pricing, children }) {
     <div className="panel grid justify-items-start gap-4">
       <IconTile name="lock" large />
       <h2 className="h3">{title} forma parte de Plus</h2>
-      <p>{pricing.intro}</p>
+      {pricing.comingSoon && <span className="study-badge">{pricing.comingSoon}</span>}
+      <p>{pricing.comingSoon ? pricing.openDetails : pricing.intro}</p>
       <div className="flex flex-wrap gap-3">
-        <Action variant="gold" href="/precios">
-          {pricing.plusButton}
-        </Action>
-        {children}
+        {!pricing.comingSoon && (
+          <>
+            <Action variant="gold" href="/precios">
+              {pricing.plusButton}
+            </Action>
+            {children}
+          </>
+        )}
         <Action variant="outline" href="/gramatica?acceso=free">
           {pricing.freeButton}
         </Action>

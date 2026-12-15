@@ -4,7 +4,7 @@ import Icon from "./ui/Icon";
 import FaqItem from "./ui/FaqItem";
 import { Action, Label, Section } from "./ui/Shared";
 import { hasPlus, tierOverride } from "@/lib/billing/access";
-import { price } from "@/lib/learning/constants";
+import { euros } from "@/lib/billing/money";
 export function Comparison({ profiles }) {
   return (
     <div className="exam-grid">
@@ -51,7 +51,8 @@ export function Faq({ faq, copy }) {
     </div>
   );
 }
-export function Plans({ data, user, ready, compact = false }) {
+export function Plans({ data, user, compact = false }) {
+  const price = euros(data.price.amount);
   const plus = hasPlus(user);
   const managed = tierOverride(user) !== "auto";
   const {
@@ -65,6 +66,28 @@ export function Plans({ data, user, ready, compact = false }) {
         const ts = lessons.filter((t) => paid || t.access === "free"),
           ps = papers.filter((p) => paid || p.access === "free");
         const Heading = compact ? "h3" : "h2";
+        if (paid && !data.salesOpen)
+          return (
+            <div
+              key="soon"
+              className="relative isolate grid min-h-72 place-content-center justify-items-center gap-5 overflow-hidden rounded-panel bg-navy p-7 text-center text-white md:p-9"
+            >
+              <div
+                aria-hidden="true"
+                className="absolute -top-28 -right-28 -z-10 size-80 rounded-full border-[48px] border-white/5"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute -bottom-36 -left-24 -z-10 size-80 rounded-full bg-brand/25"
+              />
+              <span className="inline-flex items-center gap-2 rounded-full bg-tertiary px-4 py-2 text-sm font-bold text-night">
+                <Icon name="clock" size={18} />
+                {c.comingSoon}
+              </span>
+              <Heading className="h2">{c.plusTitle}</Heading>
+              <p className="max-w-[32ch] text-cloud">{c.openDetails || c.freeDetails}</p>
+            </div>
+          );
         return (
           <div
             key={String(paid)}
@@ -109,11 +132,9 @@ export function Plans({ data, user, ready, compact = false }) {
                       ? "/mi-cuenta/suscripcion"
                       : compact
                         ? "/precios"
-                        : !ready
-                          ? "/simulacros?acceso=free"
-                          : user
-                            ? "/mi-cuenta/suscripcion"
-                            : "/registro?next=/mi-cuenta/suscripcion"
+                        : user
+                          ? "/mi-cuenta/suscripcion"
+                          : "/registro?next=/mi-cuenta/suscripcion"
                 }
               >
                 {!paid
@@ -124,15 +145,8 @@ export function Plans({ data, user, ready, compact = false }) {
                       ? "Gestionar suscripción"
                       : compact
                         ? c.plusButton
-                        : ready
-                          ? "Desbloquear todo por " + price + "/mes"
-                          : "Ver simulacros gratis"}
+                        : "Desbloquear todo por " + price + "/mes"}
               </Action>
-              {paid && !compact && !ready && !plus && !managed && (
-                <p className="mt-3 text-sm text-cloud">
-                  Las altas de pago aún no están disponibles.
-                </p>
-              )}
             </div>
           </div>
         );

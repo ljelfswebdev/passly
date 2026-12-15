@@ -1,9 +1,15 @@
 import { testData } from "./fixtures.js";
 import { conflict } from "../src/lib/db.js";
-export function testStore({ empty = false, posts = false } = {}) {
+export function testStore({ empty = false, posts = false, payments = false } = {}) {
   const collections = {};
   function table(name) {
     return (collections[name] ||= new Map());
+  }
+  if (payments) {
+    for (const mode of ["live", "test"]) {
+      const key = "payments-" + mode;
+      table("settings").set(key, { _id: key, v: 1, enabled: true });
+    }
   }
   if (!empty) {
     const data = testData();
@@ -19,6 +25,12 @@ export function testStore({ empty = false, posts = false } = {}) {
   }
   function matches(doc, query) {
     return Object.entries(query).every(([k, v]) => {
+      if (k === "billing.redemptions.code") {
+        const rows = doc.billing?.redemptions || [];
+        return typeof v === "string"
+          ? rows.some((entry) => entry.code === v)
+          : rows.length > 0 === v.$exists;
+      }
       const value = k.split(".").reduce((o, p) => o?.[p], doc);
       return v && typeof v === "object" && "$lte" in v ? value <= v.$lte : value === v;
     });

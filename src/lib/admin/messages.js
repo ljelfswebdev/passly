@@ -1,5 +1,19 @@
 // Only translate interface strings. Stored fields and editorial previews keep their own languages.
 const english = {
+  Precios: "Prices",
+  Anterior: "Previous",
+  Siguiente: "Next",
+  "Código de descuento": "Discount code",
+  "Con descuento": "Used a code",
+  "Sin descuento": "No code used",
+  "al mes": "per month",
+  "Precio no válido.": "Enter a price from €0.50 to €9,999.99.",
+  "Código no válido.": "Use 3–32 letters, numbers, hyphens or underscores.",
+  "El descuento debe ser inferior al precio normal.":
+    "The discounted price must be below the standard price.",
+  "El precio debe superar todos los descuentos activos.":
+    "The standard price must be above all active discounted prices.",
+  "Los pagos aún no están disponibles.": "Payments are not available yet.",
   "Usar grabación de otra pregunta": "Use another question’s recording",
   "Nombre del simulacro completo": "Full mock exam name",
   "Programa de audio no válido.": "Invalid audio programme.",

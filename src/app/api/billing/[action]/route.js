@@ -1,4 +1,6 @@
 import { endpoint } from "@/lib/api";
+import { quotePrice } from "@/lib/billing/prices";
+import { paymentSettings } from "@/lib/billing/settings";
 import { requireUser } from "@/lib/auth";
 import { checkout, portal, reconcile, stripeClient } from "@/lib/billing/stripe";
 import { hasPaidPlus } from "@/lib/billing/access";
@@ -6,7 +8,13 @@ import { RequestError } from "@/lib/request-error";
 export const POST = endpoint(
   async ({ user, params, body }) => {
     requireUser(user);
-    if (params.action === "checkout") return checkout(user);
+    if (params.action === "quote") {
+      const settings = await paymentSettings();
+      if (!settings.enabled || !settings.ready || !user.verifiedAt)
+        throw new RequestError("Acceso restringido.", 403);
+      return quotePrice(body.code);
+    }
+    if (params.action === "checkout") return checkout(user, undefined, body);
     if (params.action === "portal") return portal(user, body.cancel === true);
     if (params.action === "status") {
       const u = user.billing?.customer ? await reconcile(user, await stripeClient()) : user;

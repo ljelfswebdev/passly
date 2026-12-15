@@ -1,14 +1,15 @@
 "use client";
-import Link from "@/components/SiteLink";
+import StudyLink from "./StudyLink";
 import { Tag } from "../ui/Shared";
 import Icon from "../ui/Icon";
 
 // Send each card's display data once. Initial HTML is still rendered on the server.
-export default function CatalogueCards({ items, papers, root, suffix }) {
+export default function CatalogueCards({ items, papers, root, suffix, comingSoon }) {
   return (
     <div className="catalogue-grid grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((t) => (
-        <Link
+        <StudyLink
+          comingSoon={t.locked && comingSoon}
           key={t.slug}
           data-level={t.level}
           href={root + "/" + t.slug + suffix}
@@ -44,7 +45,10 @@ export default function CatalogueCards({ items, papers, root, suffix }) {
                 <progress aria-label="Niveles completados" max={4} value={t.done} />
               </>
             )}
-            <span className="mt-1 flex items-center justify-between font-bold text-secondary">
+            <span
+              aria-hidden={t.locked && comingSoon ? true : undefined}
+              className="mt-1 flex items-center justify-between font-bold text-secondary"
+            >
               {t.locked
                 ? "Ver contenido Plus"
                 : t.complete
@@ -55,7 +59,7 @@ export default function CatalogueCards({ items, papers, root, suffix }) {
               <Icon name="arrow" className="transition group-hover:translate-x-1" />
             </span>
           </div>
-        </Link>
+        </StudyLink>
       ))}
     </div>
   );

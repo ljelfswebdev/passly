@@ -69,7 +69,14 @@ export default async function Page({ params, searchParams }) {
         {["ejercicios", "simulacros"].includes(key) && <History {...props} section={key} />}
         {key === "errores" && <Errors {...props} />}
         {key === "guardados" && <Catalog data={data} user={user} history={history} bookmarks />}
-        {key === "suscripcion" && <Billing user={user} pricing={data.settings.pricing} />}
+        {key === "suscripcion" && (
+          <Billing
+            user={user}
+            pricing={data.settings.pricing}
+            salesOpen={data.salesOpen}
+            price={data.price}
+          />
+        )}
         {key === "perfil" && (
           <Profile
             profile={{

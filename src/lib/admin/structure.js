@@ -1,6 +1,24 @@
 import { RequestError } from "../request-error.js";
 import { safeNext } from "../learning/constants.js";
 
+export const pricingFields = [
+  "comingSoon",
+  "openIntro",
+  "openDetails",
+  "openTitle",
+  "openHeading",
+  "discountLabel",
+  "discountApplied",
+  "applyCode",
+  "checkoutButton",
+];
+
+export function validatePricing(pricing) {
+  ensure(pricing && typeof pricing === "object" && !Array.isArray(pricing), "pricing");
+  if (!pricingFields.some((key) => Object.hasOwn(pricing, key))) return;
+  for (const key of pricingFields) plain(pricing[key], "pricing." + key, 350);
+}
+
 export function ensure(ok, path) {
   if (!ok) throw new RequestError("Revisa este campo · " + path, 422);
 }

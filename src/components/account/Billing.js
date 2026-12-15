@@ -1,15 +1,27 @@
-import { fmt, price } from "@/lib/learning/constants";
-import { hasPlus, hasPaidPlus, hasSubscription, tierOverride } from "@/lib/billing/access";
-import { billingReady } from "@/lib/billing/stripe";
+import Checkout from "./Checkout";
+import { euros } from "@/lib/billing/money";
+import { fmt } from "@/lib/learning/constants";
+import { fee, hasPlus, hasPaidPlus, hasSubscription, tierOverride } from "@/lib/billing/access";
 import { Form, Pending } from "./Forms";
 import { Action, Tag } from "../ui/Shared";
-export default function Billing({ user, pricing }) {
+export default function Billing({ user, pricing, salesOpen, price }) {
   const plus = hasPlus(user),
     b = user.billing || {},
     active = hasSubscription(user),
     paid = hasPaidPlus(user),
     tier = tierOverride(user),
     managed = tier !== "auto";
+  if (!salesOpen && !managed && !active && !paid && !b.pending)
+    return (
+      <div className="panel grid justify-items-start gap-4">
+        <Tag tone="green">{pricing.freeTitle}</Tag>
+        <h2 className="h3">
+          {pricing.plusTitle} · {pricing.comingSoon}
+        </h2>
+        <p>{pricing.intro}</p>
+        <Action href="/gramatica?acceso=free">{pricing.freeButton}</Action>
+      </div>
+    );
   return (
     <div className="panel grid gap-5">
       <Tag tone={plus ? "gold" : "blue"}>{plus ? "Plus" : "Gratis"}</Tag>
@@ -32,9 +44,10 @@ export default function Billing({ user, pricing }) {
           </Action>
         </div>
       )}
-      {(!managed || active || paid) && (
+      {(active || paid || b.pending) && (
         <p>
-          {price} al mes. {b.ending ? "La renovación está cancelada." : pricing.plusDetails}
+          {euros(b.pendingPlan?.amount ?? b.agreement?.amount ?? fee)} al mes.{" "}
+          {b.ending ? "La renovación está cancelada." : pricing.plusDetails}
         </p>
       )}
       {paid && (
@@ -72,20 +85,12 @@ export default function Billing({ user, pricing }) {
       ) : (
         !managed &&
         !plus &&
-        (!billingReady() ? (
-          <div className="grid justify-items-start gap-4">
-            <p className="text-muted">
-              Las altas de Plus aún no están disponibles. Puedes seguir practicando todo el
-              contenido gratuito.
-            </p>
-            <Action href="/gramatica?acceso=free">{pricing.freeButton}</Action>
-          </div>
-        ) : user.verifiedAt ? (
-          <Form
-            path="billing/checkout"
-            label={"Desbloquear todo por " + price + "/mes"}
-            variant="gold"
-          />
+        salesOpen &&
+        (user.verifiedAt ? (
+          <>
+            <p>{pricing.plusDetails}</p>
+            <Checkout initial={price} copy={pricing} />
+          </>
         ) : (
           <Form path="auth/resend" label="Verificar correo">
             <p>Verifica tu correo antes de contratar Plus.</p>

@@ -1,3 +1,7 @@
+import { euros } from "@/lib/billing/money";
+import Prices from "@/components/admin/Prices";
+import { priceList } from "@/lib/billing/prices";
+import { paymentSettings } from "@/lib/billing/settings";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import Blog from "@/components/admin/Blog";
 import { cookies } from "next/headers";
@@ -175,11 +179,39 @@ async function People({ tr, user, query, base, lang }) {
   const email = String(query.email || "")
     .trim()
     .toLowerCase();
-  const rows = await store().list("users", email ? { email } : {}, "created", 30, {
-    password: 0,
-    reset: 0,
-    verify: 0,
-  });
+  const billing = can(user, "billing");
+  const codes = billing ? (await priceList()).codes : [];
+  const filter = billing
+    ? String(query.discount || "")
+        .trim()
+        .toUpperCase()
+    : "";
+  const page = Math.min(100000, Math.max(1, parseInt(query.page, 10) || 1));
+  const criteria = email ? { email } : {};
+  if (filter) {
+    criteria.role = "student";
+    criteria["billing.redemptions.code"] =
+      filter === "*ANY" || filter === "*NONE" ? { $exists: filter === "*ANY" } : filter;
+  }
+  function href(number) {
+    return (
+      base + "/alumnos?" + new URLSearchParams({ email, discount: filter, page: String(number) })
+    );
+  }
+  const results = await store().list(
+    "users",
+    criteria,
+    "created",
+    31,
+    {
+      password: 0,
+      reset: 0,
+      verify: 0,
+      ...(!billing ? { billing: 0 } : {}),
+    },
+    (page - 1) * 30,
+  );
+  const rows = results.slice(0, 30);
   const events = can(user, "billing") ? await store().list("events", {}, "created", 50) : [];
   return (
     <>
@@ -195,8 +227,21 @@ async function People({ tr, user, query, base, lang }) {
           <label className="field min-w-0 flex-[1_1_240px]">
             {tr("Correo electrónico")} <input name="email" type="email" defaultValue={email} />
           </label>
+          {billing && (
+            <SelectField
+              label={tr("Código de descuento")}
+              name="discount"
+              defaultValue={filter}
+              choices={{
+                "": tr("Todos"),
+                "*ANY": tr("Con descuento"),
+                "*NONE": tr("Sin descuento"),
+                ...Object.fromEntries(codes.map((row) => [row.code, row.code])),
+              }}
+            />
+          )}
           <button className="btn btn-primary">{tr("Buscar")}</button>
-          {email && (
+          {(email || filter) && (
             <Link href={base + "/alumnos"} className="btn btn-primary-outline">
               {tr("Borrar búsqueda")}
             </Link>
@@ -236,6 +281,21 @@ async function People({ tr, user, query, base, lang }) {
                 Stripe · {u.billing.customer} {u.billing.status && "· " + u.billing.status}
               </p>
             )}
+            {billing &&
+              u.billing?.redemptions?.map((entry) => (
+                <div className="flex flex-wrap items-center gap-2 text-sm" key={entry.subscription}>
+                  <Tag tone="green">{entry.code}</Tag>
+                  <strong>
+                    {euros(entry.amount)} {tr("al mes")}
+                  </strong>
+                  <time dateTime={new Date(entry.created).toISOString()} className="text-muted">
+                    {new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "es-ES", {
+                      dateStyle: "medium",
+                      timeZone: "Europe/Madrid",
+                    }).format(entry.created)}
+                  </time>
+                </div>
+              ))}
             {admin && student && (
               <div className="grid min-w-0 gap-2 border-t border-line pt-4">
                 <StudentAccess
@@ -290,6 +350,20 @@ async function People({ tr, user, query, base, lang }) {
           </article>
         );
       })}
+      {(page > 1 || results.length > 30) && (
+        <nav className="flex justify-between gap-4">
+          {page > 1 && (
+            <Link className="text-link" href={href(page - 1)}>
+              {tr("Anterior")}
+            </Link>
+          )}
+          {results.length > 30 && (
+            <Link className="text-link" href={href(page + 1)}>
+              {tr("Siguiente")}
+            </Link>
+          )}
+        </nav>
+      )}
       {events
         .filter((e) => e.requiresReview || e.status === "failed")
         .map((e) => (
@@ -490,6 +564,9 @@ async function Screen({ params, searchParams, lang }) {
       {section === "alumnos" && (
         <People tr={tr} user={user} query={query} base={base} lang={lang} />
       )}
+      {section === "precios" && (
+        <Prices settings={await paymentSettings()} list={await priceList()} />
+      )}
       {section === "ajustes" && (
         <div className="panel">
           <div className="mb-6 flex flex-wrap gap-2">
@@ -499,6 +576,7 @@ async function Screen({ params, searchParams, lang }) {
             <Tag>Cloudinary · {cloudReady() ? tr("Configurado") : tr("Sin configurar")}</Tag>
           </div>
           <div className="flex flex-wrap gap-3">
+            <Action href={base + "/precios"}>{tr("Precios")}</Action>
             <Action href={base + "/paginas"}>{tr("Páginas")}</Action>
             <a className="btn btn-primary-outline" href="/api/admin/backup" download>
               {tr("Exportar todo el contenido")}

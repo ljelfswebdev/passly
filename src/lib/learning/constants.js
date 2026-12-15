@@ -6,7 +6,6 @@ export const stages = {
 };
 export const stageList = Object.keys(stages);
 export const preferences = { es: "Español", en: "English", both: "En paralelo" };
-export const price = "2,99 €";
 export function routeName(id, profiles = []) {
   return profiles.find((r) => r.id === id)?.title || "Inglés";
 }

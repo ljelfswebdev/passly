@@ -1,4 +1,10 @@
-import { structure, validateRecipients, ensure } from "./structure.js";
+import {
+  structure,
+  pricingFields,
+  validatePricing,
+  validateRecipients,
+  ensure,
+} from "./structure.js";
 import { cache } from "react";
 import { conflict, store } from "../db.js";
 import { RequestError } from "../request-error.js";
@@ -137,6 +143,12 @@ export async function saveSite(user, { version, changes }) {
     // Older catalogues can add this optional instruction through the editor.
     if (section === "instructions" && input?.audioClock !== undefined) {
       site.fields.instructions.audioClock ??= "";
+    }
+    if (section === "pricing") {
+      validatePricing(input);
+      for (const key of pricingFields) {
+        if (Object.hasOwn(input, key)) site.fields.pricing[key] ??= "";
+      }
     }
     const value = checked(
       diagnostic ? site.diagnostic : site.fields[section],

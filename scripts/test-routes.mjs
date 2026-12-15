@@ -175,7 +175,10 @@ try {
       assert.doesNotMatch(page.body, /g05-q01|g05-practice/);
     }
     if (!allowed) {
-      assert.match(practice.body, /Muestra gratuita/);
+      if (snapshot.fields.pricing.comingSoon) {
+        assert.ok(practice.body.includes(snapshot.fields.pricing.comingSoon));
+        assert.doesNotMatch(practice.body, /Muestra gratuita/);
+      }
       assert.equal(
         (
           await visit("/api/attempts", {
@@ -189,6 +192,10 @@ try {
       );
     }
   }
+  const openPricing = await visit("/precios");
+  if (snapshot.fields.pricing.comingSoon)
+    assert.ok(openPricing.body.includes(snapshot.fields.pricing.comingSoon));
+  assert.doesNotMatch(openPricing.body, /billing\/checkout|2,99 €/);
   await checkPlusTopic(false);
   const combinedFilters = "/gramatica?acceso=free&ruta=cambridge-a2-key&nivel=Bases&estado=pending";
   for (const path of [
@@ -402,6 +409,8 @@ try {
     (await visit("/api/admin/submission", { id: inquiry.id, action: "read", version: 2 })).status,
     403,
   );
+  assert.equal((await visit("/api/admin/payments", { enabled: true })).status, 403);
+  assert.equal((await visit("/api/admin/prices", { amount: 199 })).status, 403);
   assert.equal((await visit("/api/admin/blog", { action: "publish" })).status, 403);
   assert.equal((await visit("/api/admin/export")).status, 403);
   assert.equal((await visit("/api/admin/backup")).status, 403);
@@ -485,6 +494,7 @@ try {
     "/admin/certificados",
     "/admin/simulacros",
     "/admin/ajustes",
+    "/admin/precios",
     "/admin/paginas/portada",
     "/admin/paginas/contacto",
     "/admin/paginas/gramatica",
@@ -498,6 +508,12 @@ try {
     const view = await visit(path);
     assert.equal(view.status, 200);
     assert.ok(view.body.includes("Administration"));
+    if (path === "/admin/precios") {
+      assert.match(view.body, /Accept payments/);
+      assert.match(view.body, /Price history/);
+      assert.match(view.body, /Discount codes/);
+      assert.match(view.body, /role="switch"/);
+    }
     if (path === "/admin/ajustes") {
       assert.match(view.body, /Change password/);
       assert.match(view.body, /Confirm new password/);
@@ -532,6 +548,33 @@ try {
       assert.match(view.body, /Save access/);
     }
   }
+  await api("admin/prices", {
+    kind: "code",
+    version: 0,
+    code: "TRIAL42",
+    amount: 199,
+    active: true,
+  });
+  await db.save("users", {
+    _id: "discount-test",
+    role: "student",
+    active: true,
+    created: Date.now(),
+    email: "discount-test@example.test",
+    name: "Discount test",
+    billing: {
+      redemptions: [
+        { code: "TRIAL42", created: Date.now(), amount: 199, subscription: "sub-test" },
+      ],
+    },
+  });
+  const filtered = await visit("/admin/alumnos?discount=TRIAL42");
+  assert.match(filtered.body, /discount-test@example.test/);
+  assert.match(filtered.body, /1,99 €/);
+  assert.doesNotMatch(filtered.body, /new-student@example.test/);
+  const without = await visit("/admin/alumnos?discount=*NONE");
+  assert.doesNotMatch(without.body, /discount-test@example.test/);
+  assert.match(without.body, /new-student@example.test/);
   const detail = await visit("/admin/envios/" + inquiry.id);
   assert.match(detail.body, /QA input/);
   assert.match(detail.body, /Retry notification/);
@@ -549,7 +592,7 @@ try {
     benefit.body,
     /Periodo pagado|Acceso hasta el|2,99|tierChange|billing\/checkout/,
   );
-  assert.match((await visit("/precios")).body, /Ver mi acceso/);
+  assert.doesNotMatch((await visit("/precios")).body, /billing\/checkout/);
   assert.match((await visit("/practicar")).body, /Solo temas Plus/);
   const extra = { mode: "paper", slug: "cambridge-opiniones" };
   const began = await api("attempts", extra);

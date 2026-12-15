@@ -9,7 +9,7 @@ import { Form } from "../account/Forms";
 export function allowedMenu(user, key) {
   if (key === "alumnos") return can(user, "support") || can(user, "billing");
   if (key === "informes") return can(user, "support") || can(user, "review");
-  if (["ajustes", "paginas", "menus", "formularios", "envios"].includes(key))
+  if (["precios", "ajustes", "paginas", "menus", "formularios", "envios"].includes(key))
     return can(user, "settings");
   if (key === "importar" || key === "blog") return can(user, "edit");
   return !key || key === "estilos" || can(user, "edit") || can(user, "review");
@@ -30,6 +30,7 @@ export default function AdminChrome({ base, section, user, children, title, lang
     importar: "layers",
     informes: "flag",
     alumnos: "user",
+    precios: "card",
     ajustes: "building",
     estilos: "star",
   };

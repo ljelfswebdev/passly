@@ -43,7 +43,9 @@ export default async function Page({ params, searchParams }) {
       <Head title={p.title} label={routeName(p.routes[0], profiles)}>
         {p.description}
       </Head>
-      {pending && <Action href={"/intentos/" + pending._id}>Continuar intento guardado</Action>}
+      {allowed && pending && (
+        <Action href={"/intentos/" + pending._id}>Continuar intento guardado</Action>
+      )}
       {!pack ? (
         <Locked title={p.title} pricing={settings.pricing} />
       ) : (

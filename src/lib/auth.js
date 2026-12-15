@@ -9,6 +9,8 @@ import { RequestError } from "./request-error.js";
 import { history } from "./learning/attempts.js";
 import { readPublished } from "./admin/catalogue.js";
 import { preferences, safeNext } from "./learning/constants.js";
+import { publicPrice } from "./billing/prices.js";
+import { paymentSettings } from "./billing/settings.js";
 import { hasBillingActivity } from "./billing/access.js";
 
 export const demo = process.env.NODE_ENV === "development" && process.env.POLITEST_DEMO === "1";
@@ -42,7 +44,34 @@ export const session = cache(async () => {
   }
   return { user: null, owner: guestId(jar.get(guestName)?.value) };
 });
-export const publicCatalogue = cache(readPublished);
+export const publicCatalogue = cache(async () => {
+  const [data, payments, price] = await Promise.all([
+    readPublished(),
+    paymentSettings(),
+    publicPrice(),
+  ]);
+  const salesOpen = payments.enabled && payments.ready;
+  const { settings } = data;
+  const { pricing } = settings;
+  return {
+    ...data,
+    price,
+    salesOpen,
+    settings: {
+      ...settings,
+      pricing: {
+        ...pricing,
+        comingSoon: salesOpen ? null : pricing.comingSoon,
+        intro: salesOpen ? pricing.intro : pricing.openIntro || pricing.intro,
+        freeTitle: salesOpen ? pricing.freeTitle : pricing.openTitle || pricing.freeTitle,
+      },
+      homepage: {
+        ...settings.homepage,
+        plansTitle: salesOpen ? settings.homepage.plansTitle : pricing.openHeading || pricing.title,
+      },
+    },
+  };
+});
 export const studyHistory = cache(async () => history((await session()).owner));
 export async function ensureOwner() {
   const { owner } = await session();

@@ -61,6 +61,7 @@ export default async function TopicPractice({ params, searchParams }) {
   }
   const example = source.topic.blocks.find((b) => b.kind === "examples")?.rows[0];
   const sample = !allowed &&
+    !settings.pricing.comingSoon &&
     example && {
       id: "preview-" + t.id,
       type: "arrange",

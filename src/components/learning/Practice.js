@@ -1,4 +1,5 @@
 "use client";
+import StudyLink from "./StudyLink";
 import Link from "@/components/SiteLink";
 import { useRef, useState, useEffect } from "react";
 import { filterTopics, normalizeQuery } from "@/lib/learning/topic-filter";
@@ -39,6 +40,7 @@ export function TopicPicker({
   initial,
   plus,
   initialQuery = "",
+  comingSoon,
   initialOnly = false,
 }) {
   const [query, search] = useState(initialQuery),
@@ -111,7 +113,8 @@ export function TopicPicker({
         inert={changing}
       >
         {items.map((t, index) => (
-          <Link
+          <StudyLink
+            comingSoon={t.locked && comingSoon}
             href={
               "/practicar/" +
               t.slug +
@@ -146,7 +149,10 @@ export function TopicPicker({
               </h2>
               <p className="mt-1 text-muted">{t.title.es}</p>
             </div>
-            <span className="self-end border-t border-line pt-3 text-sm font-bold text-secondary">
+            <span
+              aria-hidden={t.locked && comingSoon ? true : undefined}
+              className="self-end border-t border-line pt-3 text-sm font-bold text-secondary"
+            >
               {t.locked
                 ? "Probar una muestra"
                 : t.done
@@ -155,7 +161,7 @@ export function TopicPicker({
                     ? t.formats + " tipos de ejercicio"
                     : "Elegir ejercicio"}
             </span>
-          </Link>
+          </StudyLink>
         ))}
         {!items.length && (
           <div className="panel col-span-full grid justify-items-center gap-3 text-center">

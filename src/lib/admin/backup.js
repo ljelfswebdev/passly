@@ -1,4 +1,4 @@
-import { structure } from "./structure.js";
+import { structure, validatePricing } from "./structure.js";
 import { createHash } from "node:crypto";
 import { store } from "../db.js";
 import { RequestError } from "../request-error.js";
@@ -61,6 +61,7 @@ export function validateBackup(data) {
     validate(data.fields[name]);
   }
   if (data.fields.forms?.items.some((f) => Object.hasOwn(f, "recipient"))) fail();
+  if (data.fields.pricing) validatePricing(data.fields.pricing);
   const mocks = data.fields.listings?.mocks;
   const validLabel = (value) =>
     typeof value === "string" && value.trim() && value.length <= 3000 && !/[<>]/.test(value);

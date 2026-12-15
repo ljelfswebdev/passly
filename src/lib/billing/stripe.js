@@ -1,34 +1,23 @@
+import { confirmPrice } from "./prices.js";
 import { randomUUID } from "node:crypto";
 import { store, update } from "../db.js";
 import { RequestError } from "../request-error.js";
-import { mail, mailReady } from "../mail.js";
+import { mail } from "../mail.js";
+import { billingReady, paymentSettings } from "./settings.js";
 import { siteUrl, requireUser } from "../auth.js";
 import { fmt } from "../learning/constants.js";
-import { fee, paidThrough, hasPaidPlus, tierOverride, hasSubscription } from "./access.js";
+import { paidThrough, hasPaidPlus, tierOverride, hasSubscription } from "./access.js";
+export { billingReady };
+
 const config = process.env;
 const url = () => siteUrl() + "/mi-cuenta/suscripcion";
 const live = () => config.STRIPE_SECRET_KEY?.startsWith("sk_live_");
-export function billingReady() {
-  if (process.env.POLITEST_DEMO === "1") return false;
-  return !!(
-    config.STRIPE_PRICE_ID &&
-    config.STRIPE_PRODUCT_ID &&
-    config.STRIPE_WEBHOOK_SECRET &&
-    config.STRIPE_PORTAL_CONFIGURATION &&
-    mailReady() &&
-    (config.STRIPE_SECRET_KEY?.startsWith("sk_test_") ||
-      (live() &&
-        config.POLITEST_LIVE === "yes" &&
-        config.NODE_ENV === "production" &&
-        siteUrl().startsWith("https://")))
-  );
-}
 function ensure(ok, message = "No se ha podido verificar la suscripción.") {
   if (!ok) throw new RequestError(message, 409);
 }
 export async function stripeClient() {
   ensure(billingReady(), "Los pagos aún no están disponibles.");
-  const { default: Stripe } = await import(/* webpackIgnore: true */ "stripe");
+  const { default: Stripe } = await import("stripe");
   return new Stripe(config.STRIPE_SECRET_KEY, {
     apiVersion: "2025-11-17.clover",
     maxNetworkRetries: 2,
@@ -43,27 +32,56 @@ function customerOk(u, c) {
       c.livemode === live(),
   );
 }
-export async function checkout(user, stripe) {
+// Stripe prices are immutable. Reuse a validated monthly price for each distinct amount.
+async function monthlyPrice(client, amount) {
+  const product = config.STRIPE_PRODUCT_ID;
+  const key = [live() ? "live" : "test", product, amount].join("-");
+  const saved = await store().get("stripePrices", key);
+  const id = saved?.price || config.STRIPE_PRICE_ID;
+  let price = await client.prices.retrieve(id);
+  ensure(price.id === id && price.product === product && price.livemode === live());
+  if (!saved && price.unit_amount !== amount) {
+    price = await client.prices.create(
+      {
+        product,
+        unit_amount: amount,
+        currency: "eur",
+        recurring: { interval: "month" },
+        tax_behavior: "inclusive",
+      },
+      { idempotencyKey: "passly-price-" + key },
+    );
+  }
+  ensure(
+    price.id &&
+      price.active &&
+      price.product === product &&
+      price.currency === "eur" &&
+      price.unit_amount === amount &&
+      price.recurring?.interval === "month" &&
+      price.recurring.interval_count === 1 &&
+      price.livemode === live() &&
+      price.tax_behavior !== "exclusive",
+  );
+  if (!saved && price.id !== id)
+    await store().insertMissing("stripePrices", [{ _id: key, price: price.id }]);
+  return price;
+}
+
+export async function checkout(user, stripe, input = {}) {
   requireUser(user);
+  const settings = await paymentSettings();
+  ensure(settings.enabled && settings.ready, "Los pagos aún no están disponibles.");
   ensure(user.verifiedAt, "Verifica tu correo antes de contratar Plus.");
   ensure(
     tierOverride(user) === "auto",
     "El equipo gestiona tu acceso. No necesitas iniciar un pago.",
   );
   ensure(!hasPaidPlus(user), "Ya tienes Plus.");
+  const quote = await confirmPrice(input);
   const client = stripe || (await stripeClient());
-  const p = await client.prices.retrieve(config.STRIPE_PRICE_ID);
-  ensure(
-    p.active &&
-      p.id === config.STRIPE_PRICE_ID &&
-      p.product === config.STRIPE_PRODUCT_ID &&
-      p.currency === "eur" &&
-      p.unit_amount === fee &&
-      p.recurring?.interval === "month" &&
-      p.recurring.interval_count === 1 &&
-      p.livemode === live() &&
-      p.tax_behavior !== "exclusive",
-  );
+  const p = await monthlyPrice(client, quote.amount);
+  const agreement = { ...quote, price: p.id };
   let u = await update("users", user._id, (v) => {
     const b = v.billing || {};
     ensure(
@@ -96,23 +114,26 @@ export async function checkout(user, stripe) {
       !subs.data.some((s) => !["canceled", "incomplete_expired"].includes(s.status)),
     "Ya tienes una suscripción pendiente o activa.",
   );
+  await confirmPrice(quote);
+  ensure((await paymentSettings()).enabled, "Los pagos aún no están disponibles.");
   const session = await client.checkout.sessions.create(
     {
       customer: id,
       mode: "subscription",
       client_reference_id: u._id,
+      currency: "eur",
       line_items: [{ price: p.id, quantity: 1 }],
       subscription_data: { metadata },
       metadata,
       success_url: url() + "?pago=pendiente",
       cancel_url: url() + "?pago=volver",
     },
-    { idempotencyKey: "politest-" + u.billing.checkoutKey },
+    { idempotencyKey: "politest-" + u.billing.checkoutKey + "-" + p.id },
   );
   ensure(session.url && session.livemode === live());
   await update("users", u._id, (v) => ({
     ...v,
-    billing: { ...v.billing, lock: 0, pending: session.id },
+    billing: { ...v.billing, lock: 0, pending: session.id, pendingPlan: agreement },
   }));
   return { url: session.url };
 }
@@ -149,8 +170,10 @@ export async function reconcile(user, client) {
   const b = user.billing;
   if (!b?.customer) return user;
   customerOk(user, await client.customers.retrieve(b.customer));
+  let completed = false;
   let id = b.subscription,
-    pending = b.pending;
+    pending = b.pending,
+    agreement = b.agreement;
   if (pending) {
     const session = await client.checkout.sessions.retrieve(pending);
     ensure(
@@ -163,13 +186,15 @@ export async function reconcile(user, client) {
     if (session.status === "complete") {
       ensure(session.subscription && session.currency === "eur");
       id = session.subscription;
+      completed = true;
+      agreement = b.pendingPlan;
     }
   }
   if (!id) {
     if (pending === b.pending) return user;
     return store().save(
       "users",
-      { ...user, billing: { ...b, pending, checkoutKey: null } },
+      { ...user, billing: { ...b, pending, pendingPlan: null, checkoutKey: null } },
       user.v,
     );
   }
@@ -181,16 +206,18 @@ export async function reconcile(user, client) {
     status: "paid",
     limit: 5,
   });
-  const through = Math.max(0, ...invoices.data.map((i) => paidThrough(i, s)));
+  const through = Math.max(0, ...invoices.data.map((i) => paidThrough(i, s, config, agreement)));
   const verified = through > 0;
-  if (verified && pending && s.id !== b.subscription) pending = null;
+  if (verified && completed) pending = null;
   const billing = {
     ...b,
     pending,
     checkoutKey: pending ? b.checkoutKey : null,
     subscription: s.id,
     status: s.status,
-    price: config.STRIPE_PRICE_ID,
+    agreement,
+    pendingPlan: pending ? b.pendingPlan : null,
+    price: agreement?.price ?? config.STRIPE_PRICE_ID,
     product: config.STRIPE_PRODUCT_ID,
     live: s.livemode,
     verified:
@@ -198,11 +225,23 @@ export async function reconcile(user, client) {
       (b.subscription === s.id &&
         b.verified &&
         b.product === config.STRIPE_PRODUCT_ID &&
-        b.price === config.STRIPE_PRICE_ID),
+        b.price === (agreement?.price ?? config.STRIPE_PRICE_ID)),
     paidThrough: Math.max(b.subscription === s.id ? b.paidThrough || 0 : 0, through),
     ending: s.cancel_at_period_end || s.status === "canceled",
     checked: Date.now(),
   };
+  // A verified invoice records one redemption per subscription, including after cancellation.
+  if (verified && agreement?.code && !b.redemptions?.some((entry) => entry.subscription === s.id)) {
+    billing.redemptions = [
+      {
+        code: agreement.code,
+        amount: agreement.amount,
+        subscription: s.id,
+        created: s.created ? s.created * 1000 : Date.now(),
+      },
+      ...(b.redemptions || []),
+    ];
+  }
   if (s.status === "incomplete_expired") {
     billing.pending = null;
     billing.checkoutKey = null;
