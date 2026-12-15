@@ -1,0 +1,76 @@
+export const fee = 299;
+export function hasPaidPlus(user, now = Date.now()) {
+  const b = user?.billing;
+  return Boolean(
+    b?.paidThrough > now &&
+    b?.verified &&
+    b.price === process.env.STRIPE_PRICE_ID &&
+    b.product === process.env.STRIPE_PRODUCT_ID &&
+    b.product &&
+    b.price &&
+    b.live === !!process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_"),
+  );
+}
+// Only the access checks use the override. Stripe always owns billing state.
+export function tierOverride(user) {
+  return user?.role === "student" && user.active && ["free", "plus"].includes(user.tierOverride)
+    ? user.tierOverride
+    : "auto";
+}
+export function hasPlus(user, now = Date.now()) {
+  const tier = tierOverride(user);
+  return tier === "auto" ? hasPaidPlus(user, now) : tier === "plus";
+}
+export function hasSubscription(user) {
+  const b = user?.billing;
+  return !!b?.subscription && !["canceled", "incomplete_expired"].includes(b.status);
+}
+export function hasBillingActivity(user, now = Date.now()) {
+  return (
+    hasPaidPlus(user, now) ||
+    hasSubscription(user) ||
+    !!user?.billing?.pending ||
+    user?.billing?.lock > now
+  );
+}
+// Editorial access belongs to the CMS. The learner site and its API always
+// check the same subscription or manual grant, including during development.
+export function permitted(item, user) {
+  return item?.access === "free" || (item?.access === "plus" && hasPlus(user));
+}
+export function paidThrough(invoice, subscription, config = process.env) {
+  const item = subscription?.items?.data?.[0];
+  if (
+    !item ||
+    subscription.items.data.length !== 1 ||
+    invoice.status !== "paid" ||
+    invoice.currency !== "eur" ||
+    invoice.amount_paid !== fee ||
+    invoice.customer !== subscription.customer ||
+    invoice.parent?.subscription_details?.subscription !== subscription.id ||
+    invoice.livemode !== subscription.livemode ||
+    invoice.livemode !== config.STRIPE_SECRET_KEY?.startsWith("sk_live_")
+  )
+    return 0;
+  const p = item.price;
+  if (
+    !config.STRIPE_PRODUCT_ID ||
+    !config.STRIPE_PRICE_ID ||
+    p.id !== config.STRIPE_PRICE_ID ||
+    p.product !== config.STRIPE_PRODUCT_ID ||
+    p.currency !== "eur" ||
+    p.unit_amount !== fee ||
+    p.recurring?.interval !== "month" ||
+    p.recurring.interval_count !== 1 ||
+    item.quantity !== 1
+  )
+    return 0;
+  const line = invoice.lines?.data?.find(
+    (l) =>
+      l.parent?.subscription_item_details?.subscription_item === item.id &&
+      !l.parent.subscription_item_details.proration &&
+      l.pricing?.price_details?.price === p.id &&
+      l.amount === fee,
+  );
+  return line?.period?.end ? 1000 * line.period.end : 0;
+}

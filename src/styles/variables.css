@@ -1,0 +1,59 @@
+@theme {
+  --color-brand: #2252bb;
+  --color-navy: #11284a;
+  --color-primary: #11284a;
+  --color-secondary: #2252bb;
+  --color-tertiary: #ffb553;
+  --color-background: #f5f7fb;
+  --color-surface: #ffffff;
+  --color-success: #08764b;
+  --color-error: #bd303b;
+  --color-muted: #50617b;
+  --color-line: #dbe3ef;
+  --color-tint: #eaf0ff;
+  --color-night: #091931;
+  --color-cloud: #dfe8fa;
+  --color-azure: #4286ff;
+  --radius-panel: 1rem;
+  --shadow-panel: 0 6px 25px rgb(16 35 66 / 5%);
+  --shadow-lift: 0 12px 42px rgb(16 35 66 / 11%);
+}
+:root {
+  --field-line: color-mix(in srgb, var(--color-muted) 56%, white);
+  --container-width: 1400px;
+  --container-gutter: clamp(20px, 5.6vw, 80px);
+  --section-padding-small: clamp(24px, 3vw, 38px);
+  --section-padding-medium: clamp(44px, 5vw, 72px);
+  --section-padding-large: clamp(60px, 6.2vw, 102px);
+  --font-body: var(--font-dm-sans), Arial, sans-serif;
+  --font-heading: var(--font-body);
+  --radius-button: 12px;
+  --transition-default: 180ms;
+  --z-modal: 80;
+  --font-display: clamp(2.45rem, 4.75vw, 4.65rem);
+  --font-h1: clamp(2.1rem, 3.85vw, 3.55rem);
+  --font-h2: clamp(1.85rem, 3.05vw, 2.75rem);
+  --font-h3: clamp(1.45rem, 2.1vw, 1.85rem);
+  --font-h4: clamp(1.22rem, 1.55vw, 1.4rem);
+  --font-h5: 1.13rem;
+  --font-h6: 1rem;
+  --font-body-large: clamp(1.05rem, 1.45vw, 1.27rem);
+  --font-body-size: 1rem;
+  --font-body-small: 0.9rem;
+  --hero-shade: linear-gradient(
+    90deg,
+    var(--color-night) 0%,
+    rgb(9 25 49 / 92%) 17%,
+    rgb(9 25 49 / 70%) 38%,
+    rgb(9 25 49 / 12%) 64%,
+    transparent 79%
+  );
+  --hero-mobile-shade: linear-gradient(
+    to top,
+    var(--color-night) 0%,
+    var(--color-night) 49%,
+    rgb(9 25 49 / 96%) 57%,
+    rgb(9 25 49 / 10%) 78%,
+    transparent 96%
+  );
+}

@@ -1,0 +1,225 @@
+@layer base {
+  input:not([type="checkbox"], [type="radio"], [type="hidden"], .politest-select input),
+  textarea {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    background: var(--color-surface);
+    border: 1px solid var(--field-line);
+    border-radius: 9px;
+    color: var(--color-primary);
+    font-weight: 450;
+    padding: 0.75rem 0.9rem;
+    min-height: 48px;
+    font-size: 1rem;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--color-secondary);
+    width: 19px;
+    height: 19px;
+    flex: none;
+  }
+  input:not(.politest-select input):focus,
+  textarea:focus {
+    border-color: var(--color-secondary);
+  }
+  textarea {
+    min-height: 7rem;
+    resize: vertical;
+  }
+  .field {
+    display: grid;
+    gap: 0.45rem;
+    font-weight: 680;
+    font-size: 0.92rem;
+    min-width: 0;
+  }
+  .password-field__control {
+    position: relative;
+  }
+  .password-field__control input {
+    padding-right: 3rem;
+  }
+  .password-field__toggle {
+    position: absolute;
+    right: 3px;
+    top: 0;
+    bottom: 0;
+    width: 44px;
+    display: grid;
+    place-items: center;
+  }
+  .password-field__toggle svg {
+    width: 22px;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    fill: none;
+  }
+}
+
+/* Shared React Select controls. Unlayered to take precedence over the library's layout defaults. */
+.select-field {
+  grid-template-columns: minmax(0, 1fr);
+}
+.select-field > label {
+  width: fit-content;
+  cursor: pointer;
+}
+.politest-select {
+  min-width: 0;
+  width: 100%;
+  font-size: 1rem;
+  line-height: 1.45;
+  font-weight: 450;
+  color: var(--color-primary);
+}
+.politest-select .politest-select__control {
+  min-height: 50px;
+  cursor: pointer;
+  border: 1px solid var(--field-line);
+  background: var(--color-surface);
+  border-radius: var(--radius-button);
+  transition:
+    border-color var(--transition-default),
+    box-shadow var(--transition-default);
+}
+.politest-select .politest-select__value-container {
+  padding: 0.7rem 0 0.7rem 0.9rem;
+  min-width: 0;
+}
+.politest-select .politest-select__indicators {
+  padding-inline: 0.6rem 0.85rem;
+  color: var(--color-muted);
+}
+.politest-select .politest-select__indicator-separator {
+  display: none;
+}
+.politest-select .politest-select__dropdown-indicator {
+  transition:
+    transform var(--transition-default),
+    color var(--transition-default);
+}
+.politest-select .politest-select__control--menu-is-open .politest-select__dropdown-indicator {
+  transform: rotate(180deg);
+  color: var(--color-secondary);
+}
+.politest-select .politest-select__control:hover,
+.politest-select .politest-select__control--is-focused {
+  border-color: var(--color-secondary);
+}
+.politest-select .politest-select__control--is-focused {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-secondary) 16%, transparent);
+}
+.politest-select .politest-select__control--is-disabled {
+  background: var(--color-background);
+  color: var(--color-muted);
+  border-color: var(--color-line);
+}
+.politest-select .politest-select__input:focus-visible {
+  outline: none;
+}
+.politest-select .politest-select__menu {
+  z-index: 40;
+  margin-block: 6px;
+  min-width: 100%;
+  width: max-content;
+  max-width: min(100%, calc(100vw - 2 * var(--container-gutter)));
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  box-shadow: var(--shadow-lift);
+  border-radius: var(--radius-button);
+  overflow: hidden;
+}
+.politest-select .politest-select__menu-list {
+  padding: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-muted) var(--color-background);
+}
+.politest-select .politest-select__option {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.6rem 0.65rem;
+  border-radius: 6px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.politest-select .politest-select__option--is-focused {
+  background: var(--color-tint);
+  color: var(--color-secondary);
+}
+.politest-select .politest-select__option--is-selected {
+  background: var(--color-brand);
+  color: white;
+  font-weight: 650;
+}
+.politest-select .politest-select__menu-notice {
+  padding: 0.8rem;
+  color: var(--color-muted);
+}
+
+.form-tick {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.72rem;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  cursor: pointer;
+  padding-block: 0.3rem;
+  overflow-wrap: anywhere;
+}
+.form-tick input {
+  position: absolute;
+  opacity: 0;
+  inset-inline-start: 0;
+  top: 0.4rem;
+}
+.form-tick .tick-face {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 21px;
+  height: 21px;
+  margin-top: 0.06rem;
+  border-radius: 6px;
+  border: 1.5px solid var(--field-line);
+  background: var(--color-surface);
+  color: transparent;
+  transition:
+    background 0.16s,
+    border-color 0.16s;
+}
+.form-tick input:focus-visible + .tick-face {
+  outline: 3px solid var(--color-secondary);
+  outline-offset: 3px;
+}
+.form-tick:hover .tick-face {
+  border-color: var(--color-secondary);
+}
+.form-tick input:checked + .tick-face {
+  background: var(--color-brand);
+  color: white;
+  border-color: var(--color-brand);
+}
+.form-tick input[type="radio"] + .tick-face {
+  border-radius: 50%;
+}
+.form-tick input[type="radio"]:checked + .tick-face::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  background: white;
+  border-radius: 50%;
+}
+@media (forced-colors: active) {
+  .form-tick input {
+    opacity: 1;
+    position: static;
+  }
+  .form-tick .tick-face {
+    display: none;
+  }
+}

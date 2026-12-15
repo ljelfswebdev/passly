@@ -1,0 +1,292 @@
+import { mockExams } from "@/lib/learning/mocks";
+import { redirect, notFound } from "next/navigation";
+import Link from "@/components/SiteLink";
+import Image from "next/image";
+import { questionImageAlt } from "@/lib/learning/exercises";
+import Listening from "@/components/learning/Listening";
+import { publicCatalogue } from "@/lib/auth";
+import { session } from "@/lib/auth";
+import { owned } from "@/lib/learning/attempts";
+import { correction, marks } from "@/lib/learning/assessment";
+import { permitted } from "@/lib/billing/access";
+import { score, stages } from "@/lib/learning/constants";
+import { Section, Tag, Action, Head } from "@/components/ui/Shared";
+import { Begin } from "@/components/learning/Controls";
+import Checklist from "@/components/learning/Checklist";
+import { answered, promptLang } from "@/lib/learning/exercises";
+import Feedback from "@/components/learning/Feedback";
+import { Report } from "@/components/learning/Player";
+export const metadata = { title: "Resultados", robots: { index: false, follow: false } };
+export default async function Page({ params, searchParams }) {
+  const [{ id }, { owner, user }] = await Promise.all([params, session()]);
+  let a;
+  try {
+    a = await owned(id, owner, user);
+  } catch (e) {
+    if (e.status === 404) notFound();
+    throw e;
+  }
+  if (!a.submitted) redirect("/intentos/" + id);
+  const access = permitted(a, user);
+  const {
+    settings: { instructions, listings },
+    papers,
+    profiles,
+  } = await publicCatalogue();
+  const profile = profiles.find((p) => p.id === a.route);
+  const exam =
+    a.mode === "paper" &&
+    mockExams(profiles, papers).find((group) => group.parts.some((p) => p.id === a.source));
+  const nextPaper = exam && exam.parts[exam.parts.findIndex((p) => p.id === a.source) + 1];
+  const s = a.score;
+  const focus = a.mode === "focus" && a.topic && a.format;
+  const nextLevel = focus && { easy: "medium", medium: "hard" }[a.stage];
+  const second =
+    a.mode === "lesson" && a.part === 0 && a.score.total === 5 && a.stage !== "selfTest";
+  const review = (await searchParams).ver;
+  const filters = [
+    ["todas", "Todas", () => true],
+    [
+      "fallos",
+      "Errores",
+      (q) =>
+        !q.checklist &&
+        answered(q, a.answers[q.id]) &&
+        !a.results.find((r) => r.id === q.id)?.correct,
+    ],
+    ["blanco", "En blanco", (q) => !q.checklist && !answered(q, a.answers[q.id])],
+    ["marcadas", "Marcadas", (q) => a.flags[q.id]],
+  ];
+  const filter = filters.find((f) => f[0] === review) || filters[0];
+  const groups = [...new Set(a.questions.map((q) => q.group || q.slug))];
+  return (
+    <Section layout="mx-auto grid max-w-[970px] gap-6">
+      <Head label="Resultados" title={a.title} />
+      <div className="motion-card grid gap-6 rounded-panel bg-navy p-6 text-white md:p-9">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <span className="text-cloud">Preguntas objetivas</span>
+            <p className="h2 mt-2">{score(s)}</p>
+          </div>
+          <div className="grid grid-cols-3 gap-4 text-center text-sm md:gap-8">
+            {[
+              [s.correct, "Aciertos"],
+              [s.incorrect, "Errores"],
+              [s.blank, "En blanco"],
+            ].map(([n, t]) => (
+              <div key={t}>
+                <strong className="h3 mb-1 block">{n}</strong>
+                {t}
+              </div>
+            ))}
+          </div>
+        </div>
+        <p className="body-small text-cloud">
+          {a.pendingAudioSeconds ? 0 : Math.ceil((a.submitted - a.started) / 60000)} min ·{" "}
+          {a.timed ? "Con cronómetro" : "Sin cronómetro"}
+          {a.usedHints ? " · Con pistas" : ""}
+          {a.repeat ? " · Con repeticiones" : ""}
+          {s.review > 0 && " · " + s.review + " tareas de autoevaluación"}
+        </p>
+        {!user && (
+          <div className="flex flex-wrap items-center justify-between gap-5 border-t border-white/20 pt-5">
+            <p>Guarda el resultado y continúa en cualquier dispositivo.</p>
+            <Action href={"/registro?next=/resultados/" + id} variant="gold">
+              Guardar mi progreso
+            </Action>
+          </div>
+        )}
+      </div>
+      {access ? (
+        <>
+          <div className="flex flex-wrap gap-3">
+            {second && (
+              <Begin data={{ mode: "lesson", topic: a.topic, stage: a.stage, previous: id }} gold>
+                Continuar al segundo bloque
+              </Begin>
+            )}
+            {focus && nextLevel && (
+              <Action
+                variant="gold"
+                href={
+                  "/practicar/" + a.questions[0].slug + "?tipo=" + a.format + "&nivel=" + nextLevel
+                }
+              >
+                Subir a {stages[nextLevel]}
+              </Action>
+            )}
+            {focus ? (
+              <Action
+                href={
+                  "/practicar/" + a.questions[0].slug + "?tipo=" + a.format + "&nivel=" + a.stage
+                }
+                variant="outline"
+              >
+                Cambiar ejercicio o nivel
+              </Action>
+            ) : a.mode === "paper" ? (
+              <>
+                {nextPaper && (
+                  <Action href={"/simulacros/" + nextPaper.slug}>
+                    {listings.mocks.nextPaper} · {exam.profile.parts[nextPaper.component][0]}
+                  </Action>
+                )}
+                <Action
+                  href={
+                    exam
+                      ? "/simulacros?ruta=" + exam.profile.id + "#" + exam.parts[0].id
+                      : "/simulacros/" + (a.slug || a.source)
+                  }
+                  variant="outline"
+                >
+                  Volver al simulacro
+                </Action>
+              </>
+            ) : a.topic ? (
+              <Action href={"/gramatica/" + a.questions[0].slug + "#practica"} variant="outline">
+                Volver a los niveles
+              </Action>
+            ) : (
+              <Action href="/practicar" variant="outline">
+                Seguir practicando
+              </Action>
+            )}
+            {profile && (
+              <Action href={"/certificados/" + profile.id} variant="outline">
+                {profile.short}
+              </Action>
+            )}
+            {user && (
+              <Action href="/mi-cuenta/progreso" variant="outline">
+                Ver progreso
+              </Action>
+            )}
+          </div>
+          <h2 className="h3">Resultados por área</h2>
+          <div className="grid gap-4 md:grid-cols-2">
+            {groups.map((g) => {
+              const qs = a.questions.filter((q) => (q.group || q.slug) === g);
+              const totals = marks(qs, a.answers);
+              const first = qs.find((q) => !correction(q, a.answers[q.id]).correct) || qs[0];
+              return (
+                <div className="panel grid gap-3 p-5" key={g}>
+                  <h3 className="h5 capitalize">{g?.replaceAll("-", " ")}</h3>
+                  <p>
+                    {totals.total
+                      ? "Has acertado " + totals.correct + " de " + totals.total + " preguntas."
+                      : "Autoevaluación guiada"}
+                  </p>
+                  {first.slug && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Link
+                        className="text-link"
+                        href={"/gramatica/" + first.slug + "#" + first.block}
+                      >
+                        Repasar la regla
+                      </Link>
+                      <Begin
+                        small
+                        data={{ mode: "retry", topic: first.topicId, objective: first.objective }}
+                      >
+                        Practicar de nuevo
+                      </Begin>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <h2 id="correccion" className="h3 scroll-mt-24">
+            Corrección pregunta a pregunta
+          </h2>
+          <nav aria-label="Filtrar correcciones" className="flex flex-wrap gap-2">
+            {filters.map(([key, label, include]) => (
+              <Link
+                key={key}
+                href={"/resultados/" + id + "?ver=" + key + "#correccion"}
+                aria-current={filter[0] === key ? "page" : undefined}
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-bold hover:border-secondary aria-[current]:border-secondary aria-[current]:bg-brand aria-[current]:text-white"
+              >
+                {label} · {a.questions.filter(include).length}
+              </Link>
+            ))}
+          </nav>
+          {!a.questions.some(filter[2]) && <p className="panel">No hay preguntas en este grupo.</p>}
+          {a.questions.map((q, i) => {
+            if (!filter[2](q)) return null;
+            const c = correction(q, a.answers[q.id]);
+            return (
+              <article className="panel grid gap-4" key={q.id}>
+                <Tag tone={c.correct === null ? "grey" : c.correct ? "green" : "red"}>
+                  {i + 1} ·{" "}
+                  {c.correct === null
+                    ? "Autoevaluación"
+                    : c.correct
+                      ? "✓ Correcta"
+                      : answered(q, a.answers[q.id])
+                        ? "✕ Incorrecta"
+                        : "En blanco"}
+                </Tag>
+                {q.image && (
+                  <Image
+                    src={q.image}
+                    width={1086}
+                    height={362}
+                    alt={questionImageAlt(q)}
+                    className="mx-auto h-auto max-h-[340px] w-auto max-w-full rounded-xl object-contain"
+                  />
+                )}
+                {q.hasAudio && (
+                  <Listening
+                    attempt={id}
+                    question={q.id}
+                    labels={instructions}
+                    transcript={q.transcript}
+                  />
+                )}
+                {q.passage && (
+                  <details>
+                    <summary>Consultar texto</summary>
+                    <p lang="en" className="whitespace-pre-line">
+                      {q.passage}
+                    </p>
+                  </details>
+                )}
+                <h3 className="h5" lang={promptLang(q)}>
+                  {q.prompt}
+                </h3>
+                <Feedback review c={c} />
+                {c.checklist && (
+                  <Checklist
+                    attempt={id}
+                    id={q.id}
+                    criteria={c.checklist}
+                    initial={a.selfReview?.[q.id]}
+                  />
+                )}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {q.slug && (
+                    <Link href={"/gramatica/" + q.slug + "#" + q.block} className="text-link">
+                      Ver explicación
+                    </Link>
+                  )}
+                  <Report
+                    attempt={id}
+                    id={q.id}
+                    translation={
+                      q.type === "translation" && !!a.answers[q.id]?.trim() && !c.correct
+                    }
+                  />
+                </div>
+              </article>
+            );
+          })}
+        </>
+      ) : (
+        <p className="panel">
+          Tu puntuación se conserva. Para revisar las preguntas de Plus, reactiva la suscripción.
+        </p>
+      )}
+    </Section>
+  );
+}

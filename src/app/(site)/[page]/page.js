@@ -1,0 +1,100 @@
+import { mailReady } from "@/lib/mail";
+import { notFound } from "next/navigation";
+import Link from "@/components/SiteLink";
+import { Access } from "@/components/account/Forms";
+import { Section, Action, Label } from "@/components/ui/Shared";
+import { siteFields } from "@/lib/admin/site";
+import { safeNext } from "@/lib/learning/constants";
+import FaqItem from "@/components/ui/FaqItem";
+const auth = {
+  login: "login",
+  registro: "register",
+  recuperar: "forgot",
+  restablecer: "reset",
+  verificar: "verify",
+};
+const infoPages = ["privacidad", "cookies", "condiciones", "aviso-legal", "ayuda"];
+const titleFor = (page, f) =>
+  page === "preguntas-frecuentes"
+    ? f.homepage.faqTitle
+    : infoPages.includes(page)
+      ? f[page].title
+      : Object.hasOwn(auth, page)
+        ? f.account[auth[page]].title
+        : null;
+export async function generateMetadata({ params }) {
+  const { page } = await params;
+  return {
+    title: titleFor(page, await siteFields()) || "Passly",
+    robots: { index: !Object.hasOwn(auth, page) },
+    referrer: Object.hasOwn(auth, page) ? "no-referrer" : undefined,
+    alternates: { canonical: "/" + page },
+  };
+}
+export default async function Page({ params, searchParams }) {
+  const [{ page }, query] = await Promise.all([params, searchParams]);
+  const settings = await siteFields();
+  if (!(infoPages.includes(page) || page === "preguntas-frecuentes" || Object.hasOwn(auth, page)))
+    notFound();
+  if (Object.hasOwn(auth, page))
+    return (
+      <Section layout="grid place-items-center">
+        <Access
+          action={auth[page]}
+          copy={settings.account[auth[page]]}
+          next={safeNext(query.next)}
+          token={query.token}
+          resetDone={query.restablecida === "1"}
+          mailReady={mailReady()}
+        />
+      </Section>
+    );
+  const email = process.env.SUPPORT_EMAIL;
+  return (
+    <Section layout="mx-auto grid max-w-[820px] gap-6">
+      <Label>Passly</Label>
+      <h1>{titleFor(page, settings)}</h1>
+      <div className="panel grid gap-6">
+        {page === "preguntas-frecuentes" ? (
+          <div>
+            {settings.faq.map(([q, a]) => (
+              <FaqItem key={q} question={q}>
+                {a}
+              </FaqItem>
+            ))}
+          </div>
+        ) : (
+          settings[page].sections.map(([t, p]) => (
+            <div className="grid gap-2" key={t}>
+              <h2 className="h4">{t}</h2>
+              <p className="text-block text-muted">{p}</p>
+            </div>
+          ))
+        )}
+        {page === "ayuda" && settings.contact && (
+          <Action href="/contacto">{settings.contact.label}</Action>
+        )}
+        {email && (
+          <a className="text-link" href={"mailto:" + email}>
+            {email}
+          </a>
+        )}
+        {!["preguntas-frecuentes", "ayuda"].includes(page) && (
+          <p className="body-small text-muted">{settings.general.notice}</p>
+        )}
+        {page === "ayuda" ? (
+          <Link className="text-link" href="/preguntas-frecuentes">
+            Ver preguntas frecuentes
+          </Link>
+        ) : (
+          <Link className="text-link" href="/ayuda">
+            Ir a ayuda
+          </Link>
+        )}
+      </div>
+      <div>
+        <Action href="/">Volver al inicio</Action>
+      </div>
+    </Section>
+  );
+}

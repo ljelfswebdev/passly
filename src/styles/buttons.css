@@ -1,0 +1,98 @@
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  border-radius: var(--radius-button);
+  min-height: 50px;
+  line-height: 1.22;
+  font-weight: 730;
+  font-size: 1rem;
+  letter-spacing: -0.012em;
+  padding: 13px 23px;
+  border: 1.5px solid transparent;
+  text-align: center;
+  background: var(--btn);
+  color: var(--ink);
+  border-color: var(--outline, transparent);
+  transition:
+    background var(--transition-default),
+    border-color var(--transition-default),
+    transform var(--transition-default),
+    box-shadow var(--transition-default);
+}
+.btn-primary {
+  --btn: var(--color-navy);
+  --ink: white;
+  --hover: var(--color-brand);
+}
+.btn-secondary {
+  --btn: var(--color-brand);
+  --ink: white;
+  --hover: var(--color-navy);
+}
+.btn-tertiary {
+  --btn: var(--color-tertiary);
+  --ink: var(--color-night);
+  --hover: color-mix(in srgb, var(--color-tertiary) 80%, white);
+}
+.btn-primary-outline {
+  --btn: var(--color-surface);
+  --ink: var(--color-primary);
+  --outline: var(--color-line);
+  --hover: var(--color-background);
+}
+.btn-light-outline {
+  --btn: rgb(255 255 255 / 4%);
+  --ink: white;
+  --outline: rgb(255 255 255 / 55%);
+  --hover: rgb(255 255 255 / 16%);
+}
+.btn-light {
+  --btn: white;
+  --ink: var(--color-brand);
+  --hover: var(--color-cloud);
+}
+.btn-small {
+  min-height: 44px;
+  padding: 10px 18px;
+  font-size: 0.94rem;
+}
+.btn-large {
+  min-height: 58px;
+  padding: 15px 27px;
+  font-size: 1.08rem;
+  gap: 14px;
+}
+@media (hover: hover) {
+  .btn:not(:disabled):hover {
+    background: var(--hover);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-panel);
+  }
+  .btn-primary-outline:not(:disabled):hover {
+    border-color: var(--color-primary);
+  }
+}
+.btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+.btn:disabled,
+.btn[aria-busy="true"] {
+  opacity: 0.65;
+  box-shadow: none;
+}
+.btn[aria-busy="true"] {
+  cursor: progress;
+}
+@media (max-width: 479px) {
+  .btn:not(.btn-small) {
+    width: 100%;
+  }
+  .btn-small {
+    padding-inline: 13px;
+  }
+  .btn-large {
+    min-height: 52px;
+  }
+}

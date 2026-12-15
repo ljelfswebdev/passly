@@ -1,0 +1,122 @@
+.lesson {
+  container: lesson / inline-size;
+  width: 100%;
+  min-width: 0;
+}
+.lesson__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+.lesson-index.panel {
+  width: 100%;
+  padding: 0.8rem 1rem;
+}
+.lesson-index__title {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+.lesson-index__title > svg {
+  color: var(--color-secondary);
+}
+.lesson-index__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+}
+.lesson-index__toggle > svg {
+  transition: transform var(--transition-default);
+}
+.lesson-index__toggle[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.lesson-index__desktop,
+.lesson-index__toggle[aria-expanded="false"] + div {
+  display: none;
+}
+.lesson-index ol {
+  border-top: 1px solid var(--color-line);
+  margin-top: 0.75rem;
+  padding-top: 0.6rem;
+  display: grid;
+  gap: 0.25rem;
+}
+.lesson-index li a {
+  display: grid;
+  grid-template-columns: 1.65rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 44px;
+  padding: 0.35rem 0.4rem;
+  font-size: 0.93rem;
+  font-weight: 580;
+  line-height: 1.35;
+  border-radius: 0.55rem;
+  overflow-wrap: anywhere;
+  transition:
+    color var(--transition-default),
+    background var(--transition-default);
+}
+.lesson-index li a span {
+  display: grid;
+  place-items: center;
+  height: 1.65rem;
+  border-radius: 50%;
+  font-size: 0.8rem;
+  font-weight: 750;
+  color: var(--color-secondary);
+  background: var(--color-tint);
+}
+.lesson-index li a:is(:hover, :focus-visible) {
+  background: var(--color-tint);
+  color: var(--color-secondary);
+}
+.lesson-index li a:is(:hover, :focus-visible) span {
+  background: var(--color-brand);
+  color: white;
+}
+.lesson-index .btn {
+  width: 100%;
+}
+@container lesson (min-width: 52rem) {
+  .lesson__layout {
+    grid-template-columns: clamp(15.5rem, 24cqi, 18rem) minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+  .lesson-index.panel {
+    padding: 1.25rem 1rem;
+    position: sticky;
+    --lesson-top: calc(var(--header-offset, 0px) + 1.25rem);
+    top: var(--lesson-top);
+    max-height: calc(100dvh - var(--lesson-top) - 1rem);
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        top var(--header-motion),
+        max-height var(--header-motion);
+    }
+    overflow-y: auto;
+  }
+  .lesson-index__desktop {
+    display: block;
+    padding-left: 0.4rem;
+  }
+  .lesson-index__toggle {
+    display: none;
+  }
+  .lesson-index__toggle[aria-expanded="false"] + div {
+    display: block;
+  }
+}
+@container lesson (min-width: 40rem) {
+  .lesson__parallel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+  }
+}

@@ -1,0 +1,660 @@
+process.env.POLITEST_DISABLE_EXTERNAL = "1";
+import { MockedResponse } from "next/dist/server/lib/mock-request.js";
+import { IncomingMessage } from "node:http";
+import { Socket } from "node:net";
+import { testData } from "../tests/fixtures.js";
+import { testStore } from "../tests/adapter.js";
+import next from "next";
+import fs from "node:fs";
+import assert from "node:assert/strict";
+import { formRevision } from "../src/lib/forms.js";
+import { randomBytes, randomUUID } from "node:crypto";
+process.env.NODE_ENV = "production";
+process.env.RATE_LIMIT_STORE = "memory";
+process.env.AUTH_SECRET = randomBytes(40).toString("hex");
+process.env.MONGODB_URI = "";
+process.env.ADMIN_PATH = "admin";
+process.env.STRIPE_SECRET_KEY = "sk_test_fixture";
+process.env.STRIPE_PRICE_ID = "price_fixture";
+process.env.STRIPE_PRODUCT_ID = "product_fixture";
+process.env.SMTP_URL = "";
+process.env.FORM_NOTIFICATION_EMAIL = "forms@example.test";
+process.env.NEXT_PUBLIC_SITE_URL = "http://localhost:3000";
+globalThis.__politestTestAdapter = testStore({ posts: true });
+const snapshot = testData();
+const { items: menus, locations } = snapshot.fields.menus;
+const headerMenu = menus.find((menu) => menu.id === locations.header);
+const canNest =
+  locations.header !== locations.footer &&
+  !menus.some((menu) => menu.links.some((row) => row.submenu === locations.header));
+const submenuControls = canNest ? headerMenu.links.length : 0;
+const app = next({ dev: false, dir: process.cwd(), hostname: "localhost", port: 3000 });
+await app.prepare();
+const handle = app.getRequestHandler();
+const jar = new Map();
+const visual = process.argv.includes("--visual"),
+  pages = {};
+let state = "Público";
+async function visit(url, data, method = data ? "POST" : "GET") {
+  const chunks = [];
+  const req = new IncomingMessage(new Socket());
+  req.url = url;
+  req.method = method;
+  req.headers = {
+    host: "localhost:3000",
+    origin: "http://localhost:3000",
+    "content-type": "application/json",
+    cookie: [...jar].map(([k, v]) => k + "=" + v).join("; "),
+  };
+  if (data) req.push(Buffer.from(JSON.stringify(data)));
+  req.push(null);
+  req.complete = true;
+  const res = new MockedResponse({
+    socket: req.socket,
+    resWriter: (c) => {
+      chunks.push(Buffer.from(c));
+      return true;
+    },
+  });
+  Object.defineProperty(res, "req", { value: req });
+  await handle(req, res);
+  await res.hasStreamed;
+  for (const header of [res.getHeader("set-cookie") || []]
+    .flat()
+    .flatMap((h) => h.split(/,\s*(?=politest_)/))) {
+    const [k, v] = header.split(";")[0].split("=");
+    if (v) jar.set(k, v);
+    else jar.delete(k);
+  }
+  const body = Buffer.concat(chunks).toString();
+  console.log(method, url, res.statusCode, body.length);
+  // With a streamed loading screen Next can send the redirect after the HTTP headers.
+  const streamed = body.match(
+    /<meta [^>]*id="__next-page-redirect"[^>]*content="[01];url=([^"]+)"/,
+  );
+  if (streamed) {
+    assert.equal(url, "/admin/login");
+    assert.equal(res.statusCode, 200);
+    return { status: res.statusCode, body, location: streamed[1] };
+  }
+  // A streamed notFound boundary can have status 200 and no page heading.
+  if (body.includes("NEXT_HTTP_ERROR_FALLBACK;404") && url === "/blog/qa-temp")
+    return { status: res.statusCode, body };
+  if (!url.startsWith("/api/") && res.statusCode === 200 && body.includes("<html")) {
+    assert.equal(body.match(/<h1[ >]/g)?.length, 1, url);
+    assert.equal(
+      body.match(/<section[ >]/g)?.length || 0,
+      body.match(/<section[^>]*><div class="container"><div/g)?.length || 0,
+      url,
+    );
+    assert.doesNotMatch(body, /<(?:select|option|optgroup|datalist)\b/i, url);
+    const expectedControls = {
+      "/gramatica": ["ruta", "nivel", "acceso", "estado"],
+      "/simulacros": ["ruta", "tiempo", "acceso", "estado"],
+      "/mi-cuenta/ejercicios": ["ruta", "estado"],
+      "/mi-cuenta/simulacros": ["ruta", "estado"],
+      "/mi-cuenta/perfil": ["route", "preference", "zone"],
+      "/blog": ["tema", "examen", "orden"],
+      "/admin": [null],
+      "/admin/login": [null],
+      "/admin/paginas/portada": [null, null, null],
+      "/admin/paginas": [null],
+      "/admin/menus": Array(5 + submenuControls).fill(null),
+      "/admin/envios": [null, "form", "status"],
+      "/admin/blog": [null, "estado"],
+      "/admin/blog/new": [null, null, null, null],
+      "/admin/temario": [null, "estado", "plan"],
+      "/admin/simulacros": [null, "estado", "plan"],
+      "/admin/certificados": [null, "estado"],
+      "/admin/importar": [null, null],
+    }[url.split("?")[0]];
+    if (expectedControls) {
+      const fields = body.match(/<input[^>]*role="combobox"[^>]*>/g) || [];
+      assert.equal(fields.length, expectedControls.length, url + " · combobox");
+      assert.equal(
+        (body.match(/politest-select__control\b/g) || []).length,
+        expectedControls.length,
+        url + " · React Select",
+      );
+      for (const control of fields) {
+        const id = control.match(/ id="([^"]+)"/)?.[1];
+        assert.ok(id && body.includes('for="' + id + '"'), url + " · etiqueta");
+      }
+      for (const field of expectedControls.filter(Boolean)) {
+        const hidden = body
+          .match(/<input[^>]*type="hidden"[^>]*>/g)
+          ?.find((tag) => tag.includes('name="' + field + '"'));
+        assert.ok(hidden, url + " · " + field);
+        const value = new URL(url, "http://localhost").searchParams.get(field);
+        if (value !== null) assert.ok(hidden.includes('value="' + value + '"'), "Valor " + field);
+      }
+    }
+    if (visual && !url.includes("qa-temp")) pages[state + " · " + url] = body;
+    if (process.env.POLITEST_QA_DIR)
+      fs.writeFileSync(
+        process.env.POLITEST_QA_DIR + "/" + (url.replaceAll("/", "-") || "index") + ".html",
+        body,
+      );
+  }
+  return { status: res.statusCode, body, location: res.getHeader("location") };
+}
+try {
+  const home = await visit("/");
+  assert.equal(home.status, 200);
+  assert.ok(home.body.includes(snapshot.fields.guest.primary));
+  const head = home.body.split("</head>")[0];
+  assert.match(head, /<meta name="description" content="[^"]+"/);
+  assert.match(home.body, /<img[^>]*fetchpriority="high"[^>]*class="banner-photo/i);
+  assert.match(home.body, /aria-controls="movil"[^>]*aria-expanded="false"/);
+  const menu = home.body.match(/<dialog[^>]*id="movil"[^>]*>[\s\S]*?<\/dialog>/)?.[0];
+  assert.ok(menu && !menu.match(/<dialog[^>]*\bopen\b/));
+  for (const link of [
+    "blog",
+    "gramatica",
+    "practicar",
+    "simulacros",
+    "precios",
+    "requisitos",
+    "diagnostico",
+    "login",
+    "registro",
+  ])
+    assert.ok(menu.includes('href="/' + link + '"'), link);
+  const plusTopic = snapshot.items.g05.live;
+  assert.equal(plusTopic.access, "plus");
+  async function checkPlusTopic(allowed) {
+    const lesson = await visit("/gramatica/" + plusTopic.slug);
+    const practice = await visit("/practicar/" + plusTopic.slug);
+    assert.equal(lesson.status, 200);
+    assert.equal(practice.status, 200);
+    assert.equal(lesson.body.includes("En esta lección"), allowed);
+    assert.equal(practice.body.includes("Empezar sesión"), allowed);
+    assert.equal(practice.body.includes("Ver explicación completa"), allowed);
+    for (const page of [lesson, practice]) {
+      assert.equal(page.body.includes("forma parte de Plus"), !allowed);
+      assert.doesNotMatch(page.body, /g05-q01|g05-practice/);
+    }
+    if (!allowed) {
+      assert.match(practice.body, /Muestra gratuita/);
+      assert.equal(
+        (
+          await visit("/api/attempts", {
+            mode: "focus",
+            topic: plusTopic.id,
+            format: "arrange",
+            stage: "easy",
+          })
+        ).status,
+        403,
+      );
+    }
+  }
+  await checkPlusTopic(false);
+  const combinedFilters = "/gramatica?acceso=free&ruta=cambridge-a2-key&nivel=Bases&estado=pending";
+  for (const path of [
+    "/blog",
+    "/blog?tema=examen&examen=cambridge&q=numeros&orden=antiguos",
+    "/blog?pagina=2",
+    "/blog/plan-ingles-a2-cuatro-semanas",
+    "/gramatica",
+    combinedFilters,
+    "/gramatica/present-perfect",
+    "/gramatica/possessive-forms",
+    "/practicar",
+    "/practicar/be-in-the-present",
+    "/practicar/possessive-forms",
+    "/como-practicar",
+    ...["translation", "pairs", "sort", "correction", "dialogue", "single", "gap"].map(
+      (t) => "/como-practicar?tipo=" + t,
+    ),
+    "/diagnostico",
+    "/simulacros",
+    "/simulacros?tiempo=short&ruta=cambridge-b1-preliminary&acceso=plus",
+    "/simulacros/cambridge-lectura-01",
+    "/precios",
+    "/requisitos",
+    "/certificados/cambridge-a2-key",
+    "/certificados/cambridge-b1-preliminary",
+    ...(snapshot.fields.listings.listening ? ["/listening"] : []),
+    ...snapshot.revisions
+      .filter((r) => r.pack.kind === "route" && ["B2", "C1"].includes(r.pack.level))
+      .map((r) => "/certificados/" + r.key),
+    "/login",
+    "/registro",
+    "/recuperar",
+    "/ayuda",
+    "/contacto",
+    "/cookies",
+    "/aviso-legal",
+    "/privacidad",
+    "/condiciones",
+    "/preguntas-frecuentes",
+  ]) {
+    const response = await visit(path);
+    assert.equal(response.status, 200);
+    if (path.startsWith("/blog?tema")) {
+      assert.match(response.body, /listening-cambridge-numeros-horas/);
+      assert.doesNotMatch(response.body, /plan-ingles-a2-cuatro-semanas/);
+    }
+    if (path === combinedFilters) {
+      assert.match(response.body.replaceAll("<!-- -->", ""), />\d+ temas?<\/p>/);
+      assert.match(response.body, /be-in-the-present\?volver=/);
+    }
+    assert.doesNotMatch(
+      response.body,
+      /g25-q01|She ___ finished her shift|I always carry ___ camera|My training centre ___ a|MONGODB_URI|AUTH_SECRET/,
+    );
+  }
+  async function api(path, input, method) {
+    const { status, body } = await visit("/api/" + path, input, method);
+    assert.equal(status, 200, body.slice(0, 160));
+    return JSON.parse(body);
+  }
+  assert.equal(
+    (await visit("/api/attempts", { mode: "lesson", topic: "g04", stage: "easy" })).status,
+    403,
+  );
+  const form = snapshot.fields.forms.items.find((f) => f.id === snapshot.fields.forms.contact);
+  const inquiry = {
+    id: randomUUID(),
+    form: form.id,
+    revision: formRevision(form),
+    values: Object.fromEntries(
+      form.fields.map((f) => [
+        f.id,
+        f.type === "email" ? "learner@example.test" : f.type === "consent" ? true : "QA input",
+      ]),
+    ),
+  };
+  const contact = await visit("/contacto");
+  assert.doesNotMatch(contact.body, /forms@example.test|formRecipients|CONTACT_RECIPIENT/);
+  assert.match(contact.body, /type="email"/);
+  assert.match(contact.body, /type="checkbox"/);
+  assert.equal((await visit("/api/forms", { ...inquiry, values: {} })).status, 422);
+  assert.deepEqual(await api("forms", inquiry), { ok: true });
+  assert.deepEqual(await api("forms", inquiry), { ok: true });
+  assert.equal((await globalThis.__politestTestAdapter.list("submissions")).length, 1);
+  const attempt = await api("attempts", { mode: "diagnostic", route: "cambridge-a2-key" });
+  const path = "attempts/" + attempt.id;
+  const play = await visit("/intentos/" + attempt.id);
+  assert.match(play.body, /site-header fixed inset-x-0 top-0/);
+  assert.equal(play.body.match(/<main\b/g)?.length, 1);
+  assert.doesNotMatch(play.body, /The centre is singular|Use have before you|La opción que encaja/);
+  const updated = await api(
+    path,
+    { v: attempt.v, index: 0, value: attempt.questions[0].options[0].id },
+    "PATCH",
+  );
+  const out = await api(path + "/submit", { v: updated.v });
+  const result = await visit("/resultados/" + out.id);
+  assert.ok(result.body.includes(snapshot.diagnostic[0].feedback.en));
+  const original = randomBytes(16).toString("hex");
+  const password = randomBytes(16).toString("hex");
+  const email = "practice@example.test";
+  const change = { currentPassword: original, password, confirmPassword: password };
+  assert.equal((await visit("/api/auth/password", change)).status, 401);
+  await api("auth/register", { email, name: "Lucía", password: original });
+  const firstSession = jar.get("politest_session");
+  await api("auth/login", { email, password: original });
+  const previousSession = jar.get("politest_session");
+  assert.ok(firstSession && previousSession && firstSession !== previousSession);
+  assert.equal(
+    (await visit("/api/auth/password", { ...change, currentPassword: "incorrect" })).status,
+    403,
+  );
+  assert.equal(
+    (await visit("/api/auth/password", { ...change, confirmPassword: "mismatch" })).status,
+    400,
+  );
+  const account = globalThis.__politestTestAdapter;
+  const [before] = await account.list("users", { email });
+  await account.save(
+    "users",
+    { ...before, reset: { key: "previous", expires: Date.now() + 50000 } },
+    before.v,
+  );
+  const changed = await api("auth/password", change);
+  assert.match(changed.message, /Contraseña actualizada/);
+  const after = await account.get("users", before._id);
+  assert.ok(!after.reset && after.version === before.version + 1);
+  const replacement = jar.get("politest_session");
+  assert.ok(replacement && replacement !== previousSession);
+  for (const revoked of [firstSession, previousSession]) {
+    jar.set("politest_session", revoked);
+    assert.equal((await visit("/api/progress")).status, 401);
+  }
+  jar.set("politest_session", replacement);
+  assert.equal((await visit("/api/auth/login", { email, password: original })).status, 401);
+  state = "Gratis";
+  assert.equal((await api("progress"))[0].id, attempt.id);
+  for (const key of [
+    "",
+    "/progreso",
+    "/ejercicios",
+    "/simulacros",
+    "/simulacros?tiempo=short&ruta=cambridge-b1-preliminary&acceso=plus",
+    "/errores",
+    "/guardados",
+    "/suscripcion",
+    "/perfil",
+  ]) {
+    const accountPage = await visit("/mi-cuenta" + key);
+    assert.equal(accountPage.status, 200);
+    if (key === "/perfil") {
+      assert.match(accountPage.body, /Cambiar contraseña/);
+      assert.match(accountPage.body, /name="currentPassword"/);
+      assert.match(accountPage.body, /name="confirmPassword"/);
+      assert.match(accountPage.body, /href="\/recuperar"/);
+      assert.ok(!accountPage.body.includes(after.password));
+    }
+  }
+  assert.ok(
+    (await visit("/resultados/" + attempt.id)).body.includes(snapshot.diagnostic[0].feedback.en),
+  );
+
+  async function checkHeader() {
+    const header = (await visit("/")).body.match(/<header[^>]*>[\s\S]*?<\/header>/)?.[0];
+    const bar = header.split("<dialog")[0];
+    assert.match(bar, /href="\/mi-cuenta"/);
+    assert.match(bar, /Mi cuenta/);
+    assert.match(bar, /site-header fixed inset-x-0 top-0/);
+    assert.doesNotMatch(header, /Continuar|href="\/intentos\//);
+    assert.match(bar, /Activar modo oscuro/);
+    assert.match(bar, /Activar modo claro/);
+  }
+  await checkHeader();
+  const db = globalThis.__politestTestAdapter;
+  const panel = await visit("/mi-cuenta");
+  assert.match(panel.body, /Tu semana/);
+  assert.match(panel.body, /Ajustar duración/);
+  assert.match(panel.body, /Progreso por tema/);
+  await checkPlusTopic(false);
+  const topicPage = await visit("/practicar/present-perfect?tipo=translation&nivel=medium");
+  assert.match(topicPage.body, /10 preguntas/);
+  assert.doesNotMatch(topicPage.body, /g25-practice|g25-q01/);
+  const focused = await api("attempts", {
+    mode: "focus",
+    topic: "g01",
+    stage: "easy",
+    format: "arrange",
+  });
+  assert.equal(focused.questions.length, 10);
+  assert.ok(focused.questions.every((q) => q.tiles.length > q.slots && !q.accepted && !q.decoys));
+  const focusedPage = await visit("/intentos/" + focused.id);
+  assert.match(focusedPage.body, /Fichas disponibles/);
+  assert.match(focusedPage.body, /aria-label="Principal"/);
+  assert.match(focusedPage.body, /aria-label="Menú móvil"/);
+  assert.equal(focusedPage.body.match(/<header\b/g)?.length, 1);
+  assert.match(focusedPage.body, /Abrir temporizador/);
+  await checkHeader();
+  const pending = (await visit("/practicar")).body;
+  assert.match(pending, /Sesión pendiente/);
+  assert.ok(pending.includes('href="/intentos/' + focused.id + '"'));
+  const finished = await api("attempts/" + focused.id + "/submit", { v: focused.v });
+  assert.match((await visit("/resultados/" + finished.id + "?ver=blanco")).body, /Subir a/);
+  await checkHeader();
+  let [u] = await db.list("users", {});
+  assert.equal(
+    (await visit("/api/admin/tier", { id: u._id, tier: "plus", version: u.v })).status,
+    403,
+  );
+  assert.equal(
+    (await visit("/api/admin/submission", { id: inquiry.id, action: "read", version: 2 })).status,
+    403,
+  );
+  assert.equal((await visit("/api/admin/blog", { action: "publish" })).status, 403);
+  assert.equal((await visit("/api/admin/export")).status, 403);
+  assert.equal((await visit("/api/admin/backup")).status, 403);
+  assert.equal(
+    (await visit("/api/admin/site", { version: 1, changes: { guest: snapshot.fields.guest } }))
+      .status,
+    403,
+  );
+  assert.equal((await visit("/api/admin/cover", { image: "invalid" })).status, 403);
+  assert.equal((await visit("/api/support", { message: "Consulta de prueba" })).status, 403);
+  assert.equal((await visit("/api/billing/checkout", {})).status, 409);
+  state = "Plus";
+  u = await db.save(
+    "users",
+    {
+      ...u,
+      billing: {
+        price: "price_fixture",
+        product: "product_fixture",
+        paidThrough: Date.now() + 86400000,
+        verified: true,
+        live: false,
+        subscription: "sub_fixture",
+        status: "active",
+      },
+    },
+    u.v,
+  );
+  for (const path of [
+    "/",
+    "/mi-cuenta",
+    "/mi-cuenta/suscripcion",
+    "/gramatica/possessive-forms",
+    "/simulacros/cambridge-opiniones",
+  ])
+    assert.equal((await visit(path)).status, 200);
+  await checkPlusTopic(true);
+  const mock = await api("attempts", { mode: "paper", slug: "cambridge-lectura-01", timed: true });
+  assert.equal(mock.questions.length, 32);
+  await checkHeader();
+  assert.equal((await visit("/intentos/" + mock.id)).status, 200);
+  state = "Cancelación programada";
+  u = await db.save("users", { ...u, billing: { ...u.billing, ending: true } }, u.v);
+  assert.ok((await visit("/mi-cuenta/suscripcion")).body.includes("Acceso hasta el"));
+  await api("auth/logout", {});
+  state = "Equipo";
+  for (const page of ["/admin", "/admin/login"]) {
+    const signIn = await visit(page);
+    assert.equal(signIn.status, 200);
+    assert.match(signIn.body, /Staff sign-in/);
+    assert.equal(signIn.body.match(/<input[^>]+type="password"/g)?.length, 1);
+    assert.match(signIn.body, /name="email"/);
+  }
+  const details = { email: u.email, password, next: "/admin", staff: true };
+  assert.equal((await visit("/api/auth/login", details)).status, 403);
+  u = await db.save("users", { ...u, role: "admin" }, u.v);
+  assert.equal((await visit("/api/auth/login", { ...details, password: "wrong" })).status, 401);
+  assert.equal((await api("auth/login", details)).next, "/admin");
+  const staffJar = new Map(jar);
+  jar.clear();
+  await api("auth/register", { email: "new-student@example.test", name: "Test student", password });
+  const studentJar = new Map(jar);
+  const [student] = await db.list("users", { email: "new-student@example.test" });
+  const switchSession = (cookies) => {
+    jar.clear();
+    for (const [name, value] of cookies) jar.set(name, value);
+  };
+  switchSession(staffJar);
+  const signedIn = await visit("/admin/login");
+  assert.ok([200, 307].includes(signedIn.status));
+  assert.equal(signedIn.location, "/admin");
+  for (const path of [
+    "/admin",
+    "/admin/blog",
+    "/admin/blog/new",
+    "/admin/blog/plan-ingles-a2-cuatro-semanas",
+    "/admin/temario",
+    "/admin/temario/g25",
+    "/admin/simulacros/cambridge-lectura-01",
+    "/admin/importar",
+    "/admin/certificados",
+    "/admin/simulacros",
+    "/admin/ajustes",
+    "/admin/paginas/portada",
+    "/admin/paginas/contacto",
+    "/admin/paginas/gramatica",
+    "/admin/paginas/cookies",
+    "/admin/menus",
+    "/admin/formularios",
+    "/admin/envios",
+    "/admin/alumnos",
+    "/admin/paginas",
+  ]) {
+    const view = await visit(path);
+    assert.equal(view.status, 200);
+    assert.ok(view.body.includes("Administration"));
+    if (path === "/admin/ajustes") {
+      assert.match(view.body, /Change password/);
+      assert.match(view.body, /Confirm new password/);
+      assert.ok(!view.body.includes(u.password));
+    }
+    if (path === "/admin/paginas/portada") {
+      for (const text of [
+        "Guests",
+        "Signed-in users",
+        "Page sections",
+        "FAQs",
+        "Banner preview",
+        "Publish changes",
+      ])
+        assert.ok(view.body.includes(text), text);
+    }
+    if (path === "/admin/paginas") {
+      assert.match(view.body, /All pages|Contact/);
+      assert.match(view.body, /href="\/admin\/paginas\/portada"/);
+      assert.doesNotMatch(view.body, /href="\/admin\/portada"/);
+    }
+    if (path === "/admin/menus") assert.match(view.body, /Menu locations/);
+    if (path === "/admin/formularios") {
+      assert.match(view.body, /Notification email/);
+      assert.match(view.body, /forms@example.test/);
+      assert.match(view.body, /Preview success popup/);
+    }
+    if (path === "/admin/envios") assert.match(view.body, /learner@example.test/);
+    if (path === "/admin/alumnos") {
+      assert.match(view.body, /Student plan/);
+      assert.match(view.body, /name="tier"/);
+      assert.match(view.body, /Save access/);
+    }
+  }
+  const detail = await visit("/admin/envios/" + inquiry.id);
+  assert.match(detail.body, /QA input/);
+  assert.match(detail.body, /Retry notification/);
+  await api("admin/submission", { id: inquiry.id, action: "read", version: 2 });
+  const grant = await api("admin/tier", { id: student._id, version: student.v, tier: "plus" });
+  const lookup = await visit("/admin/alumnos?email=new-student%40example.test");
+  assert.match(lookup.body, /Plus · Full access/);
+  assert.doesNotMatch(lookup.body, /practice@example.test/);
+  switchSession(studentJar);
+  state = "Plus manual";
+  await checkPlusTopic(true);
+  const benefit = await visit("/mi-cuenta/suscripcion");
+  assert.match(benefit.body, /Plus de cortesía/);
+  assert.doesNotMatch(
+    benefit.body,
+    /Periodo pagado|Acceso hasta el|2,99|tierChange|billing\/checkout/,
+  );
+  assert.match((await visit("/precios")).body, /Ver mi acceso/);
+  assert.match((await visit("/practicar")).body, /Solo temas Plus/);
+  const extra = { mode: "paper", slug: "cambridge-opiniones" };
+  const began = await api("attempts", extra);
+  assert.ok(began.questions.length);
+  switchSession(staffJar);
+  const automatic = await api("admin/tier", {
+    id: student._id,
+    tier: "auto",
+    version: grant.version,
+  });
+  switchSession(studentJar);
+  assert.equal((await visit("/api/attempts", extra)).status, 403);
+  assert.equal((await visit("/api/attempts/" + began.id)).status, 403);
+  switchSession(staffJar);
+  const paidStudent = await db.save(
+    "users",
+    { ...(await db.get("users", student._id)), billing: u.billing },
+    automatic.version,
+  );
+  const restrict = { id: student._id, tier: "free", version: paidStudent.v };
+  assert.equal((await visit("/api/admin/tier", restrict)).status, 409);
+  const limited = await api("admin/tier", { ...restrict, confirmBilling: true });
+  switchSession(studentJar);
+  state = "Gratis manual";
+  await checkPlusTopic(false);
+  const limitedBilling = await visit("/mi-cuenta/suscripcion");
+  assert.match(limitedBilling.body, /Acceso gratuito asignado/);
+  assert.match(limitedBilling.body, /Reactivar y ver facturas/);
+  switchSession(staffJar);
+  await api("admin/tier", { id: student._id, tier: "auto", version: limited.version });
+  state = "Equipo";
+  const post = {
+    _id: "qa-temp",
+    title: "Artículo de prueba aislado",
+    category: "estudio",
+    exam: "general",
+    art: "timer",
+    body: "## Notas\nEjemplo.",
+    excerpt: "Prueba",
+    author: "Equipo",
+    version: 0,
+    action: "schedule",
+    date: "2099-07-04T18:01",
+  };
+  const created = await api("admin/blog", post);
+  assert.equal(created.version, 1);
+  assert.doesNotMatch((await visit("/blog")).body, /qa-temp/);
+  const sitemap = await visit("/sitemap.xml");
+  assert.match(sitemap.body, /blog\/plan-ingles-a2-cuatro-semanas/);
+  assert.doesNotMatch(sitemap.body, /qa-temp/);
+  async function assertPrivatePost() {
+    const hidden = await visit("/blog/qa-temp");
+    assert.doesNotMatch(hidden.body, /Artículo de prueba aislado/);
+    assert.ok(hidden.status === 404 || hidden.body.includes("NEXT_HTTP_ERROR_FALLBACK;404"));
+  }
+  await assertPrivatePost();
+  await api("admin/blog", { ...post, version: created.version, action: "publish" });
+  assert.match((await visit("/blog/qa-temp")).body, /Artículo de prueba aislado/);
+  await api("admin/blog", { ...post, version: 2, action: "archive" });
+  await assertPrivatePost();
+  await db.remove("posts", { _id: "qa-temp" });
+  jar.set("politest_admin_lang", "es");
+  state = "Equipo ES";
+  assert.match((await visit("/admin/alumnos")).body, /Guardar acceso/);
+  assert.match((await visit("/admin/formularios")).body, /Correo de notificaciones/);
+  const es = await visit("/admin/blog");
+  assert.match(es.body, /Nuevo artículo/);
+  assert.match(es.body, /Idioma del panel/);
+  assert.match((await visit("/admin/temario")).body, /Crear desde plantilla/);
+  jar.delete("politest_admin_lang");
+  state = "Equipo";
+  const { body } = await visit("/api/admin/export?id=g25");
+  const pack = JSON.parse(body);
+  pack.topic.title.es = "Ejemplo revisado";
+  const raw = JSON.stringify(pack);
+  const dry = await api("admin/preview", { raw, mode: "update" });
+  const saved = await api("admin/commit", { raw, mode: "update", token: dry.token });
+  assert.equal((await db.get("catalogues", "main")).lastImport, saved.id);
+  await api("admin/workflow", { action: "undo", id: saved.id, version: 1 });
+  const backup = await api("admin/backup");
+  assert.equal(backup.revisions.length, snapshot.revisions.length);
+  assert.deepEqual(backup.fields, snapshot.fields);
+  assert.equal(backup.users, undefined);
+  const { version } = await api("admin/site", {
+    version: 1,
+    changes: {
+      guest: { ...backup.fields.guest, heading: "Sample guest banner" },
+      member: { ...backup.fields.member, heading: "Sample member banner" },
+    },
+  });
+  assert.equal(version, 2);
+  const memberPage = await visit("/?qa-temp=member");
+  assert.match(memberPage.body, /Sample member banner/);
+  assert.doesNotMatch(memberPage.body, /Sample guest banner/);
+  await api("auth/logout", {});
+  const guestPage = await visit("/?qa-temp=guest");
+  assert.match(guestPage.body, /Sample guest banner/);
+  assert.doesNotMatch(guestPage.body, /Sample member banner/);
+  if (visual) await (await import("./visual.mjs")).writeReview(pages);
+
+  assert.equal((await visit("/api/" + path)).status, 404);
+  console.log("Compiled student routes OK");
+} catch (error) {
+  console.error(error.message.slice(0, 250));
+  process.exitCode = 1;
+} finally {
+  await app.close();
+}

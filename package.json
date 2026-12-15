@@ -1,0 +1,58 @@
+{
+  "name": "politest",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
+    "start": "next start",
+    "preview": "next start --port 3001",
+    "lint": "eslint . --max-warnings=0",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write \"src/**/*.{js,css}\" \"scripts/**/*.mjs\" \"tests/**/*.js\" \"*.{json,mjs}\"",
+    "format:check": "prettier --check \"src/**/*.{js,css}\" \"scripts/**/*.mjs\" \"tests/**/*.js\" \"*.{json,mjs}\"",
+    "typecheck": "tsc --project jsconfig.typecheck.json",
+    "test": "node --test tests/*.test.js",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-lines=80 --test-coverage-functions=80 tests/*.test.js",
+    "db:restore": "node scripts/setup.mjs restore",
+    "db:check": "node scripts/setup.mjs check",
+    "admin:bootstrap": "node scripts/setup.mjs admin",
+    "content:validate": "node scripts/content.mjs",
+    "check:launch": "node scripts/setup.mjs launch",
+    "test:routes": "node scripts/test-routes.mjs",
+    "verify": "npm run lint && npm run format:check && npm run typecheck && npm run content:validate && npm run test:coverage && npm run build",
+    "verify:integration": "npm run verify && npm run test:routes",
+    "dev:demo": "node scripts/demo.mjs",
+    "qa:visual": "node scripts/test-routes.mjs --visual"
+  },
+  "dependencies": {
+    "@emotion/cache": "11.14.0",
+    "@emotion/react": "11.14.0",
+    "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.10.0",
+    "dotenv": "^17.4.2",
+    "jose": "^6.2.9",
+    "mongoose": "^9.9.3",
+    "next": "^16.4.5",
+    "nodemailer": "^10.3.1",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "react-select": "5.10.2",
+    "sharp": "0.35.5",
+    "stripe": "22.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.3",
+    "@types/node": "^22.18.0",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.3",
+    "eslint-config-next": "^16.4.5",
+    "prettier": "^3.6.2",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^5.9.2"
+  }
+}

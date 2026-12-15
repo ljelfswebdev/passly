@@ -1,0 +1,111 @@
+html {
+  color-scheme: light;
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --color-primary: #f0f5ff;
+  --color-secondary: #92b9ff;
+  --color-background: #0b1424;
+  --color-surface: #131f34;
+  --color-line: #31425c;
+  --color-muted: #b2c1d9;
+  --color-tint: #20375e;
+  --color-navy: #1b345d;
+  --color-brand: #295ed5;
+  --color-success: #64dfb2;
+  --color-error: #ff9d9d;
+  --color-azure: #93bdff;
+  --shadow-panel: 0 5px 24px #0002;
+  --shadow-lift: 0 10px 32px #0004;
+  --field-line: #536886;
+}
+html[data-theme="dark"] .btn-primary {
+  --btn: var(--color-brand);
+  --hover: #174bc1;
+}
+html[data-theme="dark"] .btn-secondary {
+  --hover: #194bb5;
+}
+html[data-theme="dark"] .btn-primary-outline {
+  --hover: var(--color-tint);
+}
+html[data-theme="dark"] .drop-area {
+  background: var(--color-tint);
+  border-color: #567cb7;
+}
+html[data-theme="dark"] .fault-word[aria-pressed="true"] {
+  background: #492834;
+}
+html[data-theme="dark"] [data-drop][data-over="true"] {
+  background: #463719;
+}
+html[data-theme="dark"] .match-tile[data-state="linked"] {
+  border-color: #537ec2;
+}
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder {
+  color: #9aaac3;
+}
+html[data-theme="dark"] .plan-check:has(:checked) .plan-name {
+  background: var(--color-surface);
+}
+.theme-toggle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--color-primary);
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  border-radius: 12px;
+}
+.theme-toggle:hover {
+  color: var(--color-secondary);
+  background: var(--color-tint);
+}
+.theme-light-label,
+[data-theme="dark"] .theme-dark-label {
+  display: none;
+}
+[data-theme="dark"] .theme-light-label {
+  display: inline;
+}
+[data-theme="dark"] .theme-toggle {
+  color: var(--color-tertiary);
+}
+.theme-toggle svg > * {
+  transform-origin: center;
+}
+.theme-toggle .theme-sun,
+[data-theme="dark"] .theme-moon {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.4);
+}
+[data-theme="dark"] .theme-sun {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .theme-toggle svg > * {
+    transition:
+      opacity 180ms,
+      transform 340ms cubic-bezier(0.2, 0.8, 0.3, 1.25);
+  }
+  .theme-toggle {
+    transition:
+      background 0.18s,
+      border-color 0.18s,
+      color 0.18s;
+  }
+}
+@media (width < 28rem) {
+  .site-bar .theme-outside {
+    display: none;
+  }
+}
+@media (width >= 28rem) {
+  .site-bar .theme-in-menu {
+    display: none;
+  }
+}

@@ -1,0 +1,131 @@
+/* Keep all content in normal flow. Entrances finish without a persistent
+   transform so sticky panels, dialogs and select menus retain their positioning. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root {
+    --entry-curve: cubic-bezier(0.2, 0.8, 0.24, 1);
+  }
+
+  @keyframes copy-in {
+    from {
+      opacity: 0.55;
+      transform: translateY(7px);
+    }
+  }
+  @keyframes card-in {
+    from {
+      opacity: 0.25;
+      transform: translateY(12px) scale(0.992);
+    }
+  }
+  @keyframes photo-in {
+    from {
+      transform: scale(1.045);
+    }
+  }
+  @keyframes confirmation-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.97);
+    }
+  }
+  @keyframes tick-in {
+    from {
+      opacity: 0;
+      transform: scale(0.65);
+    }
+    65% {
+      transform: scale(1.08);
+    }
+  }
+
+  /* Headings are present before hydration, including on streamed routes. */
+  main h1:not(.sr-only),
+  .site-frame main .section-label,
+  .site-frame
+    main
+    :where(
+      .page-intro,
+      .body-large,
+      .banner-actions,
+      .home-banner > .body-small,
+      .campus-banner dl
+    ) {
+    animation: copy-in 280ms var(--entry-curve) backwards;
+  }
+  .site-frame main :is(.page-intro, .body-large, .campus-banner dl) {
+    animation-delay: 30ms;
+  }
+
+  .site-frame .home-banner .hero-heading {
+    animation-duration: 360ms;
+    animation-delay: 0ms;
+  }
+  .site-frame .home-banner > .body-large {
+    animation-delay: 45ms;
+  }
+  .site-frame .banner-actions {
+    animation-delay: 75ms;
+  }
+  .site-frame .home-banner > .body-small {
+    animation-delay: 100ms;
+  }
+  /* Avoid scaling the entire hero while mobile browsers paint the first screen. */
+  @media (min-width: 48rem) {
+    .site-frame :is(.banner-photo, .campus-banner > img) {
+      animation: photo-in 680ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+  }
+
+  /* The first row arrives in sequence. Long lists use the viewport observer
+     for the rest, so item sixty never waits for the preceding items. */
+  .site-frame
+    main
+    > section:is(:first-of-type, :nth-of-type(2))
+    :where(.panel, .motion-card, .blog-card, .campus-stat, .practice-session):nth-child(-n + 4):not(
+      .topic-grid > *,
+      .panel *,
+      .lesson-index,
+      :has(.campus-nav)
+    ) {
+    animation: card-in 340ms var(--entry-curve) var(--intro-delay, 0ms) backwards;
+  }
+  .site-frame main :where(.panel, .motion-card, .blog-card, .campus-stat):nth-child(2) {
+    --intro-delay: 24ms;
+  }
+  .site-frame main :where(.panel, .motion-card, .blog-card, .campus-stat):nth-child(3) {
+    --intro-delay: 48ms;
+  }
+  .site-frame main :where(.panel, .motion-card, .blog-card, .campus-stat):nth-child(4) {
+    --intro-delay: 72ms;
+  }
+  .question-prompt,
+  .answer-feedback[role="status"],
+  .admin-interface main h1,
+  .admin-interface main h1 + .panel,
+  body > main > section > .container > div > .panel:not(:has(.question-prompt)) {
+    animation: copy-in 300ms var(--entry-curve) backwards;
+  }
+
+  .form-success {
+    animation: confirmation-in 290ms var(--entry-curve) backwards;
+  }
+  .success-tick {
+    animation: tick-in 420ms var(--entry-curve) 65ms backwards;
+  }
+  .form-success h2,
+  .form-success > p {
+    animation: copy-in 380ms var(--entry-curve) 100ms backwards;
+  }
+  .form-success > p {
+    animation-delay: 155ms;
+  }
+
+  .site-frame .btn > [data-icon="arrow"] {
+    transition: translate 210ms var(--entry-curve);
+  }
+  @media (hover: hover) {
+    .site-frame .btn:hover > [data-icon="arrow"] {
+      translate: 3px 0;
+    }
+  }
+}

@@ -1,0 +1,166 @@
+import MockExams from "@/components/learning/MockExams";
+import Image from "next/image";
+import { notFound } from "next/navigation";
+import Link from "@/components/SiteLink";
+import { Section, Action } from "@/components/ui/Shared";
+import Icon from "@/components/ui/Icon";
+import { publicCatalogue, session, studyHistory } from "@/lib/auth";
+import { permitted } from "@/lib/billing/access";
+
+async function profile(params) {
+  const { slug } = await params;
+  const p = (await publicCatalogue()).profiles.find((p) => p.id === slug);
+  if (!p) notFound();
+  return p;
+}
+export async function generateMetadata({ params }) {
+  const p = await profile(params);
+  return {
+    title: p.title,
+    description: p.description,
+    alternates: { canonical: "/certificados/" + p.id },
+  };
+}
+
+export default async function Page({ params }) {
+  const [p, { settings, profiles, lessons, papers }, { user }, history] = await Promise.all([
+    profile(params),
+    publicCatalogue(),
+    session(),
+    studyHistory(),
+  ]);
+  const c = settings.requirements;
+  const query = "?ruta=" + p.id;
+  const topics = lessons.filter((t) => t.routes.includes(p.id));
+  const tests = papers.filter((t) => t.routes.includes(p.id));
+  const completed = new Set(history.filter((a) => a.submitted).map((a) => a.source));
+  return (
+    <Section spacing="small">
+      <nav className="exam-tabs" aria-label={c.compare}>
+        {profiles.map((r) => (
+          <Link
+            key={r.id}
+            data-level={r.level}
+            href={"/certificados/" + r.id}
+            aria-current={p.id === r.id ? "page" : undefined}
+          >
+            {r.short}
+          </Link>
+        ))}
+      </nav>
+      <div className="exam-head" data-level={p.level}>
+        <div>
+          <strong>{c.certificateLabel}</strong>
+          <h1>{p.title}</h1>
+          <p className="max-w-prose text-lg">{p.description}</p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <Action href={"/practicar" + query}>
+              {settings.homepage.features?.[1]?.title || settings.listings.practice.label}
+            </Action>
+            <Action href={"/gramatica" + query} variant="outline" icon="book">
+              {settings.homepage.features?.[0]?.title || settings.listings.grammar.label}
+            </Action>
+          </div>
+        </div>
+        {p.level && (
+          <Image alt="" width={230} height={230} src={"/" + p.level.toLowerCase() + ".webp"} />
+        )}
+      </div>
+      <MockExams
+        profiles={[p]}
+        papers={tests}
+        history={history}
+        user={user}
+        copy={settings.listings.mocks}
+      />
+      <nav className="level-shortcuts" data-level={p.level} aria-label={c.formatTitle}>
+        {p.parts.map(([name], i) => (
+          <a key={name} href={"#part-" + i}>
+            {name}
+          </a>
+        ))}
+        <a href="#guia">{c.year}</a>
+      </nav>
+      <div className="grid items-start gap-6 lg:grid-cols-[1.65fr_1fr]">
+        <div className="grid gap-5">
+          <h2 className="h3">{c.formatTitle}</h2>
+          {p.parts.map(([name, time, detail], i) => (
+            <article id={"part-" + i} className="panel" key={name} data-level={p.level}>
+              <div className="mb-3 flex items-center gap-3">
+                <span className="exam-go">
+                  <Icon
+                    name={
+                      ["book", "pencil", "headphones", "mic"][
+                        i + (p.parts.length === 3 && i > 0 ? 1 : 0)
+                      ] || "paper"
+                    }
+                  />
+                </span>
+                <h3 className="h4">{name}</h3>
+                <strong className="ml-auto shrink-0 text-sm">{time}</strong>
+              </div>
+              <p className="text-sm font-bold text-secondary">{detail}</p>
+              {p.tips?.[i] && <p className="mt-3 mb-4 text-muted">{p.tips[i]}</p>}
+              {tests
+                .filter((t) => t.component === i)
+                .sort((a, b) => Number(!permitted(a, user)) - Number(!permitted(b, user)))
+                .map((t) => (
+                  <Link
+                    key={t.id}
+                    className="exam-link"
+                    href={"/simulacros/" + t.slug + "?volver=" + encodeURIComponent(query.slice(1))}
+                  >
+                    <span>
+                      {t.title}
+                      <small>
+                        {t.minutes} min ·{" "}
+                        {t.access === "plus" ? "Plus" : settings.pricing.freeTitle}
+                      </small>
+                    </span>
+                    <Icon
+                      name={!permitted(t, user) ? "lock" : completed.has(t.id) ? "circle" : "arrow"}
+                    />
+                  </Link>
+                ))}
+            </article>
+          ))}
+          <Action href={"/simulacros" + query}>{settings.listings.mocks.title}</Action>
+        </div>
+        <aside id="guia" className="grid gap-5">
+          <h2 className="h3">{c.year}</h2>
+          <div className="panel grid gap-4">
+            <p className="whitespace-pre-line">{p.condition}</p>
+            <p className="text-sm text-muted">{c.notice}</p>
+            <a className="text-link" href={p.url}>
+              {c.formatLinkText}
+            </a>
+            {p.samples && (
+              <a className="text-link" href={p.samples}>
+                {c.samplesLabel}
+              </a>
+            )}
+            <a className="text-link" href={c.source}>
+              {c.shortSource}
+            </a>
+          </div>
+          <div className="panel">
+            <h2 className="h4 mb-4">{settings.listings.grammar.title}</h2>
+            {topics.slice(0, 6).map((t) => (
+              <Link key={t.id} href={"/gramatica/" + t.slug} className="exam-link">
+                <span>
+                  {t.title.en}
+                  <small>{t.title.es}</small>
+                </span>
+                <Icon name={permitted(t, user) ? "chevron" : "lock"} />
+              </Link>
+            ))}
+            <Action href={"/gramatica" + query} variant="outline">
+              {settings.homepage.features?.[0]?.title || settings.listings.grammar.label} (
+              {topics.length})
+            </Action>
+          </div>
+        </aside>
+      </div>
+    </Section>
+  );
+}

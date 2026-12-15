@@ -1,0 +1,316 @@
+import { mail, mailReady } from "./mail.js";
+import { getAdminPath } from "./admin-path.js";
+import { cookies } from "next/headers.js";
+import { cache } from "react";
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import bcrypt from "bcryptjs";
+import { store, update } from "./db.js";
+import { RequestError } from "./request-error.js";
+import { history } from "./learning/attempts.js";
+import { readPublished } from "./admin/catalogue.js";
+import { preferences, safeNext } from "./learning/constants.js";
+import { hasBillingActivity } from "./billing/access.js";
+
+export const demo = process.env.NODE_ENV === "development" && process.env.POLITEST_DEMO === "1";
+export const siteUrl = () =>
+  new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").origin;
+const options = {
+  httpOnly: true,
+  sameSite: "lax",
+  path: "/",
+  secure: siteUrl().startsWith("https:"),
+  maxAge: 2592000,
+};
+const cookieName = "politest_session",
+  guestName = "politest_guest";
+const token = () => randomBytes(32).toString("hex");
+export function sign(s) {
+  if ((process.env.AUTH_SECRET || "").length < 32) throw Error("AUTH_SECRET missing");
+  return createHmac("sha256", process.env.AUTH_SECRET).update(s).digest("hex");
+}
+function guestId(s) {
+  return s ? "guest:" + sign("guest-" + s) : null;
+}
+export const session = cache(async () => {
+  const jar = await cookies();
+  const key = jar.get(cookieName)?.value;
+  if (key) {
+    const s = await store().sessionWithUser(sign(key));
+    const u = s?.user;
+    if (u?.active && s.expireAt > Date.now() && u.version === s.version)
+      return { user: u, owner: u._id };
+  }
+  return { user: null, owner: guestId(jar.get(guestName)?.value) };
+});
+export const publicCatalogue = cache(readPublished);
+export const studyHistory = cache(async () => history((await session()).owner));
+export async function ensureOwner() {
+  const { owner } = await session();
+  if (owner) return owner;
+  const key = token();
+  (await cookies()).set(guestName, key, options);
+  return guestId(key);
+}
+export async function login(user, claim) {
+  const jar = await cookies();
+  const key = token();
+  const from = guestId(jar.get(guestName)?.value);
+  if (from && claim) {
+    const diagnostic = (await history(from)).find((a) => a.mode === "diagnostic");
+    await store().claim(from, user._id);
+    if (diagnostic)
+      await update("users", user._id, (u) => ({
+        ...u,
+        route: diagnostic.route,
+        examDate: diagnostic.examDate || "",
+      }));
+  }
+  const duration = user.role === "student" ? options.maxAge : 28800;
+  await store().save("sessions", {
+    _id: sign(key),
+    owner: user._id,
+    version: user.version,
+    expireAt: new Date(Date.now() + duration * 1000),
+  });
+  jar.set(cookieName, key, { ...options, maxAge: duration });
+  jar.delete(guestName);
+}
+export async function logout() {
+  const jar = await cookies(),
+    key = jar.get(cookieName)?.value;
+  if (key) await store().remove("sessions", { _id: sign(key) });
+  jar.delete(cookieName);
+  jar.delete(guestName);
+}
+export function requireUser(user) {
+  if (!user) throw new RequestError("Inicia sesión para continuar.", 401);
+  return user;
+}
+export function validEmail(input) {
+  const email = String(input || "")
+    .trim()
+    .toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200)
+    throw new RequestError("Comprueba tu correo.");
+  return email;
+}
+export async function hashPassword(password) {
+  if (typeof password !== "string" || password.length < 10 || Buffer.byteLength(password) > 72)
+    throw new RequestError("Escribe una contraseña de 10 a 72 caracteres.");
+  return bcrypt.hash(password, 12);
+}
+export async function createUser(input, admin = false) {
+  const name = String(input.name || "").trim();
+  if (!name || name.length > 65) throw new RequestError("Escribe tu nombre.");
+  const email = validEmail(input.email);
+  const password = await hashPassword(input.password);
+  const verifiedAt = admin ? Date.now() : null;
+  const u = {
+    _id: randomUUID(),
+    name,
+    email,
+    password,
+    verifiedAt,
+    active: true,
+    version: 1,
+    role: admin ? "admin" : "student",
+    route: "unknown",
+    zone: "Europe/Madrid",
+    preference: "es",
+    goal: 4,
+    bookmarks: [],
+    created: Date.now(),
+  };
+  try {
+    return await store().save("users", u);
+  } catch (e) {
+    if (e.status === 409)
+      throw new RequestError(
+        "No ha sido posible crear la cuenta. Prueba a recuperar tu contraseña.",
+        409,
+      );
+    throw e;
+  }
+}
+async function sendLink(user, kind) {
+  // Local QA accounts have no deliverable mailbox. They stay unverified.
+  if (
+    !mailReady() ||
+    (process.env.NODE_ENV === "development" && user.email.endsWith("@example.test"))
+  )
+    return false;
+  const key = token(),
+    path = kind === "reset" ? "restablecer" : "verificar";
+  const signed = sign(key);
+  const saved = await update("users", user._id, (u) => {
+    if (!u.active || u.version !== user.version || u.email !== user.email) return null;
+    return { ...u, [kind]: { key: signed, expires: Date.now() + 1800000 } };
+  });
+  if (saved[kind]?.key !== signed) return false;
+  return mail(
+    user.email,
+    kind === "reset" ? "Restablece tu contraseña" : "Verifica tu correo",
+    "Este enlace dura 30 minutos y solo se puede usar una vez.\n" +
+      siteUrl() +
+      "/" +
+      path +
+      "?token=" +
+      key,
+  );
+}
+export function constantMatch(a, b) {
+  return (
+    typeof a === "string" &&
+    typeof b === "string" &&
+    b.length >= 12 &&
+    timingSafeEqual(Buffer.from(sign(a)), Buffer.from(sign(b)))
+  );
+}
+// Change both credentials and the session version in the same versioned write.
+async function replacePassword(user, password) {
+  const next = { ...user, password: await hashPassword(password), version: user.version + 1 };
+  delete next.reset;
+  return store().save("users", next, user.v);
+}
+function confirmPassword(input) {
+  if (typeof input.password !== "string" || input.password !== input.confirmPassword)
+    throw new RequestError("Las contraseñas nuevas no coinciden.");
+}
+export async function authenticate(action, input, current) {
+  const db = store(),
+    next = safeNext(input.next);
+  if (action === "logout") {
+    await logout();
+    return { next: "/" };
+  }
+  if (action === "register") {
+    const u = await createUser(input);
+    await login(u, true);
+    await sendLink(u, "verify").catch(() => false);
+    return { next };
+  }
+  if (["login", "forgot"].includes(action)) {
+    const [u] = await db.list(
+      "users",
+      { email: validEmail(input.email), active: true },
+      "created",
+      1,
+    );
+    if (action === "forgot") {
+      if (!mailReady())
+        throw new RequestError("La recuperación por correo aún no está activa.", 503);
+      // Keep the public reply identical. Never log the address, password or link.
+      if (u)
+        await sendLink(u, "reset").catch(() => {
+          console.warn("Passly · password_reset_delivery_failed");
+        });
+      return {
+        message:
+          "Si tu cuenta existe y el correo está activo, recibirás un enlace de recuperación.",
+      };
+    }
+    if (
+      typeof input.password !== "string" ||
+      !u ||
+      !(await bcrypt.compare(input.password, u.password))
+    )
+      throw new RequestError("El correo o la contraseña no son correctos.", 401);
+    if (input.staff && u.role === "student")
+      throw new RequestError("Esta cuenta no tiene acceso al panel.", 403);
+    await login(u, u.role === "student");
+    return { next };
+  }
+  if (["verify", "reset"].includes(action)) {
+    if (typeof input.token !== "string" || !input.token) throw new RequestError("Falta el enlace.");
+    const [u] = await db.list(
+      "users",
+      { [action + ".key"]: sign(input.token), active: true },
+      "created",
+      1,
+    );
+    if (!u || !(u[action]?.expires > Date.now()))
+      throw new RequestError("El enlace ha caducado o ya se usó.");
+    if (action === "reset") {
+      // Previously issued reset forms only sent the password and token.
+      if (input.confirmPassword !== undefined) confirmPassword(input);
+      await replacePassword(u, input.password);
+      const path = u.role === "student" ? "/login" : "/" + getAdminPath() + "/login";
+      return { next: path + "?restablecida=1" };
+    }
+    delete u.verify;
+    await db.save("users", { ...u, verifiedAt: Date.now() }, u.v);
+    return { next: "/mi-cuenta" };
+  }
+  const user = requireUser(current);
+  if (action === "password") {
+    const { currentPassword, password } = input;
+    if (
+      typeof currentPassword !== "string" ||
+      !currentPassword ||
+      Buffer.byteLength(currentPassword) > 72 ||
+      !(await bcrypt.compare(currentPassword, user.password))
+    )
+      throw new RequestError("La contraseña actual es incorrecta.", 403);
+    confirmPassword(input);
+    if (password === currentPassword)
+      throw new RequestError("Elige una contraseña distinta de la actual.");
+    const saved = await replacePassword(user, password);
+    // Only this browser gets a fresh session. Leave guest attempts and billing untouched.
+    await login(saved, false);
+    return { message: "Contraseña actualizada. Se han cerrado las demás sesiones." };
+  }
+  if (action === "resend") {
+    if (!(await sendLink(user, "verify")))
+      throw new RequestError("El envío de correo aún no está disponible.");
+    return { message: "Revisa tu bandeja de entrada." };
+  }
+  if (action === "profile") {
+    const { route, examDate, preference, zone, goal } = input;
+    const name = String(input.name || "").trim();
+    const { profiles } = await publicCatalogue();
+    if (
+      !name ||
+      name.length > 65 ||
+      !["unknown", ...profiles.map((p) => p.id)].includes(route) ||
+      !Object.hasOwn(preferences, preference) ||
+      !["Europe/Madrid", "Atlantic/Canary"].includes(zone) ||
+      !Number.isInteger(+goal) ||
+      +goal < 1 ||
+      +goal > 7 ||
+      (examDate && (!/^\d{4}-\d\d-\d\d$/.test(examDate) || isNaN(Date.parse(examDate))))
+    )
+      throw new RequestError("Revisa los datos del perfil.");
+    await db.save(
+      "users",
+      { ...user, name, route, examDate, preference, zone, goal: +goal },
+      user.v,
+    );
+    return { message: "Perfil actualizado." };
+  }
+  if (action === "bookmark") {
+    const { lessons } = await publicCatalogue();
+    if (!lessons.some((t) => t.id === input.id)) throw new RequestError("Tema desconocido.");
+    const u = await update("users", user._id, (u) => ({
+      ...u,
+      bookmarks: u.bookmarks.includes(input.id)
+        ? u.bookmarks.filter((id) => id !== input.id)
+        : [...u.bookmarks, input.id],
+    }));
+    return { saved: u.bookmarks.includes(input.id) };
+  }
+  if (action === "delete") {
+    if (user.role !== "student" || hasBillingActivity(user))
+      throw new RequestError(
+        "Cierra la suscripción y espera a que termine el acceso o contacta con el equipo.",
+      );
+    if (!(await bcrypt.compare(String(input.password || ""), user.password)))
+      throw new RequestError("Contraseña incorrecta.");
+    await db.save("users", { ...user, active: false, version: user.version + 1 }, user.v);
+    for (const name of ["sessions", "attempts", "reports"])
+      await db.remove(name, { owner: user._id });
+    await db.remove("users", { _id: user._id });
+    await logout();
+    return { next: "/" };
+  }
+  throw new RequestError("Acción desconocida.", 404);
+}

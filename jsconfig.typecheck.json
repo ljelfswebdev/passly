@@ -1,0 +1,22 @@
+{
+  "extends": "./jsconfig.json",
+  "compilerOptions": {
+    "checkJs": true,
+    "lib": ["dom", "es2022"],
+    "noEmit": true,
+    "skipLibCheck": true,
+    "target": "es2022",
+    "types": ["node", "react"],
+    "maxNodeModuleJsDepth": 0
+  },
+  "include": [
+    "src/lib/learning/assessment.js",
+    "src/lib/learning/progress.js",
+    "src/lib/admin-path.js",
+    "src/lib/request-security.js",
+    "src/lib/preview-access.js",
+    "src/lib/billing/access.js",
+    "src/components/ui/**/*.js"
+  ],
+  "exclude": ["node_modules", ".next"]
+}

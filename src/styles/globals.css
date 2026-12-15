@@ -1,0 +1,74 @@
+@import "tailwindcss" source("../");
+@import "./variables.css";
+@import "./typography.css";
+@import "./buttons.css";
+@import "./forms.css";
+@import "./ui.css";
+@import "./header.css";
+@import "./admin.css";
+@import "./lesson.css";
+@import "./blog.css";
+@import "./practice.css";
+@import "./campus.css";
+@import "./theme.css";
+@import "./motion.css";
+@import "./exam.css";
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 1rem;
+  }
+  body {
+    margin: 0;
+    color: var(--color-primary);
+    background: var(--color-background);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.55;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-azure);
+    outline-offset: 4px;
+  }
+  ::selection {
+    background: var(--color-brand);
+    color: white;
+  }
+  svg {
+    flex-shrink: 0;
+  }
+  p,
+  h1,
+  h2,
+  h3,
+  h4,
+  legend,
+  li {
+    overflow-wrap: anywhere;
+  }
+}
+.container {
+  width: 100%;
+  max-width: var(--container-width);
+  margin-inline: auto;
+  padding-inline: var(--container-gutter);
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+  }
+}
