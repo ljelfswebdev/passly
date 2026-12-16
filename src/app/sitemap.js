@@ -1,3 +1,4 @@
+import { trialSettings } from "@/lib/trial";
 import { publicPosts } from "@/lib/blog/posts";
 import { requestTime } from "@/lib/clock";
 import { siteUrl, publicCatalogue } from "@/lib/auth";
@@ -20,7 +21,7 @@ export default async function sitemap() {
     "/preguntas-frecuentes",
     "/precios",
     "/ayuda",
-    ...(settings.forms ? ["/contacto"] : []),
+    ...(settings.forms && !(await trialSettings()).limited ? ["/contacto"] : []),
     ...profiles.map((r) => "/certificados/" + r.id),
     ...lessons.filter((t) => t.access === "free").map((t) => "/gramatica/" + t.slug),
     ...papers.filter((t) => t.access === "free").map((t) => "/simulacros/" + t.slug),

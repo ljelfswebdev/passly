@@ -6,7 +6,7 @@ import { validateBatch } from "./validation.js";
 import { describe } from "./catalogue.js";
 import { can } from "./definitions.js";
 
-export async function exportContent(user) {
+async function backupIndex(user) {
   if (!can(user, "settings")) throw new RequestError("Acceso restringido.", 403);
   const db = store();
   const [doc, site, posts, media] = await Promise.all([
@@ -25,24 +25,74 @@ export async function exportContent(user) {
         .filter(Boolean),
     ),
   ];
-  const revisions = await Promise.all(
-    ids.map(async (id) => {
-      const row = await db.get("revisions", id);
-      if (!row) throw new RequestError("Revisión no disponible.", 409);
-      const { _id, key, pack } = row;
-      return { _id, key, pack };
-    }),
-  );
   return {
-    format: "politest-1",
-    fields: site.fields,
-    diagnostic: site.diagnostic,
-    items,
-    revisions,
-    posts,
-    media: media.map(({ _id, kind, url, publicId }) => ({ _id, kind, url, publicId })),
+    ids,
+    header: {
+      format: "politest-1",
+      fields: site.fields,
+      diagnostic: site.diagnostic,
+      items,
+      posts,
+      media: media.map(({ _id, kind, url, publicId }) => ({ _id, kind, url, publicId })),
+    },
   };
 }
+
+// Read immutable revisions in batches. Keep the same export format for the CLI and the browser.
+async function* chunks(ids) {
+  const db = store();
+  for (let offset = 0; offset < ids.length; offset += 8) {
+    const rows = await Promise.all(
+      ids.slice(offset, offset + 8).map(async (id) => {
+        const row = await db.get("revisions", id);
+        if (!row) throw new RequestError("Revisión no disponible.", 409);
+        const { _id, key, pack } = row;
+        return { _id, key, pack };
+      }),
+    );
+    yield* rows;
+  }
+}
+export async function exportContent(user) {
+  const { header, ids } = await backupIndex(user);
+  const revisions = [];
+  for await (const row of chunks(ids)) revisions.push(row);
+  return { ...header, revisions };
+}
+
+export async function downloadContent(user) {
+  const { header, ids } = await backupIndex(user);
+  const revisions = chunks(ids);
+  const encoder = new TextEncoder();
+  let first = true;
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode(JSON.stringify(header).slice(0, -1) + ',"revisions":['));
+    },
+    async pull(controller) {
+      const { value, done } = await revisions.next();
+      if (done) {
+        controller.enqueue(encoder.encode("]}"));
+        controller.close();
+        return;
+      }
+      controller.enqueue(encoder.encode((first ? "" : ",") + JSON.stringify(value)));
+      first = false;
+    },
+    async cancel() {
+      await revisions.return(undefined);
+    },
+  });
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "private, no-store",
+      "X-Robots-Tag": "noindex",
+      "Content-Disposition": 'attachment; filename="Passly-Catalogue.json"',
+    },
+  });
+}
+
 export function validateBackup(data) {
   const fail = () => {
     throw Error("Copia de contenido no válida.");

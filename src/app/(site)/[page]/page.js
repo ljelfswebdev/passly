@@ -1,3 +1,5 @@
+import { trialAllowed } from "@/lib/trial";
+import { redirect } from "next/navigation";
 import { session } from "@/lib/auth";
 import { mailReady } from "@/lib/mail";
 import { notFound } from "next/navigation";
@@ -39,6 +41,11 @@ export default async function Page({ params, searchParams }) {
     notFound();
   if (Object.hasOwn(auth, page)) {
     const next = safeNext(query.next);
+    if ((page === "registro" || page === "login") && !(await trialAllowed())) {
+      redirect(
+        "/pruebas?next=" + encodeURIComponent("/" + page + "?next=" + encodeURIComponent(next)),
+      );
+    }
     const c = settings.classroom;
     const copy = { ...settings.account[auth[page]] };
     if (page === "registro" || page === "login") {
@@ -69,10 +76,14 @@ export default async function Page({ params, searchParams }) {
     );
   }
   const email = process.env.SUPPORT_EMAIL;
+  const rights = settings.forms?.items.find((form) => form.active && form.id === "derechos");
   return (
     <Section layout="mx-auto grid max-w-[820px] gap-6">
       <Label>Passly</Label>
       <h1>{titleFor(page, settings)}</h1>
+      {page === "privacidad" && rights && (
+        <Action href="/formularios/derechos">{rights.name}</Action>
+      )}
       <div className="panel grid gap-6">
         {page === "preguntas-frecuentes" ? (
           <div>

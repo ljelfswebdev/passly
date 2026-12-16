@@ -1,3 +1,5 @@
+import { trialSettings, trialAllowed } from "@/lib/trial";
+import { Form } from "@/components/account/Forms";
 import CookiePreferences from "@/components/CookiePreferences";
 import { publicMenus } from "@/lib/admin/structure";
 import { siteFields } from "@/lib/admin/site";
@@ -8,10 +10,9 @@ import { Brand } from "@/components/ui/Shared";
 import { teacherAccount } from "@/lib/billing/access";
 import { session } from "@/lib/auth";
 export default async function Site({ children }) {
-  const [{ user }, { general, menus, cookieBanner, classroom }] = await Promise.all([
-    session(),
-    siteFields(),
-  ]);
+  const [{ user }, { general, menus, cookieBanner, classroom, account }, trial] = await Promise.all(
+    [session(), siteFields(), trialSettings()],
+  );
   const { header, mobile, footer } = publicMenus(general, menus);
   return (
     <TimerProvider>
@@ -24,6 +25,25 @@ export default async function Site({ children }) {
             nav={header}
             mobileLinks={mobile}
           />
+          {trial.limited && account.register.trialTitle && (
+            <div className="border-b border-line bg-tint text-sm font-bold">
+              <div className="container flex flex-wrap items-center justify-between gap-3 py-2">
+                {(await trialAllowed()) ? (
+                  <>
+                    <span>{account.register.trialTitle}</span>
+                    <Form path="auth/logout" label={classroom.leave} variant="outline" />
+                  </>
+                ) : (
+                  <Link className="text-link" href="/pruebas">
+                    {account.register.trialTitle}
+                  </Link>
+                )}
+                <Link className="text-link" href="/privacidad">
+                  {account.register.privacyLink}
+                </Link>
+              </div>
+            </div>
+          )}
           <main id="contenido" className="grow">
             {children}
           </main>

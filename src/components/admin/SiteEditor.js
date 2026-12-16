@@ -13,6 +13,12 @@ import { MenuEditor, FormsEditor } from "./CollectionEditors";
 
 const labels = {
   classroom: ["Classrooms", "Clases"],
+  termsLink: ["Terms link", "Enlace a las condiciones"],
+  trialTitle: ["Trial page title", "Título del acceso de prueba"],
+  trialIntro: ["Trial instructions", "Instrucciones de la prueba"],
+  trialCode: ["Invitation code", "Clave de invitación"],
+  trialAdult: ["Adult tester declaration", "Declaración de mayoría de edad"],
+  trialSubmit: ["Enter trial", "Acceder a la prueba"],
   eligibility: ["Student age requirement", "Edad para el registro"],
   teacherEligibility: ["Teacher age requirement", "Edad para profesores"],
   agreement: ["Terms acceptance", "Aceptación de condiciones"],

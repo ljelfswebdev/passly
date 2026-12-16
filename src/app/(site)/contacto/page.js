@@ -1,3 +1,5 @@
+import { trialAllowed } from "@/lib/trial";
+import { redirect } from "next/navigation";
 import { notFound } from "next/navigation";
 import Link from "@/components/SiteLink";
 import { Section, Label } from "@/components/ui/Shared";
@@ -15,6 +17,7 @@ export async function generateMetadata() {
   };
 }
 export default async function Contact() {
+  if (!(await trialAllowed())) redirect("/pruebas?next=/contacto");
   const { forms, contact } = await siteFields();
   const form = forms?.items.find((f) => f.id === forms.contact && f.active);
   if (!form || !contact) notFound();

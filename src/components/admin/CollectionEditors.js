@@ -106,7 +106,7 @@ export function MenuEditor({ value, change, en }) {
         <button
           className="btn btn-primary-outline"
           type="button"
-          disabled={items.length >= 20}
+          disabled={items.length >= 20 || id === "derechos"}
           onClick={add}
         >
           <Icon name="plus" size={18} />
@@ -221,7 +221,7 @@ export function FormsEditor({ value, change, en }) {
       <div className="grid min-w-0 gap-3 rounded-xl bg-background p-4">
         <SelectField
           label={en ? "Form on the contact page" : "Formulario de la página de contacto"}
-          choices={options(items.filter((f) => f.active))}
+          choices={options(items.filter((f) => f.active && f.id !== "derechos"))}
           value={contact}
           onChange={(v) => {
             change({ ...value, contact: v });
@@ -270,7 +270,7 @@ export function FormsEditor({ value, change, en }) {
           ? "This private inbox receives a link to each new submission. Visitors never see the address."
           : "Este correo privado recibe un enlace a cada envío. Los visitantes no ven la dirección."}
       </p>
-      {id !== contact && (
+      {id !== contact && id !== "derechos" && (
         <div className="grid gap-2">
           <label className="flex items-center gap-3 font-bold">
             <input
@@ -323,13 +323,13 @@ export function FormsEditor({ value, change, en }) {
                     rows={form.fields}
                     index={index}
                     change={fields}
-                    canRemove={!consent}
+                    canRemove={!consent && id !== "derechos"}
                   />
                 </div>
                 <div
                   className={"grid min-w-0 gap-3 " + (consent ? "" : "md:grid-cols-[.8fr_1.2fr]")}
                 >
-                  {!consent && (
+                  {!consent && id !== "derechos" && (
                     <SelectField
                       label={en ? "Field type" : "Tipo de campo"}
                       choices={types}
@@ -363,7 +363,7 @@ export function FormsEditor({ value, change, en }) {
                     change={(s) => patch({ options: s.split("\n") })}
                   />
                 )}
-                {!consent && (
+                {!consent && id !== "derechos" && (
                   <label className="flex items-center gap-2 text-sm font-bold">
                     <input
                       type="checkbox"
@@ -379,7 +379,7 @@ export function FormsEditor({ value, change, en }) {
           <button
             type="button"
             className="btn btn-primary-outline justify-self-start"
-            disabled={form.fields.length >= 30}
+            disabled={form.fields.length >= 30 || id === "derechos"}
             onClick={() => {
               const next = [...form.fields];
               next.splice(

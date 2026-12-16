@@ -1,3 +1,5 @@
+import { trialAllowed, trialSettings } from "@/lib/trial";
+import { redirect } from "next/navigation";
 import { shortName } from "@/lib/classroom/identity";
 import { siteFields } from "@/lib/admin/site";
 import { Section, Tag, Action } from "@/components/ui/Shared";
@@ -10,6 +12,7 @@ import { dateTime } from "@/lib/classroom/time";
 export const metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
 export default async function Page({ params }) {
   const { code } = await params;
+  if (!(await trialAllowed())) redirect("/pruebas?next=" + encodeURIComponent("/clase/" + code));
   const [{ room, student, account }, { classroom: c }] = await Promise.all([
     classSession(code, true),
     siteFields(),
@@ -50,7 +53,9 @@ export default async function Page({ params }) {
             <a href={"/api/classroom/" + code + "/export"} className="text-link" download>
               {c.dataDownload}
             </a>
-            <StudentAction code={code}>{c.leave}</StudentAction>
+            {!(await trialSettings()).limited && (
+              <StudentAction code={code}>{c.leave}</StudentAction>
+            )}
           </div>
         )}
       </div>
@@ -73,7 +78,12 @@ export default async function Page({ params }) {
             <p className="text-muted">
               {c.completed} · {done.length}/{row.tasks.length} · {totals(done).percent}
             </p>
-            <progress className="w-full" max={row.tasks.length} value={done.length} />
+            <progress
+              aria-label={row.title}
+              className="w-full"
+              max={row.tasks.length}
+              value={done.length}
+            />
             {row.tasks.map((task) => {
               const last = latest(own, student.id, task.id);
               const graded = latest(own, student.id, task.id, true);

@@ -1,5 +1,6 @@
+import { requireTrial, trialAllowed, trialCookie } from "./trial.js";
 import { siteDocument } from "./admin/site.js";
-import { cleanMemberships, studentName } from "./classroom/identity.js";
+import { cleanMemberships, studentName, assertNoClassRecords } from "./classroom/identity.js";
 import { mail, mailReady } from "./mail.js";
 import { getAdminPath } from "./admin-path.js";
 import { cookies } from "next/headers.js";
@@ -41,10 +42,13 @@ export const session = cache(async () => {
   if (key) {
     const s = await store().sessionWithUser(sign(key));
     const u = s?.user;
-    if (u?.active && s.expireAt > Date.now() && u.version === s.version)
+    if (u?.active && s.expireAt > Date.now() && u.version === s.version) {
+      if (u.role === "student" && !(await trialAllowed())) return { user: null, owner: null };
       return { user: u, owner: u._id };
+    }
   }
-  return { user: null, owner: guestId(jar.get(guestName)?.value) };
+  const guest = jar.get(guestName)?.value;
+  return { user: null, owner: guest && (await trialAllowed()) ? guestId(guest) : null };
 });
 export const publicCatalogue = cache(async () => {
   const [data, payments, price] = await Promise.all([
@@ -76,6 +80,7 @@ export const publicCatalogue = cache(async () => {
 });
 export const studyHistory = cache(async () => history((await session()).owner));
 export async function ensureOwner() {
+  await requireTrial();
   const { owner } = await session();
   if (owner) return owner;
   const key = token();
@@ -114,6 +119,7 @@ export async function logout() {
     key = jar.get(cookieName)?.value;
   if (key) await store().remove("sessions", { _id: sign(key) });
   jar.delete(cookieName);
+  jar.delete(trialCookie);
   jar.delete(guestName);
   for (const { name } of jar.getAll()) {
     if (name.startsWith("passly_class_")) jar.delete(name);
@@ -222,6 +228,7 @@ export async function authenticate(action, input, current) {
     await logout();
     return { next: "/" };
   }
+  if (action === "register" || (action === "login" && !input.staff)) await requireTrial();
   if (action === "register") {
     if (input.eligible !== "yes" || input.terms !== "yes") {
       throw new RequestError("Confirma los requisitos de edad y las condiciones de uso.", 422);
@@ -269,11 +276,13 @@ export async function authenticate(action, input, current) {
     if (
       typeof input.password !== "string" ||
       !u ||
+      (input.staff && u.role === "student" && !(await trialAllowed())) ||
       !(await bcrypt.compare(input.password, u.password))
     )
       throw new RequestError("El correo o la contraseña no son correctos.", 401);
     if (input.staff && u.role === "student")
       throw new RequestError("Esta cuenta no tiene acceso al panel.", 403);
+    if (u.role === "student") await requireTrial();
     await login(u, u.role === "student" && input.claim === "yes");
     return { next: teacherAccount(u) && next === "/mi-cuenta" ? "/profesores" : next };
   }
@@ -362,6 +371,7 @@ export async function authenticate(action, input, current) {
       );
     if (!(await bcrypt.compare(String(input.password || ""), user.password)))
       throw new RequestError("Contraseña incorrecta.");
+    await assertNoClassRecords(user._id);
     await db.save("users", { ...user, active: false, version: user.version + 1 }, user.v);
     await cleanMemberships(user._id);
     for (const name of ["sessions", "attempts", "reports"])

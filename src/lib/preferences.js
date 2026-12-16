@@ -19,6 +19,12 @@ export function savePreference(name, value) {
     if (preferenceChoice() === "allow") localStorage.setItem("politest:" + name, value);
   } catch {}
 }
+export function removePreferences() {
+  try {
+    localStorage.removeItem("politest:lang");
+    localStorage.removeItem("politest:theme");
+  } catch {}
+}
 export function choosePreferences(allow) {
   try {
     document.cookie =
@@ -27,10 +33,10 @@ export function choosePreferences(allow) {
       (allow ? "allow" : "essential") +
       "; Path=/; Max-Age=15552000; SameSite=Lax" +
       (location.protocol === "https:" ? "; Secure" : "");
-    if (allow) savePreference("theme", document.documentElement.dataset.theme || "light");
-    else {
-      localStorage.removeItem("politest:lang");
-      localStorage.removeItem("politest:theme");
-    }
-  } catch {}
+    if (allow && preferenceChoice() === "allow")
+      savePreference("theme", document.documentElement.dataset.theme || "light");
+    else removePreferences();
+  } catch {
+    if (!allow) removePreferences();
+  }
 }

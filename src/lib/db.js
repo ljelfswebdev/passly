@@ -116,8 +116,8 @@ export const mongoStore = {
 export function store() {
   return globalThis.__politestTestAdapter ?? mongoStore;
 }
-export async function update(name, id, mutate) {
-  for (let i = 0; i < 5; i++) {
+export async function update(name, id, mutate, retries = 5) {
+  for (let i = 0; i < retries; i++) {
     const doc = await store().get(name, id);
     if (!doc) throw new RequestError("No se encuentra el registro.", 404);
     const next = await mutate(doc);
@@ -125,7 +125,11 @@ export async function update(name, id, mutate) {
     try {
       return await store().save(name, next, doc.v);
     } catch (e) {
-      if (e.status !== 409 || i === 4) throw e;
+      if (e.status !== 409 || i === retries - 1) throw e;
+      if (retries > 5)
+        await new Promise((resolve) =>
+          setTimeout(resolve, Math.random() * Math.min(250, 15 * (i + 1))),
+        );
     }
   }
 }

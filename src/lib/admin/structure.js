@@ -160,10 +160,22 @@ export function validateForms(input) {
       fields.map((v) => v.id),
       path + ".id",
     );
-    ensure(
-      fields.filter((v) => v.type === "consent").length === 1 && fields.length > 1,
-      path + ".consent",
-    );
+    if (id === "derechos") {
+      ensure(
+        f.active &&
+          input.contact !== id &&
+          fields.length === 2 &&
+          fields.every((field) => field.required) &&
+          fields.some((field) => field.type === "email") &&
+          fields.some((field) => field.type === "textarea"),
+        path + ".derechos",
+      );
+    } else {
+      ensure(
+        fields.filter((v) => v.type === "consent").length === 1 && fields.length > 1,
+        path + ".consent",
+      );
+    }
     ensure(typeof f.active === "boolean", path + ".active");
     return { id, ...meta, active: f.active, fields };
   });
@@ -209,7 +221,10 @@ export const structure = {
         record(
           v?.[k],
           k === "register" && v?.register?.eligibility !== undefined
-            ? "title intro button eligibility teacherEligibility agreement privacyLink transfer"
+            ? "title intro button eligibility teacherEligibility agreement privacyLink transfer" +
+                (v.register.trialTitle !== undefined
+                  ? " trialTitle trialIntro trialCode trialAdult trialSubmit termsLink"
+                  : "")
             : "title intro button",
           "account." + k,
           350,

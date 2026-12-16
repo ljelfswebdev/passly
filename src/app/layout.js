@@ -20,6 +20,9 @@ const themeScript = `(() => {
   const set = value => document.documentElement.dataset.theme = value === "dark" ? "dark" : "light";
   const allowed = () => document.cookie.split("; ").includes("politest_consent=allow");
   try { if(allowed()) set(localStorage.getItem("politest:theme")); } catch {}
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) window.location.reload();
+  });
   window.addEventListener("storage", event => {
     if (event.key === "politest:theme" && allowed()) set(event.newValue);
   });

@@ -149,6 +149,7 @@ export default function PublicForm({ form, revision, preview = false }) {
         </span>
         <h2 className="h4 wrap-anywhere">{form.name}</h2>
       </div>
+      {form.id === "derechos" && <p className="text-sm text-muted">{form.notice}</p>}
       <label hidden inert>
         Web
         <input type="text" tabIndex={-1} name="politest_website" autoComplete="off" />

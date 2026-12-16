@@ -144,13 +144,22 @@ export async function joinRoom(code, name, pin, user = null) {
     ...(account ? { account } : { pinHash: pinKey(room, id, secret) }),
     joined: Date.now(),
   };
-  await update("classes", room._id, (current) => {
-    if (current.archived || current.code !== code)
-      throw new RequestError("Clase no disponible.", 404);
-    if (current.students.some((s) => s.key === key || (account && s.account === account)))
-      throw new RequestError("Ese nombre ya está en uso. Añade una inicial o utiliza tu PIN.", 409);
-    if (current.students.length >= 50) throw new RequestError("La clase ya tiene 50 alumnos.", 409);
-    return { ...current, students: [...current.students, student] };
-  });
+  await update(
+    "classes",
+    room._id,
+    (current) => {
+      if (current.archived || current.code !== code)
+        throw new RequestError("Clase no disponible.", 404);
+      if (current.students.some((s) => s.key === key || (account && s.account === account)))
+        throw new RequestError(
+          "Ese nombre ya está en uso. Añade una inicial o utiliza tu PIN.",
+          409,
+        );
+      if (current.students.length >= 50)
+        throw new RequestError("La clase ya tiene 50 alumnos.", 409);
+      return { ...current, students: [...current.students, student] };
+    },
+    50,
+  );
   return { room, student, pin: account ? undefined : secret };
 }

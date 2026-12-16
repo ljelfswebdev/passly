@@ -154,7 +154,7 @@ export function StudentAction({ code, assignment, task, retry = false, children 
         retry,
       });
       if (result.id) router.push("/clase/" + code + "/" + result.id);
-      else window.location.reload();
+      else window.location.replace("/clase");
     } catch (e) {
       setError(e.message);
       setBusy(false);

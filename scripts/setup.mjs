@@ -5,9 +5,12 @@ import { mailProvider } from "../src/lib/mail.js";
 import dotenv from "dotenv";
 import mongoose from "mongoose";
 import { databaseName, dbConnect, store } from "../src/lib/db.js";
-import { catalogue, published } from "../src/lib/admin/catalogue.js";
+import { programmeParts } from "../src/lib/learning/programme.js";
+import { catalogue, published, revision } from "../src/lib/admin/catalogue.js";
 import { createUser } from "../src/lib/auth.js";
-import { billingReady } from "../src/lib/billing/stripe.js";
+import { paymentSettings } from "../src/lib/billing/settings.js";
+import { mockExams } from "../src/lib/learning/mocks.js";
+import { trialSettings } from "../src/lib/trial.js";
 import { getAdminPath } from "../src/lib/admin-path.js";
 
 dotenv.config({ path: [".env.local", ".env"], quiet: true });
@@ -24,23 +27,74 @@ async function run() {
   );
   if (operation === "launch") {
     const blockers = [];
-    if (!billingReady()) blockers.push("Facturación, correo y portal");
-    if (!(e.SUPPORT_EMAIL || e.CONTACT_RECIPIENT_EMAIL) || !e.CRON_SECRET)
-      blockers.push("Soporte o tarea programada");
-    if (!e.NEXT_PUBLIC_SITE_URL?.startsWith("https://")) blockers.push("Dominio HTTPS");
-    if (!e.AUTH_SECRET || e.AUTH_SECRET.length < 32) blockers.push("Secreto de sesión");
-    const { lessons, papers } = await published(await catalogue());
+    const [{ enabled, ready }, trial, data] = await Promise.all([
+      paymentSettings(),
+      trialSettings(),
+      catalogue().then((doc) => published(doc)),
+    ]);
     console.log(
-      "Catálogo publicado",
+      "Pagos",
+      enabled ? "activados" : "desactivados",
+      "· Acceso",
+      trial.limited ? "por invitación" : "público",
+    );
+    if (enabled && (!ready || !e.CRON_SECRET)) blockers.push("Revisar cobros y conciliación");
+    if (
+      trial.limited &&
+      (!trial.invitations.length || !data.settings.account?.register?.trialTitle)
+    )
+      blockers.push("Invitaciones y pantalla de acceso");
+    if (!(e.FORM_NOTIFICATION_EMAIL || e.CONTACT_RECIPIENT_EMAIL) || !mailProvider())
+      blockers.push("Avisos al equipo");
+    if (!e.NEXT_PUBLIC_SITE_URL?.startsWith("https://")) blockers.push("Origen HTTPS");
+    if (!e.AUTH_SECRET || e.AUTH_SECRET.length < 32) blockers.push("Secreto de sesión");
+    const { lessons, papers, profiles } = data;
+    const mocks = mockExams(profiles, papers);
+    let recordings = 0;
+    const listening = papers.filter((item) => item.hasAudio);
+    for (let i = 0; i < listening.length; i += 4) {
+      const packs = await Promise.all(listening.slice(i, i + 4).map((item) => revision(item.hash)));
+      for (const pack of packs) {
+        const tracks = pack.questions.filter((q) => q.audio);
+        if (pack.mock) programmeParts(pack);
+        const ids = new Set(tracks.map((q) => q.id));
+        const missing = pack.questions.some((q) => q.audioFrom && !ids.has(q.audioFrom));
+        if (
+          !tracks.length ||
+          missing ||
+          tracks.some((q) => !q.transcript || Buffer.byteLength(q.audio, "base64") < 100)
+        ) {
+          blockers.push("Revisar las grabaciones de " + pack.id);
+        }
+        recordings += tracks.length;
+      }
+    }
+    console.log("Audios con transcripción", recordings);
+    if (!lessons.length || !papers.length || !profiles.length) blockers.push("Catálogo incompleto");
+    for (const profile of profiles) {
+      const sets = mocks.filter((m) => m.profile.id === profile.id);
+      if (
+        !sets.length ||
+        sets.some((m) => !m.parts.some((p) => p.hasAudio)) ||
+        !lessons.some((l) => l.routes.includes(profile.id)) ||
+        sets.flatMap((m) => m.parts).length !==
+          papers.filter((p) => p.mock && p.routes.includes(profile.id)).length
+      )
+        blockers.push("Revisar exámenes, audio o temas de " + profile.level);
+    }
+    console.log(
+      "Catálogo",
       lessons.length,
       "temas",
       papers.length,
-      "simulacros por componente",
+      "componentes",
+      mocks.length,
+      "simulacros completos",
     );
-    blockers.push(
-      "Verificar el banco editorial y producir los exámenes completos con audio",
-      "Revisión legal y fiscal antes de activar cobros",
+    console.log(
+      "Revisión independiente pendiente · responsable, privacidad, permisos escolares y calidad editorial",
     );
+    console.log("Esta comprobación técnica no autoriza el lanzamiento público.");
     if (blockers.length) {
       console.error("Pendiente · " + blockers.join(" · "));
       process.exitCode = 1;

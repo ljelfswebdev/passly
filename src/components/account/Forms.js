@@ -25,6 +25,14 @@ export function Form({
     set({ busy: true });
     try {
       const result = await request(path, { ...values, ...data });
+      if (path === "auth/logout" || path === "trial") {
+        try {
+          for (const key of Object.keys(sessionStorage)) {
+            if (key === "politest:study-timer" || key.startsWith("passly:programme:"))
+              sessionStorage.removeItem(key);
+          }
+        } catch {}
+      }
       if (result.next || result.url) {
         const destination = result.next || result.url;
         if (path === "auth/reset" || path === "auth/verify") location.replace(destination);
@@ -229,10 +237,11 @@ export function Access({ action, next, token, staff = false, mailReady, copy, re
                   name="terms"
                   value="yes"
                 />
-                <Link href="/condiciones" target="_blank" className="text-link">
-                  {copy.agreement}
-                </Link>
+                {copy.agreement}
               </label>
+              <Link href="/condiciones" target="_blank" className="text-link">
+                {copy.termsLink || copy.agreement}
+              </Link>
               <Link href="/privacidad" target="_blank" className="text-link">
                 {copy.privacyLink}
               </Link>

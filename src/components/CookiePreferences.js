@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import Link from "@/components/SiteLink";
-import { choosePreferences, preferenceChoice } from "@/lib/preferences";
+import { choosePreferences, preferenceChoice, removePreferences } from "@/lib/preferences";
 
 export default function CookiePreferences({ copy }) {
   const [open, setOpen] = useState(false);
@@ -9,7 +9,9 @@ export default function CookiePreferences({ copy }) {
   const banner = useRef(null);
   const [revisiting, setRevisiting] = useState(false);
   useEffect(() => {
-    if (!preferenceChoice()) setOpen(true);
+    const choice = preferenceChoice();
+    if (choice !== "allow") removePreferences();
+    if (!choice) setOpen(true);
   }, []);
   useEffect(() => {
     if (open && revisiting) banner.current?.focus({ preventScroll: true });

@@ -19,6 +19,16 @@ export function memberships(userId) {
   return store().list("classes", { "students.account": userId }, "created", 0);
 }
 
+export async function assertNoClassRecords(id) {
+  const rooms = await store().list("classes", { teacher: id }, "created", 0);
+  if (rooms.some((room) => room.students.length)) {
+    throw new RequestError(
+      "Hay participantes en tus clases. Antes de eliminar la cuenta, coordina la entrega de los registros y la baja del alumnado con el responsable.",
+      409,
+    );
+  }
+}
+
 export async function cleanMemberships(userId) {
   const db = store();
   for (const room of await memberships(userId)) {

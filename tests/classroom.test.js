@@ -263,3 +263,47 @@ test("teachers can pick a specific format, each easy round or the entire difficu
     await assert.rejects(assign({ tasks: invalid }), { status: 422 });
   }
 });
+
+test("a whole class can join together and retry starts and submissions safely", async () => {
+  const row = await assign();
+  const entries = await Promise.all(
+    Array.from({ length: 30 }, (_, i) =>
+      joinRoom(room.code, "Test" + String.fromCharCode(65 + Math.floor(i / 26), 65 + (i % 26))),
+    ),
+  );
+  assert.equal((await roomByCode(room.code)).students.length, 30);
+  await Promise.all(
+    entries.map(async (participant) => {
+      const [a, b] = await Promise.all([launch(participant, row), launch(participant, row)]);
+      assert.equal(a.id, b.id);
+      const current = (await studentWork(participant, a.id)).work;
+      const input = {
+        index: 0,
+        value: current.questions[0].answer || "",
+        commit: true,
+        v: current.v,
+        request: "same-save",
+      };
+      const drafts = await Promise.all([
+        answerWork(participant, a.id, input),
+        answerWork(participant, b.id, input),
+      ]);
+      assert.equal(drafts[0].v, drafts[1].v);
+      const send = () => answerWork(participant, a.id, { v: drafts[0].v }, true);
+      const [left, right] = await Promise.all([send(), send()]);
+      assert.deepEqual(left, right);
+      assert.equal(left.submitted, true);
+    }),
+  );
+  assert.equal((await summaries(room)).length, 30);
+});
+
+test("teacher account removal cannot erase a register that still contains pupils", async () => {
+  const { assertNoClassRecords } = await import("../src/lib/classroom/identity.js");
+  const member = await joinRoom(room.code, "Guest");
+  await assert.rejects(assertNoClassRecords(teacher._id), { status: 409 });
+  await manageRoom(teacher, { action: "archive", room: room._id });
+  await assert.rejects(assertNoClassRecords(teacher._id), { status: 409 });
+  await manageRoom(teacher, { action: "remove", room: room._id, student: member.student.id });
+  await assertNoClassRecords(teacher._id);
+});

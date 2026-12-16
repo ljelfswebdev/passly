@@ -1,9 +1,10 @@
+import { editTrial } from "@/lib/trial";
 import { savePrice } from "@/lib/billing/prices";
 import { savePayments } from "@/lib/billing/settings";
 import { manageSubmission } from "@/lib/forms";
 import { setStudentTier } from "@/lib/admin/students";
 import { saveSite, siteDocument } from "@/lib/admin/site";
-import { exportContent } from "@/lib/admin/backup";
+import { downloadContent } from "@/lib/admin/backup";
 import { savePost } from "@/lib/blog/posts";
 import { endpoint, json } from "@/lib/api";
 import { authorize, catalogue, preview, editorial, revision } from "@/lib/admin/catalogue";
@@ -12,6 +13,15 @@ import { RequestError } from "@/lib/request-error";
 import { roles } from "@/lib/admin/definitions";
 export const POST = endpoint(
   async ({ user, body, params: { action } }) => {
+    if (action === "trial") {
+      authorize(user, "settings");
+      if (body.operation === "issue" && !(await siteDocument()).fields.account.register.trialTitle)
+        throw new RequestError(
+          "Configura la pantalla de pruebas antes de activar invitaciones.",
+          409,
+        );
+      return editTrial(user, body);
+    }
     if (action === "submission") return manageSubmission(user, body);
     if (action === "prices") return savePrice(user, body);
     if (action === "payments") return savePayments(user, body);
@@ -63,10 +73,7 @@ export const GET = endpoint(async ({ user, params, request }) => {
     const { fields, v } = await siteDocument();
     return { fields, version: v };
   }
-  if (params.action === "backup")
-    return json(await exportContent(user), 200, {
-      "Content-Disposition": 'attachment; filename="Passly-Catalogue.json"',
-    });
+  if (params.action === "backup") return downloadContent(user);
   authorize(user, "edit");
   if (params.action !== "export") throw new RequestError("Operación desconocida.", 404);
   const { items } = await catalogue(),

@@ -27,26 +27,31 @@ export async function startWork({ room, student }, input) {
     .digest("hex");
   const { questions, playback } = await questionsFor(task, await siteFields());
   const now = Date.now();
-  await store().save("classWork", {
-    ...filter,
-    _id: id,
-    number,
-    title: task.title,
-    mode: task.kind,
-    revision: task.hash,
-    started: now,
-    lastActive: now,
-    submitted: null,
-    practice: false,
-    playback,
-    questions: questions.map(freeze),
-    answers: {},
-    assisted: {},
-    checked: {},
-    flags: {},
-    index: 0,
-    answered: 0,
-  });
+  try {
+    await store().save("classWork", {
+      ...filter,
+      _id: id,
+      number,
+      title: task.title,
+      mode: task.kind,
+      revision: task.hash,
+      started: now,
+      lastActive: now,
+      submitted: null,
+      practice: false,
+      playback,
+      questions: questions.map(freeze),
+      answers: {},
+      assisted: {},
+      checked: {},
+      flags: {},
+      index: 0,
+      answered: 0,
+    });
+  } catch (error) {
+    // Reconnecting devices may repeat the same start before the first response.
+    if (error.status !== 409 || !(await store().get("classWork", id))) throw error;
+  }
   return { id };
 }
 
@@ -83,7 +88,15 @@ export async function answerWork(session, id, input, submit = false) {
     if (typeof input.request === "string" && input.request.length <= 50)
       work.lastRequest = input.request;
   }
-  return project(await store().save("classWork", work, work.v));
+  try {
+    return project(await store().save("classWork", work, work.v));
+  } catch (error) {
+    if (error.status !== 409) throw error;
+    const { work: current } = await studentWork(session, id);
+    if (current.submitted || (!submit && input.request && current.lastRequest === input.request))
+      return project(current);
+    throw error;
+  }
 }
 
 export async function grade(user, input) {

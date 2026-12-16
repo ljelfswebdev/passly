@@ -117,7 +117,7 @@ export default function Register({ room, assignment: row, works, copy: c }) {
         <h3 className="h4">{c.register}</h3>
         {rows.length === 0 && <p>{c.emptyRegister}</p>}
         <div className="overflow-x-auto">
-          <table className="register-table">
+          <table className="register-table" aria-label={row.title}>
             <thead>
               <tr>
                 <th scope="col">{c.student}</th>

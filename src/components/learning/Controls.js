@@ -14,6 +14,10 @@ export function Begin({ data, children = "Empezar", gold = false, small = false 
       const a = await request("attempts", data);
       router.push((a.submitted ? "/resultados/" : "/intentos/") + a.id);
     } catch (e) {
+      if (e.status === 428) {
+        router.push("/pruebas?next=" + encodeURIComponent(location.pathname + location.search));
+        return;
+      }
       setError(e.message);
       setBusy(false);
     }
