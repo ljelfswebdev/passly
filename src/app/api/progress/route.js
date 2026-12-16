@@ -17,6 +17,7 @@ export const GET = endpoint(async ({ user, request }) => {
         route,
         bookmarks,
         words: user.words || [],
+        teacherLanguage: user.teacherLanguage,
         studyMinutes: user.studyMinutes || 15,
         studySkill: user.studySkill || "",
         examDate,

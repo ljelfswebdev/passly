@@ -1,3 +1,4 @@
+import { teacherSettings } from "@/lib/classroom/language";
 import { pageMeta } from "@/lib/search";
 import { session, publicCatalogue } from "@/lib/auth";
 import { isTeacher } from "@/lib/billing/access";
@@ -56,7 +57,7 @@ async function RoomCard({ room, copy: c }) {
 
 export default async function Teachers() {
   const [{ user }, data] = await Promise.all([session(), publicCatalogue()]);
-  const c = data.settings.classroom;
+  const c = teacherSettings(data.settings, user).classroom;
   if (!c) notFound();
   if (!isTeacher(user))
     return (

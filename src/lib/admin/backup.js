@@ -1,4 +1,4 @@
-import { validateStudio, searchCopy } from "./structure.js";
+import { validateTeacherEnglish, validateStudio, searchCopy } from "./structure.js";
 import { validateClassroom, structure, validatePricing, validateSkills } from "./structure.js";
 import { createHash } from "node:crypto";
 import { store } from "../db.js";
@@ -112,6 +112,7 @@ export function validateBackup(data) {
     validate(data.fields[name]);
   }
   if (data.fields.forms?.items.some((f) => Object.hasOwn(f, "recipient"))) fail();
+  if (data.fields.teacherEnglish !== undefined) validateTeacherEnglish(data.fields.teacherEnglish);
   if (data.fields.studio !== undefined) validateStudio(data.fields.studio);
   if (data.fields.classroom !== undefined) validateClassroom(data.fields.classroom);
   if (data.fields.pricing) validatePricing(data.fields.pricing);

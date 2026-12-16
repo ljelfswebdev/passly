@@ -1,5 +1,6 @@
 "use client";
 import { studioLabels } from "@/lib/learning/studio-labels";
+import { teacherEnglishLabels } from "@/lib/classroom/teacher-labels";
 import { classroomLabels } from "@/lib/classroom/labels";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -24,6 +25,7 @@ const labels = {
   b2: ["B2 First", "B2 First"],
   c1: ["C1 Advanced", "C1 Advanced"],
   classroom: ["Classrooms", "Clases"],
+  teacherEnglish: ["Teacher dashboard · English", "Panel del profesor · Inglés"],
   termsLink: ["Terms link", "Enlace a las condiciones"],
   eligibility: ["Student age requirement", "Edad para el registro"],
   teacherEligibility: ["Teacher age requirement", "Edad para profesores"],
@@ -492,21 +494,26 @@ export default function SiteEditor({ initial, version, ready, listing, diagnosti
         className="grid min-w-0 gap-4"
         inert={busy || upload}
       >
-        {active === "classroom" || active === "studio" ? (
+        {["classroom", "studio", "teacherEnglish"].includes(active) ? (
           <div className="grid gap-4 sm:grid-cols-2">
-            {Object.entries(active === "studio" ? studioLabels : classroomLabels).map(
-              ([key, names]) => (
-                <label key={key} className="field">
-                  {names[en ? 0 : 1]}
-                  <textarea
-                    required
-                    maxLength={450}
-                    value={state[active]?.[key] ?? ""}
-                    onChange={(event) => change({ ...state[active], [key]: event.target.value })}
-                  />
-                </label>
-              ),
-            )}
+            {Object.entries(
+              {
+                studio: studioLabels,
+                classroom: classroomLabels,
+                teacherEnglish: teacherEnglishLabels,
+              }[active],
+            ).map(([key, names]) => (
+              <label key={key} className="field">
+                {names[en ? 0 : 1]}
+                <textarea
+                  required
+                  maxLength={["messages", "titles"].includes(key) ? 12000 : 450}
+                  rows={["messages", "titles"].includes(key) ? 10 : 3}
+                  value={state[active]?.[key] ?? ""}
+                  onChange={(event) => change({ ...state[active], [key]: event.target.value })}
+                />
+              </label>
+            ))}
           </div>
         ) : active === "menus" ? (
           <MenuEditor value={state.menus} change={change} en={en} />

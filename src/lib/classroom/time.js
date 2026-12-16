@@ -1,5 +1,5 @@
-export const dateTime = (time) =>
-  new Intl.DateTimeFormat("es-ES", {
+export const dateTime = (time, lang = "es") =>
+  new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "es-ES", {
     dateStyle: "medium",
     timeStyle: "short",
     timeZone: "Europe/Madrid",

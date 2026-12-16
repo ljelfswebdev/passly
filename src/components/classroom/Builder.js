@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "../ui/Language";
+import { activityTitle } from "@/lib/classroom/language";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { request } from "@/lib/client";
@@ -10,6 +12,7 @@ import RoundPicker, { selectionKey } from "./RoundPicker";
 import Icon from "../ui/Icon";
 
 export default function Builder({ room, library, copy: c, skills, preset = [], title = "" }) {
+  const { t } = useLanguage();
   const [query, search] = useState("");
   const [kind, chooseKind] = useState("grammar");
   const [level, chooseLevel] = useState("");
@@ -30,7 +33,7 @@ export default function Builder({ room, library, copy: c, skills, preset = [], t
       (!level || item.level === level) &&
       (!grammar && kind === "paper" && skill ? item.skills.includes(skill) : true) &&
       (!grammar || !activityFormat || item.formats.includes(activityFormat)) &&
-      item.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+      activityTitle(item.title, c).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
   );
   function change(next) {
     if (next.length > 50) {
@@ -68,7 +71,7 @@ export default function Builder({ room, library, copy: c, skills, preset = [], t
       });
       router.push("/profesores/" + room + "?tarea=" + result.id);
     } catch (e) {
-      fail(e.message);
+      fail(t(e.message));
       wait(false);
     }
   }
@@ -101,14 +104,14 @@ export default function Builder({ room, library, copy: c, skills, preset = [], t
               <SelectField
                 label={c.difficulty}
                 value={stage}
-                choices={stages}
+                choices={c.stageNames || stages}
                 onChange={chooseStage}
               />
               {stage !== "selfTest" && (
                 <SelectField
                   label={c.format}
                   value={format}
-                  choices={{ "": c.all, ...formats }}
+                  choices={{ "": c.all, ...(c.formatNames || formats) }}
                   onChange={chooseFormat}
                 />
               )}
@@ -152,7 +155,9 @@ export default function Builder({ room, library, copy: c, skills, preset = [], t
               className="flex flex-wrap items-center gap-3 border-t border-line pt-3"
             >
               <span className="exam-go text-sm font-bold">{item.level}</span>
-              <strong className="min-w-0 flex-1 basis-36 wrap-anywhere">{item.title}</strong>
+              <strong className="min-w-0 flex-1 basis-36 wrap-anywhere">
+                {activityTitle(item.title, c)}
+              </strong>
               <button
                 type="button"
                 className="btn btn-primary-outline btn-small"
@@ -196,11 +201,11 @@ export default function Builder({ room, library, copy: c, skills, preset = [], t
                 className="flex items-center justify-between gap-2 border-t border-line pt-2 text-sm"
               >
                 <span>
-                  {index + 1}. {task.title}
+                  {index + 1}. {activityTitle(task.title, c)}
                 </span>
                 <button
                   type="button"
-                  aria-label={c.remove + " " + task.title}
+                  aria-label={c.remove + " " + activityTitle(task.title, c)}
                   className="p-2"
                   onClick={() => change(selected.filter((_, i) => i !== index))}
                 >

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "../ui/Language";
 import { useState } from "react";
 import { request } from "@/lib/client";
 import { formats } from "@/lib/learning/exercises";
@@ -11,6 +12,7 @@ export function selectionKey(task) {
 }
 
 export default function RoundPicker({ item, room, stage, filter, copy: c, selected, change }) {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -26,14 +28,14 @@ export default function RoundPicker({ item, room, stage, filter, copy: c, select
       setData(await request("classes/options", { room, id: item.id }));
       setOpen(true);
     } catch (e) {
-      setError(e.message);
+      setError(t(e.message));
     } finally {
       setLoading(false);
     }
   }
   const rows = (data?.options[stage] || []).filter((row) => !filter || row.format === filter);
   const groups = rows.map(({ format, counts, example }) => {
-    const label = formats[format] || c.mixed;
+    const label = (c.formatNames || formats)[format] || c.mixed;
     const rounds = counts.map((count, round) => ({
       id: item.id,
       hash: data.hash,
@@ -44,8 +46,8 @@ export default function RoundPicker({ item, room, stage, filter, copy: c, select
       title: [
         item.shortTitle || item.title,
         stages[stage],
-        label,
-        counts.length > 1 ? c.series + " " + (round + 1) : "",
+        formats[format] || c.sourceMixed || c.mixed,
+        counts.length > 1 ? (c.sourceSeries || c.series) + " " + (round + 1) : "",
       ]
         .filter(Boolean)
         .join(" · "),
@@ -93,7 +95,7 @@ export default function RoundPicker({ item, room, stage, filter, copy: c, select
       {open && (
         <div className="grid min-w-0 gap-4 rounded-xl bg-background p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <strong>{stages[stage]}</strong>
+            <strong>{(c.stageNames || stages)[stage]}</strong>
             {all.length > 0 && !filter && (
               <button type="button" className="btn btn-primary btn-small" onClick={() => pick(all)}>
                 {all.every(chosen) ? c.remove : c.fullStage} · {total} {c.questions}

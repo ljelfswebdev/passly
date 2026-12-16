@@ -1,3 +1,4 @@
+import { teacherEnglishLabels } from "../classroom/teacher-labels.js";
 import { studioLabels } from "../learning/studio-labels.js";
 import { classroomLabels, selectionLabels } from "../classroom/labels.js";
 import { RequestError } from "../request-error.js";
@@ -226,6 +227,25 @@ export function validateRecipients(items) {
       return [f.id, email];
     }),
   );
+}
+export function validateTeacherEnglish(input) {
+  ensure(input && typeof input === "object" && !Array.isArray(input), "teacherEnglish");
+  const result = {};
+  for (const name of Object.keys(teacherEnglishLabels)) {
+    const path = "teacherEnglish." + name;
+    const glossary = name === "messages" || name === "titles";
+    const text = plain(input[name], path, glossary ? 12000 : 450);
+    if (glossary) {
+      const seen = new Set();
+      for (const line of text.split("\n")) {
+        const parts = line.split("=").map((v) => v.trim());
+        ensure(parts.length === 2 && parts.every(Boolean) && !seen.has(parts[0]), path);
+        seen.add(parts[0]);
+      }
+    }
+    result[name] = text;
+  }
+  return result;
 }
 export function validateStudio(input) {
   return record(input, Object.keys(studioLabels).join(" "), "studio", 450);

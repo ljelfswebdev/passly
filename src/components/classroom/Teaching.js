@@ -1,3 +1,4 @@
+import { activityTitle } from "@/lib/classroom/language";
 import Link from "../SiteLink";
 import { needsPractice, reuseTasks, paperFollowUp } from "@/lib/classroom/reinforcement";
 import { exerciseOptions } from "@/lib/classroom/assignments";
@@ -76,7 +77,7 @@ export function Teaching({ room, assignment, works, data, base }) {
           <h3 className="h5">{c.weakness}</h3>
           {issues.slice(0, 4).map(({ task, missed, total, hardest }) => (
             <div key={task.id} className="grid gap-1 border-t border-line pt-3">
-              <strong>{task.title}</strong>
+              <strong>{activityTitle(task.title, data.settings.classroom)}</strong>
               <span>
                 {missed}/{total} {c.missed}
               </span>
@@ -116,7 +117,7 @@ export function Prepared({ data, base }) {
                   className="rounded-lg bg-tint p-3 text-sm font-semibold"
                   href={base + "?nueva=1&serie=" + p.deck}
                 >
-                  {p.title}
+                  {activityTitle(p.title, data.settings.classroom)}
                 </Link>
               ))}
           </div>

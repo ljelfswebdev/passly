@@ -774,6 +774,7 @@ try {
       next: "/profesores",
     });
     const teacherJar = new Map(jar);
+    assert.equal((await visit("/api/classes/language", { language: "en" })).status, 403);
     const [teacher] = await db.list("users", { email: "teacher@example.test" });
     assert.equal((await visit("/api/classes/create", { name: "Test" })).status, 403);
     assert.ok((await visit("/precios")).body.includes("8,99"));
@@ -782,6 +783,7 @@ try {
     switchSession(teacherJar);
     assert.ok((await visit("/profesores")).body.includes(copy.newClass));
     assert.equal((await visit("/api/admin/backup")).status, 403);
+    assert.equal((await visit("/api/classes/language", { language: "fr" })).status, 422);
     const choices = await api("classes/options", {
       room: (await api("classes/create", { name: "Round picker" })).id,
       id: "g05",
@@ -889,6 +891,28 @@ try {
     const csv = await visit("/api/classes/export?room=" + room._id);
     assert.match(csv.body, /Ana L\./);
     assert.doesNotMatch(csv.body, /@example.test/);
+    if (snapshot.fields.teacherEnglish) {
+      const en = snapshot.fields.teacherEnglish;
+      await api("classes/language", { language: "en" });
+      const englishDashboard = await visit("/profesores");
+      assert.ok(englishDashboard.body.includes(en.dashboard));
+      assert.ok(englishDashboard.body.includes(en.language));
+      assert.ok((await visit(dashboard)).body.includes(en.register));
+      assert.ok((await visit(dashboard + "?nueva=1")).body.includes(en.choose));
+      assert.ok((await visit(dashboard + "?alumno=" + studentId)).body.includes(en.response));
+      assert.ok((await visit(dashboard + "?material=plan")).body.includes(en.studio_plan));
+      const englishCsv = await visit("/api/classes/export?room=" + room._id);
+      assert.ok(englishCsv.body.includes(en.roomName));
+      assert.ok(englishCsv.body.includes(room.name));
+      const savedTeacher = await db.get("users", teacher._id);
+      assert.equal(savedTeacher.teacherLanguage, "en");
+      assert.equal(savedTeacher.preference, teacher.preference);
+      switchSession(guestJar);
+      assert.ok((await visit(workPage)).body.includes(copy.waiting));
+      switchSession(teacherJar);
+      await api("classes/language", { language: "es" });
+      assert.ok((await visit(dashboard)).body.includes(copy.register));
+    }
     await api("classes/assignment", {
       room: room._id,
       assignment: published.id,

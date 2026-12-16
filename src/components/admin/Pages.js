@@ -22,7 +22,7 @@ const pages = [
     "/vocabulario",
     ["studio"],
   ],
-  ["clases", "Classrooms", "Clases", "/profesores", ["classroom"]],
+  ["clases", "Classrooms", "Clases", "/profesores", ["classroom", "teacherEnglish"]],
   ["precios", "Plans and pricing", "Planes y precios", "/precios", ["pricing"]],
   [
     "requisitos",

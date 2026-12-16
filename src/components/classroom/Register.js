@@ -1,3 +1,4 @@
+import { activityTitle } from "@/lib/classroom/language";
 import Link from "@/components/SiteLink";
 import { register, totals } from "@/lib/classroom/work";
 import { closed, released } from "@/lib/classroom/assignments";
@@ -49,7 +50,7 @@ export default function Register({ room, assignment: row, works, copy: c }) {
   for (const { cells } of rows) {
     cells.forEach(({ done }, task) => {
       for (const index of done?.wrong || []) {
-        const key = row.tasks[task].title + " · " + (index + 1);
+        const key = activityTitle(row.tasks[task].title, c) + " · " + (index + 1);
         mistakes.set(key, (mistakes.get(key) || 0) + 1);
       }
     });
@@ -64,10 +65,10 @@ export default function Register({ room, assignment: row, works, copy: c }) {
           <Tag tone={closed(row) ? "grey" : "green"}>{closed(row) ? c.closed : c.openStatus}</Tag>
         </div>
         <div className="flex flex-wrap gap-4 text-sm text-muted">
-          <span>{dateTime(row.created)}</span>
+          <span>{dateTime(row.created, c.lang)}</span>
           {row.deadline && (
             <span>
-              {c.deadline} · {dateTime(row.deadline)}
+              {c.deadline} · {dateTime(row.deadline, c.lang)}
             </span>
           )}
           <span>{released(row) ? c.released : c[row.feedback]}</span>
@@ -123,7 +124,7 @@ export default function Register({ room, assignment: row, works, copy: c }) {
                 <th scope="col">{c.student}</th>
                 {row.tasks.map((task, index) => (
                   <th key={task.id} scope="col">
-                    {index + 1}. {task.title}
+                    {index + 1}. {activityTitle(task.title, c)}
                   </th>
                 ))}
                 <th scope="col">{c.average}</th>

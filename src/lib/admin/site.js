@@ -1,4 +1,4 @@
-import { validateStudio } from "./structure.js";
+import { validateStudio, validateTeacherEnglish } from "./structure.js";
 import {
   structure,
   searchCopy,
@@ -135,6 +135,10 @@ export async function saveSite(user, { version, changes }) {
   if (!site || site.v !== version) conflict();
   ensure(changes && typeof changes === "object" && Object.keys(changes).length > 0, "changes");
   for (const [section, input] of Object.entries(changes)) {
+    if (section === "teacherEnglish") {
+      site.fields.teacherEnglish = validateTeacherEnglish(input);
+      continue;
+    }
     if (section === "studio") {
       site.fields.studio = validateStudio(input);
       continue;

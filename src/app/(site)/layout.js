@@ -8,10 +8,13 @@ import { Brand } from "@/components/ui/Shared";
 import { teacherAccount } from "@/lib/billing/access";
 import { session } from "@/lib/auth";
 export default async function Site({ children }) {
-  const [{ user }, { general, menus, cookieBanner, classroom }] = await Promise.all([
-    session(),
-    siteFields(),
-  ]);
+  const [{ user }, { general, menus, cookieBanner, classroom, teacherEnglish }] = await Promise.all(
+    [session(), siteFields()],
+  );
+  const classesLabel =
+    user?.teacherLanguage === "en" && teacherEnglish
+      ? teacherEnglish.dashboard
+      : classroom?.myClasses;
   const { header, mobile, footer } = publicMenus(general, menus);
   return (
     <TimerProvider>
@@ -20,7 +23,7 @@ export default async function Site({ children }) {
           <Header
             descriptor={general.descriptor}
             signedIn={!!user}
-            teacherLabel={teacherAccount(user) ? classroom?.myClasses : null}
+            teacherLabel={teacherAccount(user) ? classesLabel : null}
             nav={header}
             mobileLinks={mobile}
             backLabel={menus?.backLabel}

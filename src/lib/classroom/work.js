@@ -1,3 +1,4 @@
+import { activityTitle } from "./language.js";
 import { createHash } from "node:crypto";
 import { conflict, store } from "../db.js";
 import { siteFields } from "../admin/site.js";
@@ -211,7 +212,7 @@ export function csvReport(room, assignments, works, c) {
             room.name,
             student.name,
             assignment.title,
-            task.title,
+            activityTitle(task.title, c),
             w?.number,
             w?.submitted ? c.completed : w ? c.progress : c.pending,
             w?.score?.total ? w.score.correct + "/" + w.score.total : "",

@@ -1,3 +1,5 @@
+import { update } from "@/lib/db";
+import { teacherSettings } from "@/lib/classroom/language";
 import { recordingData } from "@/lib/learning/recording";
 import { audioResponse } from "@/lib/learning/audio-response";
 import { questionsFor } from "@/lib/classroom/assignments";
@@ -19,6 +21,17 @@ export const POST = endpoint(
   async ({ user, params, body }) => {
     requireTeacher(user);
     switch (params.action) {
+      case "language": {
+        const { language } = body;
+        if (language !== "en" && language !== "es")
+          throw new RequestError("Idioma no disponible.", 422);
+        await update("users", user._id, (current) => {
+          requireTeacher(current);
+          if (current.teacherLanguage === language) return null;
+          return { ...current, teacherLanguage: language };
+        });
+        return { language };
+      }
       case "create":
         return { id: (await createRoom(user, body.name))._id };
       case "copy":
@@ -60,11 +73,15 @@ export const GET = endpoint(async ({ user, params, request }) => {
   const id = query.get("assignment");
   const tasks = id ? [await assignmentIn(room, id)] : await assignments(room);
   const works = await summaries(room, id ? { assignment: id } : {});
-  const csv = csvReport(room, tasks, works, (await siteFields()).classroom);
+  const { classroom } = teacherSettings(await siteFields(), user);
+  const csv = csvReport(room, tasks, works, classroom);
   return new Response(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": 'attachment; filename="Passly-registro.csv"',
+      "Content-Disposition":
+        classroom.lang === "en"
+          ? 'attachment; filename="Passly-register.csv"'
+          : 'attachment; filename="Passly-registro.csv"',
       "Cache-Control": "private, no-store",
     },
   });

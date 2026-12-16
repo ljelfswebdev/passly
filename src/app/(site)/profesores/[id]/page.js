@@ -1,3 +1,4 @@
+import { teacherSettings, activityTitle } from "@/lib/classroom/language";
 import { Teaching, Prepared, templates, recommendations } from "@/components/classroom/Teaching";
 import Material from "@/components/classroom/Material";
 import { reuseTasks } from "@/lib/classroom/reinforcement";
@@ -20,7 +21,7 @@ import { dateTime } from "@/lib/classroom/time";
 
 export const metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
 
-function library({ profiles, lessons, papers }) {
+function library({ profiles, lessons, papers, settings }) {
   const items = [];
   for (const profile of profiles) {
     const level = profile.level || profile.short;
@@ -30,7 +31,7 @@ function library({ profiles, lessons, papers }) {
         id: t.id,
         kind: "grammar",
         level,
-        title: t.title.en + " · " + t.title.es,
+        title: settings.classroom.lang === "en" ? t.title.en : t.title.en + " · " + t.title.es,
         shortTitle: t.title.en,
         formats: t.formats || [],
       });
@@ -62,7 +63,8 @@ export default async function Classroom({ params, searchParams }) {
     if (e.status === 404) notFound();
     throw e;
   });
-  const data = await publicCatalogue();
+  const catalogue = await publicCatalogue();
+  const data = { ...catalogue, settings: teacherSettings(catalogue.settings, user) };
   const c = data.settings.classroom;
   const base = "/profesores/" + id;
   const url = siteUrl() + "/clase/" + room.code;
@@ -90,7 +92,7 @@ export default async function Classroom({ params, searchParams }) {
       ? query.nueva === "refuerzo"
         ? studio.follow
         : query.serie
-          ? preset[0].title
+          ? activityTitle(preset[0].title, c)
           : current.title
       : "";
     const labels = data.settings.listings.mocks;
@@ -191,7 +193,7 @@ export default async function Classroom({ params, searchParams }) {
                 className="grid gap-1 rounded-xl p-3 font-bold wrap-anywhere hover:bg-background aria-[current=page]:bg-tint aria-[current=page]:text-secondary"
               >
                 {row.title}
-                <small className="font-normal text-muted">{dateTime(row.created)}</small>
+                <small className="font-normal text-muted">{dateTime(row.created, c.lang)}</small>
               </Link>
             ))}
             <a className="text-link mt-2" href={"/api/classes/export?room=" + id} download>

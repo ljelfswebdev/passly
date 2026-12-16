@@ -1,3 +1,5 @@
+import { activityTitle } from "@/lib/classroom/language";
+import { answered } from "@/lib/learning/exercises";
 import Listening from "../learning/Listening";
 import { correction, openTask } from "@/lib/learning/assessment";
 import { totals } from "@/lib/classroom/work";
@@ -14,15 +16,16 @@ export default function WorkReport({
   instructions = null,
   classCode = null,
 }) {
+  const lang = teacher && c.lang === "en" ? "en" : "es";
   const summary = totals([work]);
   return (
     <article className="panel grid min-w-0 gap-5 wrap-anywhere">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid gap-1">
-          <h2 className="h4">{work.title}</h2>
+          <h2 className="h4">{activityTitle(work.title, c)}</h2>
           <p className="text-sm text-muted">
-            {c.attempt} {work.number} · {work.submitted ? dateTime(work.submitted) : c.progress} ·{" "}
-            {elapsed(work)}
+            {c.attempt} {work.number} ·{" "}
+            {work.submitted ? dateTime(work.submitted, lang) : c.progress} · {elapsed(work)}
           </p>
         </div>
         <div className="grid gap-2">
@@ -65,7 +68,7 @@ export default function WorkReport({
               </div>
               <p className="whitespace-pre-wrap">
                 <b>{c.response} · </b>
-                {info.given}
+                {answered(q, work.answers[q.id]) ? info.given : c.unanswered}
               </p>
               {info.answer && (
                 <p className="whitespace-pre-wrap">
@@ -89,8 +92,8 @@ export default function WorkReport({
                   studio={studio}
                 />
               )}
-              {info.reason && <p>{info.reason}</p>}
-              {info.feedback?.es && <p className="text-muted">{info.feedback.es}</p>}
+              {lang === "es" && info.reason && <p>{info.reason}</p>}
+              {info.feedback?.[lang] && <p className="text-muted">{info.feedback[lang]}</p>}
               {mark?.comment && (
                 <p>
                   <b>{c.comment} · </b>

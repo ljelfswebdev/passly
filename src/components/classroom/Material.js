@@ -1,3 +1,4 @@
+import { activityTitle } from "@/lib/classroom/language";
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "../SiteLink";
@@ -8,7 +9,7 @@ import { solution } from "@/lib/learning/assessment";
 import { freeze } from "@/lib/learning/attempts";
 import { questionImageAlt } from "@/lib/learning/exercises";
 
-function Exercise({ q, number, answers, show, src }) {
+function Exercise({ q, number, answers, show, src, lang }) {
   const choices = q.options?.map((o) => o.text) || q.tiles || q.cards || q.replacements;
   return (
     <article className="grid min-w-0 gap-3 border-t border-line py-5 break-inside-avoid wrap-anywhere">
@@ -53,7 +54,7 @@ function Exercise({ q, number, answers, show, src }) {
       {answers ? (
         <div className="grid gap-2 rounded-xl bg-tint p-4">
           <strong className="whitespace-pre-line">{solution(q)}</strong>
-          <p>{q.feedback.es}</p>
+          <p>{q.feedback[lang]}</p>
           {q.transcript && <p>{q.transcript}</p>}
         </div>
       ) : (
@@ -111,7 +112,7 @@ export default async function Material({ assignment, room, settings, query, base
           <h2 className="h4">{minutes} min</h2>
           <ul className="list-disc pl-5">
             {assignment.tasks.map((t) => (
-              <li key={t.id}>{t.title}</li>
+              <li key={t.id}>{activityTitle(t.title, settings.classroom)}</li>
             ))}
           </ul>
           {["starter", "guided", "solo", "close"].map((key, i) => (
@@ -150,11 +151,12 @@ export default async function Material({ assignment, room, settings, query, base
           className="panel grid gap-4 p-5 print:border-0 print:p-0 print:shadow-none"
           key={task.id}
         >
-          <h2 className="h4">{task.title}</h2>
+          <h2 className="h4">{activityTitle(task.title, settings.classroom)}</h2>
           {questions.map((q, i) =>
             present && index !== offset + i ? null : (
               <Exercise
                 key={q.id}
+                lang={settings.classroom.lang || "es"}
                 number={offset + i + 1}
                 q={freeze(q)}
                 show={present || !i || q.passage !== questions[i - 1].passage}

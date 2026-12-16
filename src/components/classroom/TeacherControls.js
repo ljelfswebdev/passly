@@ -1,4 +1,5 @@
 "use client";
+import { useLanguage } from "../ui/Language";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { request } from "@/lib/client";
@@ -48,6 +49,7 @@ export function Print({ label }) {
 
 export function Command({ endpoint, values, confirmText, children, plain = false }) {
   const router = useRouter();
+  const { t } = useLanguage();
   const [busy, start] = useTransition();
   const [error, fail] = useState("");
   function go() {
@@ -59,7 +61,7 @@ export function Command({ endpoint, values, confirmText, children, plain = false
         if (data.id) router.push("/profesores/" + values.room + "?tarea=" + data.id);
         else router.refresh();
       } catch (e) {
-        fail(e.message);
+        fail(t(e.message));
       }
     });
   }
@@ -85,6 +87,7 @@ export function Command({ endpoint, values, confirmText, children, plain = false
 export function NameForm({ copy: c, room, assignment, initial = "" }) {
   const router = useRouter();
   const [error, fail] = useState("");
+  const { t } = useLanguage();
   const [busy, start] = useTransition();
   function submit(event) {
     event.preventDefault();
@@ -103,7 +106,7 @@ export function NameForm({ copy: c, room, assignment, initial = "" }) {
           : result.id + (room ? "" : "?nueva=1");
         router.push("/profesores/" + next);
       } catch (e) {
-        fail(e.message);
+        fail(t(e.message));
       }
     });
   }
@@ -137,6 +140,7 @@ export function NameForm({ copy: c, room, assignment, initial = "" }) {
 export function Grade({ room, work, version, question, previous, copy: c }) {
   const router = useRouter();
   const [error, fail] = useState("");
+  const { t } = useLanguage();
   const [busy, start] = useTransition();
   function grade(event) {
     event.preventDefault();
@@ -153,7 +157,7 @@ export function Grade({ room, work, version, question, previous, copy: c }) {
         });
         router.refresh();
       } catch (e) {
-        fail(e.message);
+        fail(t(e.message));
       }
     });
   }
