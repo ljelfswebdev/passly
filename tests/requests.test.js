@@ -202,3 +202,9 @@ test("forgot password sends a single-use 30 minute link with a neutral public re
   process.env.POLITEST_DISABLE_EXTERNAL = "1";
   await assert.rejects(requestLink(), { status: 503 });
 });
+
+test("registration requires eligibility and terms even without the form", async () => {
+  for (const input of [{}, { terms: "yes" }, { eligible: "yes" }]) {
+    await assert.rejects(authenticate("register", input), { status: 422 });
+  }
+});

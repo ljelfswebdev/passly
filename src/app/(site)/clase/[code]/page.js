@@ -46,7 +46,12 @@ export default async function Page({ params }) {
             {c.myClasses}
           </Action>
         ) : (
-          <StudentAction code={code}>{c.leave}</StudentAction>
+          <div className="flex flex-wrap gap-4 text-sm">
+            <a href={"/api/classroom/" + code + "/export"} className="text-link" download>
+              {c.dataDownload}
+            </a>
+            <StudentAction code={code}>{c.leave}</StudentAction>
+          </div>
         )}
       </div>
       {!tasks.length && <p className="panel">{c.emptyAssignments}</p>}

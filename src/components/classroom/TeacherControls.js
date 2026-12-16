@@ -2,6 +2,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { request } from "@/lib/client";
+import Link from "../SiteLink";
 import Icon from "../ui/Icon";
 
 export function RefreshRegister() {
@@ -97,7 +98,10 @@ export function NameForm({ copy: c, room, assignment, initial = "" }) {
           assignment,
           action: "duplicate",
         });
-        router.push("/profesores/" + (assignment ? room + "?tarea=" + result.id : result.id));
+        const next = assignment
+          ? room + "?tarea=" + result.id
+          : result.id + (room ? "" : "?nueva=1");
+        router.push("/profesores/" + next);
       } catch (e) {
         fail(e.message);
       }
@@ -113,6 +117,14 @@ export function NameForm({ copy: c, room, assignment, initial = "" }) {
         <Icon name="plus" size={18} />
         {room ? c.duplicate : c.newClass}
       </button>
+      {!assignment && (
+        <p className="w-full text-sm text-muted">
+          {c.classPrivacy}{" "}
+          <Link href="/privacidad" className="text-link">
+            {c.privacyLink}
+          </Link>
+        </p>
+      )}
       {error && (
         <p className="w-full text-error" role="alert">
           {error}

@@ -166,6 +166,11 @@ try {
     "registro",
   ])
     assert.ok(menu.includes('href="/' + link + '"'), link);
+  const signUp = await visit("/registro");
+  assert.match(signUp.body, /name="eligible"/);
+  assert.match(signUp.body, /name="terms"/);
+  const teacherSignup = await visit("/registro?next=/profesores");
+  assert.ok(teacherSignup.body.includes(snapshot.fields.account.register.teacherEligibility));
   const plusTopic = snapshot.items.g05.live;
   assert.equal(plusTopic.access, "plus");
   async function checkPlusTopic(allowed) {
@@ -211,6 +216,17 @@ try {
     assert.doesNotMatch(filtered.body, /href="[^"]*b1-mock-01-reading\?volver=/);
     const cleared = await visit("/simulacros?destreza=");
     assert.match(cleared.body, /name="destreza"[^>]*value=""/);
+  }
+  if (Object.keys(snapshot.items).length > 500) {
+    const levelPage = await visit("/certificados/cambridge-b1-preliminary");
+    assert.ok(levelPage.body.includes('id="guia"') && levelPage.body.includes('id="simulacros"'));
+    const filteredPage = await visit(
+      "/simulacros?ruta=cambridge-b1-preliminary&destreza=listening&pagina=2",
+    );
+    assert.match(filteredPage.body, /aria-current="page"[^>]*>2</);
+    assert.match(filteredPage.body, /name="destreza"[^>]*value="listening"/);
+    const noResults = await visit("/gramatica?q=missingphrase776");
+    assert.match(noResults.body, /No hay resultados/);
   }
   const combinedFilters = "/gramatica?acceso=free&ruta=cambridge-a2-key&nivel=Bases&estado=pending";
   for (const path of [
@@ -315,7 +331,14 @@ try {
   const email = "practice@example.test";
   const change = { currentPassword: original, password, confirmPassword: password };
   assert.equal((await visit("/api/auth/password", change)).status, 401);
-  await api("auth/register", { email, name: "Lucía", password: original });
+  await api("auth/register", {
+    eligible: "yes",
+    terms: "yes",
+    email,
+    name: "Lucía",
+    claim: "yes",
+    password: original,
+  });
   const firstSession = jar.get("politest_session");
   await api("auth/login", { email, password: original });
   const previousSession = jar.get("politest_session");
@@ -486,7 +509,13 @@ try {
   assert.equal((await api("auth/login", details)).next, "/admin");
   const staffJar = new Map(jar);
   jar.clear();
-  await api("auth/register", { email: "new-student@example.test", name: "Test student", password });
+  await api("auth/register", {
+    eligible: "yes",
+    terms: "yes",
+    email: "new-student@example.test",
+    name: "Test student",
+    password,
+  });
   const studentJar = new Map(jar);
   const [student] = await db.list("users", { email: "new-student@example.test" });
   const switchSession = (cookies) => {
@@ -692,6 +721,8 @@ try {
     assert.ok((await visit("/admin/paginas/clases")).body.includes("Teacher plan"));
     jar.clear();
     await api("auth/register", {
+      eligible: "yes",
+      terms: "yes",
       email: "teacher@example.test",
       name: "Instructor",
       password,
@@ -707,6 +738,14 @@ try {
     switchSession(teacherJar);
     assert.ok((await visit("/profesores")).body.includes(copy.newClass));
     assert.equal((await visit("/api/admin/backup")).status, 403);
+    const choices = await api("classes/options", {
+      room: (await api("classes/create", { name: "Round picker" })).id,
+      id: "g05",
+    });
+    assert.deepEqual(
+      choices.options.easy.find((t) => t.format === "arrange").counts,
+      [10, 10, 10, 10],
+    );
     const createdRoom = await api("classes/create", { name: "Fixture classroom" });
     const room = await db.get("classes", createdRoom.id);
     const dashboard = "/profesores/" + room._id;
@@ -743,6 +782,10 @@ try {
     assert.deepEqual(draft.corrections, {});
     await api(workPath + "/submit", { v: draft.v });
     assert.ok((await visit(workPage)).body.includes(copy.waiting));
+    const ownClassData = await visit("/api/" + classroom + "/export");
+    assert.equal(ownClassData.status, 200);
+    assert.match(ownClassData.body, /Ana L/);
+    assert.doesNotMatch(ownClassData.body, /pinHash|accepted|corrections|password/);
     switchSession(studentJar);
     assert.equal((await visit("/api/classes/export?room=" + room._id)).status, 403);
     await api(classroom, { action: "join", name: "Sam C" });
@@ -753,6 +796,8 @@ try {
     const registration = await visit("/registro?next=" + encodeURIComponent(panel));
     assert.ok(registration.body.includes(copy.enterName));
     const learner = await api("auth/register", {
+      eligible: "yes",
+      terms: "yes",
       email: "class-learner@example.test",
       name: "Paz R.",
       password,
@@ -767,6 +812,10 @@ try {
     await api(classroom + "/" + personalWork.id + "/submit", { v: 1 });
     assert.match((await visit("/mi-cuenta/clases")).body.replaceAll("<!-- -->", ""), /1\/1/);
     assert.ok((await visit(panel)).body.includes(personalWork.id));
+    const exported = await api("progress?export=1");
+    assert.ok(exported.acceptance.at);
+    assert.equal(exported.classes[0].student, "Paz R.");
+    assert.doesNotMatch(JSON.stringify(exported), /Sam C|Ana L|pinHash|password/);
     switchSession(teacherJar);
     const report = await visit(dashboard);
     assert.match(report.body, /Ana L\./);

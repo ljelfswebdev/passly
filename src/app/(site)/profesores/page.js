@@ -10,7 +10,16 @@ import Link from "@/components/SiteLink";
 import Icon from "@/components/ui/Icon";
 import { notFound } from "next/navigation";
 
-export const metadata = { robots: { index: false, follow: false } };
+export async function generateMetadata() {
+  const [{ user }, data] = await Promise.all([session(), publicCatalogue()]);
+  const copy = data.settings.classroom;
+  return {
+    title: copy?.teacherPlan,
+    description: copy?.teacherIntro,
+    robots: { index: !user, follow: false },
+    alternates: { canonical: "/profesores" },
+  };
+}
 async function RoomCard({ room, copy: c }) {
   const tasks = await assignments(room);
   const last = tasks[0];

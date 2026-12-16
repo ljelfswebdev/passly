@@ -1,3 +1,4 @@
+import { session } from "@/lib/auth";
 import { mailReady } from "@/lib/mail";
 import { notFound } from "next/navigation";
 import Link from "@/components/SiteLink";
@@ -40,6 +41,11 @@ export default async function Page({ params, searchParams }) {
     const next = safeNext(query.next);
     const c = settings.classroom;
     const copy = { ...settings.account[auth[page]] };
+    if (page === "registro" || page === "login") {
+      const { user, owner } = await session();
+      if (!user && owner) copy.transfer = settings.account.register.transfer;
+      else delete copy.transfer;
+    }
     if (c && page === "registro" && next === "/profesores") {
       copy.title = c.teacherRegister;
       copy.intro = c.teacherBenefits;
@@ -84,9 +90,7 @@ export default async function Page({ params, searchParams }) {
             </div>
           ))
         )}
-        {page === "ayuda" && settings.contact && (
-          <Action href="/contacto">{settings.contact.label}</Action>
-        )}
+        {settings.contact && <Action href="/contacto">{settings.contact.label}</Action>}
         {email && (
           <a className="text-link" href={"mailto:" + email}>
             {email}

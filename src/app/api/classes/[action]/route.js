@@ -5,6 +5,7 @@ import { createRoom, manageRoom, teacherRoom, requireTeacher } from "@/lib/class
 import {
   assignments,
   assignmentIn,
+  exerciseOptions,
   manageAssignment,
   publish,
   duplicateRoom,
@@ -21,6 +22,8 @@ export const POST = endpoint(
         return duplicateRoom(user, body);
       case "manage":
         return manageRoom(user, body);
+      case "options":
+        return exerciseOptions(user, body);
       case "publish":
         return publish(user, body);
       case "assignment":

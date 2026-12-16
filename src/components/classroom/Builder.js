@@ -6,6 +6,7 @@ import { request } from "@/lib/client";
 import { formats } from "@/lib/learning/exercises";
 import { stages } from "@/lib/learning/constants";
 import SelectField from "@/components/ui/SelectField";
+import RoundPicker, { selectionKey } from "./RoundPicker";
 import Icon from "../ui/Icon";
 
 export default function Builder({ room, library, copy: c, skills }) {
@@ -31,19 +32,18 @@ export default function Builder({ room, library, copy: c, skills }) {
       (!grammar || !activityFormat || item.formats.includes(activityFormat)) &&
       item.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
   );
+  function change(next) {
+    if (next.length > 50) {
+      fail(c.limitNotice);
+      return;
+    }
+    fail("");
+    select(next);
+  }
   function add(item) {
-    const tasks = item.parts || [item];
-    select([
-      ...selected,
-      ...tasks.map((t) => ({
-        id: t.id,
-        title: grammar
-          ? [t.title, stages[stage], formats[activityFormat]].filter(Boolean).join(" · ")
-          : t.title,
-        count: grammar ? 10 : t.count,
-        ...(grammar ? { format: activityFormat, stage } : {}),
-      })),
-    ]);
+    const keys = new Set(selected.map(selectionKey));
+    const tasks = (item.parts || [item]).filter((t) => !keys.has(selectionKey(t)));
+    change([...selected, ...tasks]);
   }
   async function publish(event) {
     event.preventDefault();
@@ -58,7 +58,13 @@ export default function Builder({ room, library, copy: c, skills }) {
         retries: fields.has("retries"),
         feedback,
         deadline: date ? new Date(String(date)).getTime() : null,
-        tasks: selected.map(({ id, format, stage }) => ({ id, format, stage })),
+        tasks: selected.map(({ id, format, stage, round, hash }) => ({
+          id,
+          format,
+          stage,
+          round,
+          hash,
+        })),
       });
       router.push("/profesores/" + room + "?tarea=" + result.id);
     } catch (e) {
@@ -102,7 +108,7 @@ export default function Builder({ room, library, copy: c, skills }) {
                 <SelectField
                   label={c.format}
                   value={format}
-                  choices={{ "": c.mixed, ...formats }}
+                  choices={{ "": c.all, ...formats }}
                   onChange={chooseFormat}
                 />
               )}
@@ -121,59 +127,89 @@ export default function Builder({ room, library, copy: c, skills }) {
             <input type="search" value={query} onChange={(e) => search(e.target.value)} />
           </label>
         </div>
+        {error && (
+          <p role="alert" className="text-error">
+            {error}
+          </p>
+        )}
         {!matches.length && <p>{c.noResults}</p>}
-        {matches.slice(0, limit).map((item) => (
-          <div
-            key={item.id}
-            data-level={item.level}
-            className="flex flex-wrap items-center gap-3 border-t border-line pt-3"
-          >
-            <span className="exam-go text-sm font-bold">{item.level}</span>
-            <strong className="min-w-0 flex-1 basis-36 wrap-anywhere">{item.title}</strong>
-            <button
-              type="button"
-              className="btn btn-primary-outline btn-small"
-              onClick={() => add(item)}
+        {matches.slice(0, limit).map((item) =>
+          grammar ? (
+            <RoundPicker
+              key={item.id}
+              item={item}
+              room={room}
+              stage={stage}
+              filter={activityFormat}
+              copy={c}
+              selected={selected}
+              change={change}
+            />
+          ) : (
+            <div
+              key={item.id}
+              data-level={item.level}
+              className="flex flex-wrap items-center gap-3 border-t border-line pt-3"
             >
-              <Icon name="plus" size={16} />
-              {c.add}
-            </button>
-          </div>
-        ))}
+              <span className="exam-go text-sm font-bold">{item.level}</span>
+              <strong className="min-w-0 flex-1 basis-36 wrap-anywhere">{item.title}</strong>
+              <button
+                type="button"
+                className="btn btn-primary-outline btn-small"
+                disabled={(item.parts || [item]).every((part) =>
+                  selected.some((t) => t.id === part.id),
+                )}
+                onClick={() => add(item)}
+              >
+                <Icon name="plus" size={16} />
+                {c.add}
+              </button>
+            </div>
+          ),
+        )}
         {matches.length > limit && (
           <button type="button" className="text-link" onClick={() => show(limit + 20)}>
             {c.more} ({matches.length - limit})
           </button>
         )}
       </div>
-      <aside className="panel grid min-w-0 gap-4">
+      <aside className="panel grid min-w-0 gap-4 lg:sticky lg:top-28 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto">
         <label className="field">
           {c.assignmentName}
           <input required name="title" maxLength={80} />
         </label>
         <div className="grid gap-3 rounded-xl bg-tint p-4">
-          <strong>
-            {c.chosen} · {selected.length}
-          </strong>
-          {selected.map((task, index) => (
-            <div
-              key={index}
-              className="flex items-center justify-between gap-2 border-t border-line pt-2 text-sm"
-            >
-              <span>
-                {index + 1}. {task.title}
-              </span>
-              <button
-                type="button"
-                aria-label={c.remove + " " + task.title}
-                className="p-2"
-                onClick={() => select(selected.filter((_, i) => i !== index))}
-              >
-                <Icon name="close" size={16} />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <strong aria-live="polite">
+              {c.chosen} · {selected.length}/50
+            </strong>
+            {selected.length > 0 && (
+              <button type="button" className="text-link text-sm" onClick={() => change([])}>
+                {c.clearSelection}
               </button>
-            </div>
-          ))}
-          <p className="text-sm">
+            )}
+          </div>
+          <div className="grid max-h-52 gap-2 overflow-y-auto">
+            {selected.map((task, index) => (
+              <div
+                key={index}
+                className="flex items-center justify-between gap-2 border-t border-line pt-2 text-sm"
+              >
+                <span>
+                  {index + 1}. {task.title}
+                </span>
+                <button
+                  type="button"
+                  aria-label={c.remove + " " + task.title}
+                  className="p-2"
+                  onClick={() => change(selected.filter((_, i) => i !== index))}
+                >
+                  <Icon name="close" size={16} />
+                </button>
+              </div>
+            ))}
+          </div>
+          <p className="text-sm" aria-live="polite">
             {selected.reduce((sum, item) => sum + item.count, 0)} {c.questions}
           </p>
         </div>

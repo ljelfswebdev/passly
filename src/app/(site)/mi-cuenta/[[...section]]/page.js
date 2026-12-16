@@ -102,6 +102,7 @@ export default async function Page({ params, searchParams }) {
         )}
         {key === "perfil" && (
           <Profile
+            deletionWarning={c?.deletionWarning}
             profile={{
               name,
               email,

@@ -20,6 +20,7 @@ export default async function Site({ children }) {
           <Header
             descriptor={general.descriptor}
             signedIn={!!user}
+            teacherLabel={teacherAccount(user) ? classroom?.myClasses : null}
             nav={header}
             mobileLinks={mobile}
           />

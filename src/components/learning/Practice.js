@@ -35,6 +35,7 @@ function PracticeCheck({ checked, onChange, children, filter = false }) {
   );
 }
 export function TopicPicker({
+  more,
   route,
   topics,
   initial,
@@ -43,6 +44,7 @@ export function TopicPicker({
   comingSoon,
   initialOnly = false,
 }) {
+  const [limit, setLimit] = useState(24);
   const [query, search] = useState(initialQuery),
     [only, filter] = useState(initialOnly),
     [end, setEnd] = useState(false);
@@ -57,6 +59,7 @@ export function TopicPicker({
     // cancel the old switch so only the most recent results can appear.
     const id = setTimeout(
       () => {
+        setLimit(24);
         show({ text, only });
         const url = new URL(window.location.href);
         if (text) url.searchParams.set("q", query.trim());
@@ -112,7 +115,7 @@ export function TopicPicker({
         aria-busy={changing}
         inert={changing}
       >
-        {items.map((t, index) => (
+        {(more ? items.slice(0, limit) : items).map((t, index) => (
           <StudyLink
             comingSoon={t.locked && comingSoon}
             href={
@@ -163,6 +166,16 @@ export function TopicPicker({
             </span>
           </StudyLink>
         ))}
+        {more && items.length > limit && (
+          <button
+            type="button"
+            aria-controls="practice-topics"
+            className="btn btn-primary-outline col-span-full justify-self-center"
+            onClick={() => setLimit(limit + 24)}
+          >
+            {more} ({items.length - limit})
+          </button>
+        )}
         {!items.length && (
           <div className="panel col-span-full grid justify-items-center gap-3 text-center">
             <Icon name="search" size={28} className="text-secondary" />

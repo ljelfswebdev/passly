@@ -31,6 +31,7 @@ export default async function Page({ params }) {
     studyHistory(),
   ]);
   const c = settings.requirements;
+  const mocks = settings.listings.mocks;
   const query = "?ruta=" + p.id;
   const topics = lessons.filter((t) => t.routes.includes(p.id));
   const tests = papers.filter((t) => t.routes.includes(p.id));
@@ -55,8 +56,11 @@ export default async function Page({ params }) {
           <h1>{p.title}</h1>
           <p className="max-w-prose text-lg">{p.description}</p>
           <div className="mt-5 flex flex-wrap gap-3">
-            <Action href={"/practicar" + query}>
-              {settings.homepage.features?.[1]?.title || settings.listings.practice.label}
+            <Action href="#simulacros" icon="paper">
+              {settings.homepage.features?.[2]?.title || mocks.title}
+            </Action>
+            <Action href="#practica" variant="outline" icon="pencil">
+              {mocks.bankTitle || c.formatTitle}
             </Action>
             <Action href={"/gramatica" + query} variant="outline" icon="book">
               {settings.homepage.features?.[0]?.title || settings.listings.grammar.label}
@@ -67,69 +71,7 @@ export default async function Page({ params }) {
           <Image alt="" width={230} height={230} src={"/" + p.level.toLowerCase() + ".webp"} />
         )}
       </div>
-      <MockExams
-        comingSoon={settings.pricing.comingSoon}
-        profiles={[p]}
-        papers={tests}
-        history={history}
-        user={user}
-        copy={settings.listings.mocks}
-      />
-      <nav className="level-shortcuts" data-level={p.level} aria-label={c.formatTitle}>
-        {p.parts.map(([name], i) => (
-          <a key={name} href={"#part-" + i}>
-            {name}
-          </a>
-        ))}
-        <a href="#guia">{c.year}</a>
-      </nav>
-      <div className="grid items-start gap-6 lg:grid-cols-[1.65fr_1fr]">
-        <div className="grid gap-5">
-          <h2 className="h3">{c.formatTitle}</h2>
-          {p.parts.map(([name, time, detail], i) => (
-            <article id={"part-" + i} className="panel" key={name} data-level={p.level}>
-              <div className="mb-3 flex items-center gap-3">
-                <span className="exam-go">
-                  <Icon
-                    name={
-                      ["book", "pencil", "headphones", "mic"][
-                        i + (p.parts.length === 3 && i > 0 ? 1 : 0)
-                      ] || "paper"
-                    }
-                  />
-                </span>
-                <h3 className="h4">{name}</h3>
-                <strong className="ml-auto shrink-0 text-sm">{time}</strong>
-              </div>
-              <p className="text-sm font-bold text-secondary">{detail}</p>
-              {p.tips?.[i] && <p className="mt-3 mb-4 text-muted">{p.tips[i]}</p>}
-              {tests
-                .filter((t) => t.component === i)
-                .sort((a, b) => Number(!permitted(a, user)) - Number(!permitted(b, user)))
-                .map((t) => (
-                  <StudyLink
-                    compact
-                    comingSoon={!permitted(t, user) && settings.pricing.comingSoon}
-                    key={t.id}
-                    className="exam-link"
-                    href={"/simulacros/" + t.slug + "?volver=" + encodeURIComponent(query.slice(1))}
-                  >
-                    <span>
-                      {t.title}
-                      <small>
-                        {t.minutes} min ·{" "}
-                        {t.access === "plus" ? "Plus" : settings.pricing.freeTitle}
-                      </small>
-                    </span>
-                    <Icon
-                      name={!permitted(t, user) ? "lock" : completed.has(t.id) ? "circle" : "arrow"}
-                    />
-                  </StudyLink>
-                ))}
-            </article>
-          ))}
-          <Action href={"/simulacros" + query}>{settings.listings.mocks.title}</Action>
-        </div>
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr_1.35fr]">
         <aside id="guia" className="grid gap-5">
           <h2 className="h3">{c.year}</h2>
           <div className="panel grid gap-4">
@@ -147,6 +89,93 @@ export default async function Page({ params }) {
               {c.shortSource}
             </a>
           </div>
+        </aside>
+        <div id="simulacros" className="grid min-w-0 gap-5">
+          <h2 className="h3">{mocks.title}</h2>
+          <MockExams
+            comingSoon={settings.pricing.comingSoon}
+            profiles={[p]}
+            papers={tests}
+            history={history}
+            user={user}
+            copy={settings.listings.mocks}
+          />
+        </div>
+      </div>
+      <h2 className="h3" id="practica">
+        {mocks.bankTitle || c.formatTitle}
+      </h2>
+      <nav className="level-shortcuts" data-level={p.level} aria-label={c.formatTitle}>
+        {p.parts.map(([name], i) => (
+          <a key={name} href={"#part-" + i}>
+            {name}
+          </a>
+        ))}
+        <a href="#guia">{c.year}</a>
+        <a href="#simulacros">{mocks.title}</a>
+      </nav>
+      <div className="grid items-start gap-6 lg:grid-cols-[1.65fr_1fr]">
+        <div className="grid gap-5">
+          {p.parts.map(([name, time, detail], i) => (
+            <article id={"part-" + i} className="panel" key={name} data-level={p.level}>
+              <div className="mb-3 flex items-center gap-3">
+                <span className="exam-go">
+                  <Icon
+                    name={
+                      ["book", "pencil", "headphones", "mic"][
+                        i + (p.parts.length === 3 && i > 0 ? 1 : 0)
+                      ] || "paper"
+                    }
+                  />
+                </span>
+                <h3 className="h4">{name}</h3>
+                <strong className="ml-auto shrink-0 text-sm">{time}</strong>
+              </div>
+              <p className="text-sm font-bold text-secondary">{detail}</p>
+              {p.tips?.[i] && <p className="mt-3 mb-4 text-muted">{p.tips[i]}</p>}
+              <details className="skill-practice">
+                <summary className="font-bold text-secondary">
+                  {mocks.bankTitle || c.formatTitle} ·{" "}
+                  {tests.filter((t) => t.component === i && !t.mock).length}
+                </summary>
+                {tests
+                  .filter((t) => t.component === i && !t.mock)
+                  .sort((a, b) => Number(!permitted(a, user)) - Number(!permitted(b, user)))
+                  .map((t) => (
+                    <StudyLink
+                      compact
+                      comingSoon={!permitted(t, user) && settings.pricing.comingSoon}
+                      key={t.id}
+                      className="exam-link"
+                      href={
+                        "/simulacros/" + t.slug + "?volver=" + encodeURIComponent(query.slice(1))
+                      }
+                    >
+                      <span>
+                        {t.title}
+                        <small>
+                          {t.minutes} min ·{" "}
+                          {t.access === "plus" ? "Plus" : settings.pricing.freeTitle}
+                        </small>
+                      </span>
+                      <Icon
+                        name={
+                          !permitted(t, user) ? "lock" : completed.has(t.id) ? "circle" : "arrow"
+                        }
+                      />
+                    </StudyLink>
+                  ))}
+              </details>
+            </article>
+          ))}
+          <Action href={"/simulacros" + query + "#practica"}>
+            {mocks.bankTitle || mocks.title} ({tests.length})
+          </Action>
+        </div>
+        <aside className="grid gap-5">
+          <Action href={"/practicar" + query} icon="pencil">
+            {settings.homepage.features?.[1]?.title || settings.listings.practice.label}
+          </Action>
           <div className="panel">
             <h2 className="h4 mb-4">{settings.listings.grammar.title}</h2>
             {topics.slice(0, 6).map((t) => (

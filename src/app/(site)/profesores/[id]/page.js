@@ -28,6 +28,7 @@ function library({ profiles, lessons, papers }) {
         kind: "grammar",
         level,
         title: t.title.en + " · " + t.title.es,
+        shortTitle: t.title.en,
         formats: t.formats || [],
       });
     for (const t of papers.filter(matches))
@@ -77,6 +78,12 @@ export default async function Classroom({ params, searchParams }) {
     return (
       <Section spacing="small">
         <Back href={base}>{room.name}</Back>
+        <p className="text-sm text-muted">
+          {c.classPrivacy}{" "}
+          <Link className="text-link" href="/privacidad">
+            {c.privacyLink}
+          </Link>
+        </p>
         <h1 className="h2">{c.newAssignment}</h1>
         <Builder room={id} library={library(data)} copy={c} skills={skills} />
       </Section>

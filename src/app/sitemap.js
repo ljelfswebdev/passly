@@ -10,6 +10,7 @@ export default async function sitemap() {
     ...(await publicPosts(requestTime())).map((post) => "/blog/" + post._id),
     ...(settings.listings.listening ? ["/listening"] : []),
     "/requisitos",
+    ...(settings.classroom ? ["/profesores", "/clase"] : []),
     "/gramatica",
     "/practicar",
     ...lessons.map((t) => "/practicar/" + t.slug),

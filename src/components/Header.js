@@ -18,7 +18,7 @@ function MenuGlyph() {
   );
 }
 
-export default function Header({ signedIn, nav, mobileLinks, descriptor }) {
+export default function Header({ signedIn, nav, mobileLinks, descriptor, teacherLabel }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const header = useRef(null);
@@ -27,7 +27,10 @@ export default function Header({ signedIn, nav, mobileLinks, descriptor }) {
   const current = (url) =>
     path === url ||
     path.startsWith(url + "/") ||
-    (url === "/requisitos" && (path.startsWith("/certificados/") || path === "/listening")) ||
+    (url === "/requisitos" &&
+      (path.startsWith("/certificados/") ||
+        path === "/listening" ||
+        path.startsWith("/simulacros"))) ||
     (url === "/gramatica" && path.startsWith("/practicar"))
       ? "page"
       : undefined;
@@ -112,9 +115,12 @@ export default function Header({ signedIn, nav, mobileLinks, descriptor }) {
           <div className="flex shrink-0 items-center gap-2 min-[72rem]:gap-4 xl:gap-6">
             <ThemeToggle className="theme-outside" />
             {signedIn ? (
-              <Link href="/mi-cuenta" className="btn btn-primary btn-small">
+              <Link
+                href={teacherLabel ? "/profesores" : "/mi-cuenta"}
+                className="btn btn-primary btn-small"
+              >
                 <Icon className="hidden min-[72rem]:block" name="user" size={19} />
-                Mi cuenta
+                {teacherLabel || "Mi cuenta"}
               </Link>
             ) : (
               <>
@@ -190,16 +196,20 @@ export default function Header({ signedIn, nav, mobileLinks, descriptor }) {
               </div>
               <div className="mobile-menu__landmarks" aria-hidden="true" />
               <div className="mobile-menu__actions" style={{ "--order": mobileLinks.length }}>
-                <Action variant="blue" href={signedIn ? "/mi-cuenta" : "/diagnostico"} size="large">
-                  {signedIn ? "Mi cuenta" : "Probar un test gratis"}
+                <Action
+                  variant="blue"
+                  href={teacherLabel ? "/profesores" : signedIn ? "/mi-cuenta" : "/diagnostico"}
+                  size="large"
+                >
+                  {teacherLabel || (signedIn ? "Mi cuenta" : "Probar un test gratis")}
                 </Action>
                 <div className="flex items-center justify-center gap-4 font-semibold">
                   <Link
-                    href={signedIn ? "/mi-cuenta/progreso" : "/login"}
+                    href={teacherLabel ? "/mi-cuenta" : signedIn ? "/mi-cuenta/progreso" : "/login"}
                     className="inline-flex min-h-11 items-center gap-2"
                   >
                     <Icon name={signedIn ? "chart" : "user"} size={18} />
-                    {signedIn ? "Mi progreso" : "Iniciar sesión"}
+                    {teacherLabel ? "Mi cuenta" : signedIn ? "Mi progreso" : "Iniciar sesión"}
                   </Link>
                   {!signedIn && (
                     <>

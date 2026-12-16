@@ -1,4 +1,19 @@
+export const selectionLabels = {
+  classPrivacy: ["Class data notice", "Aviso sobre datos de clase"],
+  dataDownload: ["Personal download", "Descargar mis datos"],
+  privacyLink: ["Privacy link", "Enlace a privacidad"],
+  deletionWarning: ["Account deletion warning", "Aviso de eliminación de cuenta"],
+  configure: ["Configure exercise", "Elegir ejercicios"],
+  series: ["Round label", "Serie"],
+  fullStage: ["All formats at this difficulty", "Toda la dificultad"],
+  fullFormat: ["All rounds in a format", "Todas las series"],
+  clearSelection: ["Clear selection", "Vaciar selección"],
+  selectionHelp: ["Exercise selection help", "Ayuda para elegir series"],
+  limitNotice: ["Assignment limit", "Límite de la tarea"],
+  previewPrompt: ["Sample question", "Pregunta de ejemplo"],
+};
 export const classroomLabels = {
+  ...selectionLabels,
   teacherPlan: ["Teacher plan", "Passly Teacher"],
   teacherHeading: ["Homepage headline", "Título de portada"],
   teacherIntro: ["Homepage introduction", "Introducción en portada"],

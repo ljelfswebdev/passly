@@ -1,3 +1,4 @@
+import { siteDocument } from "./admin/site.js";
 import { cleanMemberships, studentName } from "./classroom/identity.js";
 import { mail, mailReady } from "./mail.js";
 import { getAdminPath } from "./admin-path.js";
@@ -104,6 +105,9 @@ export async function login(user, claim) {
   });
   jar.set(cookieName, key, { ...options, maxAge: duration });
   jar.delete(guestName);
+  for (const { name } of jar.getAll()) {
+    if (name.startsWith("passly_class_")) jar.delete(name);
+  }
 }
 export async function logout() {
   const jar = await cookies(),
@@ -111,6 +115,9 @@ export async function logout() {
   if (key) await store().remove("sessions", { _id: sign(key) });
   jar.delete(cookieName);
   jar.delete(guestName);
+  for (const { name } of jar.getAll()) {
+    if (name.startsWith("passly_class_")) jar.delete(name);
+  }
 }
 export function requireUser(user) {
   if (!user) throw new RequestError("Inicia sesión para continuar.", 401);
@@ -129,7 +136,7 @@ export async function hashPassword(password) {
     throw new RequestError("Escribe una contraseña de 10 a 72 caracteres.");
   return bcrypt.hash(password, 12);
 }
-export async function createUser(input, admin = false) {
+export async function createUser(input, admin = false, acceptance = null) {
   const name = String(input.name || "").trim();
   if (!name || name.length > 65) throw new RequestError("Escribe tu nombre.");
   const email = validEmail(input.email);
@@ -144,6 +151,7 @@ export async function createUser(input, admin = false) {
     active: true,
     version: 1,
     role: admin ? "admin" : "student",
+    ...(acceptance ? { acceptance } : {}),
     ...(!admin && input.teacher === true ? { accountType: "teacher" } : {}),
     route: "unknown",
     zone: "Europe/Madrid",
@@ -215,12 +223,26 @@ export async function authenticate(action, input, current) {
     return { next: "/" };
   }
   if (action === "register") {
+    if (input.eligible !== "yes" || input.terms !== "yes") {
+      throw new RequestError("Confirma los requisitos de edad y las condiciones de uso.", 422);
+    }
+    const site = await siteDocument();
+    const teacher = next === "/profesores";
     const u = await createUser(
-      /^\/clase\/\d{8}$/.test(next)
-        ? { ...input, name: studentName(input.name), teacher: false }
-        : input,
+      {
+        ...input,
+        name: /^\/clase\/\d{8}$/.test(next) ? studentName(input.name) : input.name,
+        teacher,
+      },
+      false,
+      {
+        at: Date.now(),
+        siteVersion: site.v,
+        account: teacher ? "teacher" : "student",
+        terms: site.fields.condiciones.title,
+      },
     );
-    await login(u, true);
+    await login(u, input.claim === "yes");
     await sendLink(u, "verify").catch(() => false);
     return { next };
   }
@@ -252,7 +274,7 @@ export async function authenticate(action, input, current) {
       throw new RequestError("El correo o la contraseña no son correctos.", 401);
     if (input.staff && u.role === "student")
       throw new RequestError("Esta cuenta no tiene acceso al panel.", 403);
-    await login(u, u.role === "student");
+    await login(u, u.role === "student" && input.claim === "yes");
     return { next: teacherAccount(u) && next === "/mi-cuenta" ? "/profesores" : next };
   }
   if (["verify", "reset"].includes(action)) {

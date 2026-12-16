@@ -49,6 +49,49 @@ export async function questionsFor(task, settings) {
   return { questions };
 }
 
+// Use the same round boundaries in the picker and when resolving a selection.
+// Generated practice refers to a numbered round, editorial blocks to question IDs.
+function roundsFor(pack, stage, format) {
+  if (format && pack.patterns) {
+    return Array.from({ length: roundCount(stage) }, (_, round) => ({ round }));
+  }
+  const ids = format
+    ? [...pack.questions, ...(pack.drills || [])]
+        .filter((q) => q.stage === stage && q.type === format)
+        .map((q) => q.id)
+    : pack.sets.filter((set) => set.stage === stage).flatMap((set) => set.questionIds);
+  if (ids.length < 7) return [];
+  const rounds = [];
+  for (let start = 0; start < ids.length; start += 10) {
+    rounds.push({ ids: ids.slice(start, start + 10) });
+  }
+  return rounds;
+}
+
+export async function exerciseOptions(user, input) {
+  await teacherRoom(user, input.room);
+  const data = await readPublished();
+  const topic = data.lessons.find((item) => item.id === input.id);
+  check(topic);
+  const pack = await revision(topic.hash);
+  const options = {};
+  for (const stage of Object.keys(stages)) {
+    const types = stage === "selfTest" ? [""] : ["", ...Object.keys(formats)];
+    options[stage] = types.flatMap((format) => {
+      const rounds = roundsFor(pack, stage, format);
+      if (!rounds.length) return [];
+      const sample = rounds[0].ids
+        ? [...pack.questions, ...(pack.drills || [])].find((q) => q.id === rounds[0].ids[0])
+        : practiceRound(pack, format, stage, 0, data.settings)[0];
+      const example = sample.pairs?.[0].es || sample.groups?.[0].items[0] || sample.prompt;
+      return [
+        { format, example, counts: rounds.map((row) => row.ids?.length ?? pack.patterns.length) },
+      ];
+    });
+  }
+  return { hash: topic.hash, options };
+}
+
 async function chooseTask(input, data) {
   check(input && typeof input.id === "string");
   const paper = data.papers.find((item) => item.id === input.id);
@@ -67,21 +110,12 @@ async function chooseTask(input, data) {
   task.stage = stage;
   task.format = format;
   task.title = [level, topic.title.en, stages[stage], formats[format]].filter(Boolean).join(" · ");
-  if (!format) {
-    const sets = pack.sets.filter((set) => set.stage === stage);
-    const n = stage === "selfTest" ? 1 : 2;
-    check(sets.length >= n);
-    const offset = randomInt(Math.floor(sets.length / n)) * n;
-    task.ids = sets.slice(offset, offset + n).flatMap((s) => s.questionIds);
-  } else if (pack.patterns) {
-    task.round = randomInt(roundCount(stage));
-  } else {
-    task.ids = [...pack.questions, ...(pack.drills || [])]
-      .filter((q) => q.type === format && q.stage === stage)
-      .slice(0, 10)
-      .map((q) => q.id);
-    check(task.ids.length >= 7);
-  }
+  const rounds = roundsFor(pack, stage, format);
+  check(rounds.length && (input.hash === undefined || input.hash === topic.hash));
+  const index = input.round === undefined ? randomInt(rounds.length) : input.round;
+  check(Number.isSafeInteger(index) && index >= 0 && index < rounds.length);
+  Object.assign(task, rounds[index]);
+  if (rounds.length > 1) task.title += " · " + (index + 1) + "/" + rounds.length;
   task.count = (await questionsFor(task, data.settings)).questions.length;
   check(task.count > 0);
   return task;
@@ -101,6 +135,14 @@ export async function publish(user, input) {
   );
   const data = await readPublished();
   const tasks = await Promise.all(input.tasks.map((item) => chooseTask(item, data)));
+  const used = new Set();
+  for (const task of tasks) {
+    const keys = task.ids || [[task.source, task.stage, task.format, task.round].join(":")];
+    for (const key of keys) {
+      check(!used.has(key));
+      used.add(key);
+    }
+  }
   const saved = await store().save("assignments", {
     _id: randomUUID(),
     room: room._id,

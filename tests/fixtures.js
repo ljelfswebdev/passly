@@ -268,6 +268,13 @@ export function synthetic() {
   };
   for (const page of ["privacidad", "aviso-legal", "cookies", "condiciones", "ayuda"])
     fields[page] = { title: page, sections: [["Test", "Sample"]] };
+  Object.assign(fields.account.register, {
+    eligibility: "Student declaration",
+    teacherEligibility: "Teacher declaration",
+    agreement: "Accept terms",
+    privacyLink: "Privacy notice",
+    transfer: "Optional import",
+  });
   fields.classroom = Object.fromEntries(
     Object.keys(classroomLabels).map((key) => [key, "Class " + key]),
   );

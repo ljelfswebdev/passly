@@ -68,7 +68,47 @@ export function Catalog({ data, params = {}, history, user, papers = false, book
           papers ? t.title + " " + t.description : t.title.es + " " + t.title.en + " " + t.module,
         ).includes(needle)),
   );
-  const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
+  const pageSize = 24;
+  const pages = bookmarks ? 1 : Math.ceil(items.length / pageSize);
+  const requested = Number(params.pagina);
+  const page =
+    Number.isSafeInteger(requested) && requested > 0 && requested <= pages ? requested : 1;
+  const start = (page - 1) * pageSize;
+  const visible = bookmarks ? items : items.slice(start, start + pageSize);
+  const filters = new URLSearchParams(
+    Object.entries(params).filter(([k, v]) => k !== "pagina" && typeof v === "string" && v),
+  );
+  function queryFor(number) {
+    const search = new URLSearchParams(filters);
+    if (number > 1) search.set("pagina", String(number));
+    return search.toString();
+  }
+  const query = queryFor(page);
+  const pageNumbers = Array.from({ length: pages }, (_, i) => i + 1).filter(
+    (n) => n === 1 || n === pages || Math.abs(n - page) <= 1,
+  );
+  const pagination = pages > 1 && (
+    <nav
+      className="flex flex-wrap items-center justify-center gap-1"
+      aria-label={papers ? mocks.title : data.settings.listings.grammar.title}
+    >
+      {pageNumbers.map((number, index) => {
+        const value = queryFor(number);
+        return (
+          <span key={number} className="inline-flex items-center gap-1">
+            {index > 0 && number > pageNumbers[index - 1] + 1 && <span aria-hidden="true">…</span>}
+            <Link
+              className="grid size-11 place-items-center rounded-xl border border-line bg-surface font-bold hover:border-secondary aria-[current=page]:bg-brand aria-[current=page]:text-white"
+              href={root + (value ? "?" + value : "") + "#resultados"}
+              aria-current={page === number ? "page" : undefined}
+            >
+              {number}
+            </Link>
+          </span>
+        );
+      })}
+    </nav>
+  );
   const countLabel = papers
     ? items.length === 1
       ? "simulacro por componente"
@@ -154,16 +194,17 @@ export function Catalog({ data, params = {}, history, user, papers = false, book
           </button>
         </SearchForm>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div id="resultados" className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-semibold">
           {items.length} {countLabel}
         </p>
-        {query && (
+        {filters.size > 0 && (
           <Link className="text-link" href={destination}>
             Quitar filtros
           </Link>
         )}
       </div>
+      {pagination}
       {!items.length ? (
         <Empty
           title={bookmarks ? "Todavía no has guardado temas" : "No hay resultados"}
@@ -180,7 +221,7 @@ export function Catalog({ data, params = {}, history, user, papers = false, book
           papers={papers}
           root={root}
           suffix={query ? "?volver=" + encodeURIComponent(query) : ""}
-          items={items.map((t) => ({
+          items={visible.map((t) => ({
             slug: t.slug,
             level: profiles.find((profile) => t.routes.includes(profile.id))?.level,
             hasAudio: t.hasAudio,
@@ -197,6 +238,7 @@ export function Catalog({ data, params = {}, history, user, papers = false, book
           }))}
         />
       )}
+      {pagination}
     </>
   );
 }

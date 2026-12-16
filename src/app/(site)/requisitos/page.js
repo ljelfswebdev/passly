@@ -9,13 +9,14 @@ export async function generateMetadata() {
 export default async function Page() {
   const {
     profiles,
-    settings: { requirements: c },
+    settings: { requirements: c, listings },
   } = await publicCatalogue();
   return (
     <Section>
       <Head title={c.title} label={c.label}>
         {c.intro}
       </Head>
+      <Comparison profiles={profiles} />
       <div className="panel grid gap-4">
         <h2 className="h4">{c.subtitle}</h2>
         <p className="text-block">{c.copy}</p>
@@ -23,9 +24,10 @@ export default async function Page() {
           {c.sourceLabel}
         </a>
       </div>
-      <h2>{c.compare}</h2>
-      <Comparison profiles={profiles} />
-      <div>
+      <div className="flex flex-wrap gap-3">
+        <Action href="/simulacros" icon="paper">
+          {listings.mocks.title}
+        </Action>
         <Action href="/diagnostico" variant="gold">
           {c.button}
         </Action>

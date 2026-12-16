@@ -13,6 +13,11 @@ import { MenuEditor, FormsEditor } from "./CollectionEditors";
 
 const labels = {
   classroom: ["Classrooms", "Clases"],
+  eligibility: ["Student age requirement", "Edad para el registro"],
+  teacherEligibility: ["Teacher age requirement", "Edad para profesores"],
+  agreement: ["Terms acceptance", "Aceptación de condiciones"],
+  privacyLink: ["Privacy notice link", "Enlace a privacidad"],
+  transfer: ["Import local activity", "Vincular actividad local"],
   contact: ["Contact", "Contacto"],
   helpTitle: ["Help heading", "Título de ayuda"],
   helpText: ["Help text", "Texto de ayuda"],
@@ -483,7 +488,7 @@ export default function SiteEditor({ initial, version, ready, listing, diagnosti
                 <textarea
                   required
                   maxLength={450}
-                  value={state.classroom[key]}
+                  value={state.classroom[key] ?? ""}
                   onChange={(event) => change({ ...state.classroom, [key]: event.target.value })}
                 />
               </label>

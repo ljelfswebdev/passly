@@ -197,6 +197,12 @@ export function Access({ action, next, token, staff = false, mailReady, copy, re
               label={signIn ? t("Contraseña") : "Contraseña (mínimo 10 caracteres)"}
             />
           )}
+          {copy?.transfer && !staff && (
+            <label className="flex items-start gap-3 text-sm">
+              <input name="claim" type="checkbox" value="yes" className="mt-1 shrink-0" />
+              {copy.transfer}
+            </label>
+          )}
           {action === "reset" && <NewPasswordFields />}
           {signIn && (
             <Link className="text-link w-fit" href="/recuperar">
@@ -204,17 +210,33 @@ export function Access({ action, next, token, staff = false, mailReady, copy, re
             </Link>
           )}
           {register && (
-            <p className="body-small text-muted">
-              Al continuar aceptas las{" "}
-              <Link href="/condiciones" className="text-link">
-                condiciones
+            <div className="grid gap-3 text-sm">
+              <label className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  className="mt-1 shrink-0"
+                  required
+                  name="eligible"
+                  value="yes"
+                />
+                {next === "/profesores" ? copy.teacherEligibility : copy.eligibility}
+              </label>
+              <label className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  className="mt-1 shrink-0"
+                  required
+                  name="terms"
+                  value="yes"
+                />
+                <Link href="/condiciones" target="_blank" className="text-link">
+                  {copy.agreement}
+                </Link>
+              </label>
+              <Link href="/privacidad" target="_blank" className="text-link">
+                {copy.privacyLink}
               </Link>
-              . Consulta cómo tratamos tus datos en{" "}
-              <Link href="/privacidad" className="text-link">
-                privacidad
-              </Link>
-              .
-            </p>
+            </div>
           )}
         </Form>
       )}
@@ -234,7 +256,7 @@ export function Access({ action, next, token, staff = false, mailReady, copy, re
     </div>
   );
 }
-export function Profile({ profile, profiles, mailReady }) {
+export function Profile({ deletionWarning, profile, profiles, mailReady }) {
   const [password, set] = useState("");
   return (
     <div className="grid gap-5">
@@ -301,10 +323,7 @@ export function Profile({ profile, profiles, mailReady }) {
           <summary className="font-bold text-error">Eliminar mi cuenta</summary>
           <div className="mt-4">
             <Form path="auth/delete" label="Eliminar definitivamente" variant="outline">
-              <p>
-                Se eliminarán tu cuenta y todos tus intentos. Si tienes una suscripción, cancélala
-                primero y espera al fin del periodo pagado.
-              </p>
+              <p>{deletionWarning}</p>
               <PasswordField
                 id="confirm"
                 label="Confirma tu contraseña"

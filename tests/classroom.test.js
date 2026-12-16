@@ -227,3 +227,39 @@ test("classroom editorial copy restores without classes, students or submissions
   await restoreContent(exportData);
   assert.deepEqual((await siteFields()).classroom, classroom);
 });
+
+test("teachers can pick a specific format, each easy round or the entire difficulty", async () => {
+  const { exerciseOptions, questionsFor } = await import("../src/lib/classroom/assignments.js");
+  const input = { room: room._id, id: "g05" };
+  await assert.rejects(exerciseOptions(other, input), { status: 404 });
+  const { hash, options } = await exerciseOptions(teacher, input);
+  const groups = options.easy.filter((row) => row.format);
+  assert.equal(groups.length, 8);
+  assert.deepEqual(options.hard.find((row) => row.format === "gap").counts, [10, 10, 10]);
+  assert.equal(options.selfTest.length, 1);
+  const tasks = groups.flatMap(({ format, counts }) =>
+    counts.map((count, round) => ({ id: "g05", stage: "easy", format, round, hash })),
+  );
+  assert.equal(tasks.length, 32);
+  const row = await assign({ tasks });
+  const settings = await siteFields();
+  const ids = new Set();
+  for (const task of row.tasks) {
+    const { questions } = await questionsFor(task, settings);
+    assert.equal(questions.length, 10);
+    for (const q of questions) {
+      assert.equal(q.stage, "easy");
+      assert.equal(q.type, task.format);
+      ids.add(q.id);
+    }
+  }
+  assert.equal(ids.size, 320);
+  for (const invalid of [
+    [tasks[0], tasks[0]],
+    [{ ...tasks[0], round: 4 }],
+    [{ ...tasks[0], round: -1 }],
+    [{ ...tasks[0], hash: "stale" }],
+  ]) {
+    await assert.rejects(assign({ tasks: invalid }), { status: 422 });
+  }
+});

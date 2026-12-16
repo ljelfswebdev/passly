@@ -97,7 +97,12 @@ export function Join({ code, copy: c, account }) {
           />
         </label>
       )}
-      <p className="text-sm text-muted">{c.joinNote}</p>
+      <p className="text-sm text-muted">
+        {c.joinNote}{" "}
+        <Link href="/privacidad" className="text-link">
+          {c.privacyLink}
+        </Link>
+      </p>
       {error && (
         <p role="alert" className="text-error">
           {error}

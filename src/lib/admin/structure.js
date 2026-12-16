@@ -1,4 +1,4 @@
-import { classroomLabels } from "../classroom/labels.js";
+import { classroomLabels, selectionLabels } from "../classroom/labels.js";
 import { RequestError } from "../request-error.js";
 import { safeNext } from "../learning/constants.js";
 
@@ -191,7 +191,11 @@ export function validateRecipients(items) {
   );
 }
 export function validateClassroom(value) {
-  return record(value, Object.keys(classroomLabels).join(" "), "classroom", 450);
+  const current = Object.keys(selectionLabels).some((key) => Object.hasOwn(value || {}, key));
+  const keys = Object.keys(classroomLabels).filter(
+    (key) => current || !Object.hasOwn(selectionLabels, key),
+  );
+  return record(value, keys.join(" "), "classroom", 450);
 }
 export const structure = {
   forms: validateForms,
@@ -202,7 +206,14 @@ export const structure = {
     Object.fromEntries(
       ["login", "register", "forgot", "reset", "verify"].map((k) => [
         k,
-        record(v?.[k], "title intro button", "account." + k, 350),
+        record(
+          v?.[k],
+          k === "register" && v?.register?.eligibility !== undefined
+            ? "title intro button eligibility teacherEligibility agreement privacyLink transfer"
+            : "title intro button",
+          "account." + k,
+          350,
+        ),
       ]),
     ),
 };

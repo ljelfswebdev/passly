@@ -47,9 +47,11 @@ export default async function TopicPractice({ params, searchParams }) {
       );
       const last = rows.find((a) => a.submitted);
       const draft = rows.find((a) => !a.submitted);
-      const amount =
-        (pack.patterns ? sessionLength : Math.min(sessionLength, qs.length)) + " preguntas";
-      const replay = pack.patterns ? rows.length >= roundCount(stage) : rows.length > 0;
+      const used = new Set(rows.flatMap((a) => a.issued || a.results?.map((q) => q.id) || []));
+      const remaining = qs.filter((q) => !used.has(q.id)).length;
+      const size = pack.patterns ? sessionLength : Math.min(sessionLength, remaining || qs.length);
+      const amount = size + " preguntas";
+      const replay = pack.patterns ? rows.length >= roundCount(stage) : !remaining;
       matrix[type] ||= {};
       matrix[type][stage] = {
         amount,

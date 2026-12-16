@@ -209,7 +209,9 @@ export async function start(input, owner, user) {
     const used = new Set(past.flatMap((a) => a.issued || a.results?.map((q) => q.id) || []));
     if (!input.replay && pool.every((q) => used.has(q.id)))
       fail("Ya has visto todas las series. Vuelve al tema y elige Repasar para repetirlas.", 409);
-    questions = shuffle(pool.slice(0, sessionLength)).map((q) => ({
+    const unseen = pool.filter((q) => !used.has(q.id));
+    const next = unseen.length ? unseen : pool;
+    questions = shuffle(next.slice(0, sessionLength)).map((q) => ({
       ...q,
       topicId: topic,
       slug: t.slug,
