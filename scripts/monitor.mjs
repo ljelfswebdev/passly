@@ -59,7 +59,8 @@ async function monitor() {
       assert(body.includes('href="/favicon-96.png"'));
       if (path != "/formularios/derechos") {
         assert(body.includes('name="description"'));
-        assert(!body.includes('name="robots" content="noindex'));
+        const hidden = body.includes('name="robots" content="noindex');
+        assert.equal(hidden, path === "/privacidad");
       }
       assert(/<h1[ >]/.test(body) && body.includes("<title>"));
       assert(!body.includes("NEXT_HTTP_ERROR_FALLBACK") && !body.includes('digest":"'));
