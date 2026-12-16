@@ -43,13 +43,15 @@ export function freeze(q) {
     return { ...q, tiles, slots: sequence.length };
   }
   if (!q.options) return q;
+  const reasons = [];
   let answer;
   const options = shuffle(q.options).map((o) => {
     const id = randomUUID();
+    if (q.reasons) reasons.push(q.reasons[q.options.indexOf(o)]);
     if (o.id === q.answer) answer = id;
     return { id, text: o.text };
   });
-  return { ...q, options, answer };
+  return { ...q, options, answer, ...(q.reasons && { reasons }) };
 }
 export function history(owner) {
   return owner
@@ -78,6 +80,7 @@ export async function start(input, owner, user) {
     pendingAudioSeconds,
     playback,
     hash,
+    deck,
     minutes,
     access = "free";
   const { mode } = input;
@@ -109,6 +112,7 @@ export async function start(input, owner, user) {
       playback = { continuous, individual, help };
     }
     source = p.id;
+    if (["vocabulary", "recall", "dictation"].includes(p.training)) deck = p.deck;
     hash = p.hash;
     route = paper.route;
     title = routeName(route, profiles) + " · " + paper.title;
@@ -232,6 +236,9 @@ export async function start(input, owner, user) {
     if (!pool.length && input.topic && lessons.some((t) => t.id === input.topic))
       fail("Necesitas Plus para este tema.", 403);
     if (!pool.length) fail();
+    const shortReview =
+      mode === "retry" && input.short === true && Boolean(input.topic && input.objective);
+    const minimum = shortReview ? 3 : 7;
     const dueTopics = new Set(queue.filter((q) => q.due <= Date.now()).map((q) => q.topic));
     const subset = shuffle(pool)
       .sort((a, b) =>
@@ -257,7 +264,7 @@ export async function start(input, owner, user) {
     if (
       mode === "retry" &&
       input.objective &&
-      candidates.filter((q) => q.objective === input.objective).length >= 7
+      candidates.filter((q) => q.objective === input.objective).length >= minimum
     )
       candidates = candidates.filter((q) => q.objective === input.objective);
     if (mode === "focus") {
@@ -276,7 +283,7 @@ export async function start(input, owner, user) {
         signatures.add(signature);
         return true;
       });
-    if (ranked.length < 7) fail("Este ejercicio no tiene suficientes preguntas.");
+    if (ranked.length < minimum) fail("Este ejercicio no tiene suficientes preguntas.");
     if (mode === "mixed") {
       // Spread formats over the session, keeping unseen exercises first within each bucket.
       const buckets = new Map();
@@ -290,7 +297,7 @@ export async function start(input, owner, user) {
           if (bucket.length && questions.length < 10) questions.push(bucket.shift());
       }
     } else {
-      questions = ranked.slice(0, mode === "quick" ? 7 : sessionLength);
+      questions = ranked.slice(0, shortReview ? 3 : mode === "quick" ? 7 : sessionLength);
     }
     access = questions.some((q) => pool.find((p) => p.id === q.topicId).access === "plus")
       ? "plus"
@@ -326,6 +333,7 @@ export async function start(input, owner, user) {
     offset: questions[0].offset || 0,
     run,
     revision: hash,
+    ...(deck && { deck }),
     ...(playback && { playback }),
     issued: questions.map((q) => q.id),
     repeat: questions.some((q) => seen.has(q.id)) || input.replay === true,
@@ -396,14 +404,15 @@ export async function submit(id, owner, user, expected) {
     a.submitted = Math.min(now, a.deadline || now);
     a.localDay = dayKey(a.submitted, user?.zone);
     a.score = marks(a.questions, a.answers);
-    a.results = a.questions.map((q) => ({
-      key: (q.topicId || a.source) + "/" + (q.objective || q.group),
+    a.results = a.questions.map((q, index) => ({
+      key: a.deck ? a.deck + "/" + index : (q.topicId || a.source) + "/" + (q.objective || q.group),
+      ...(a.deck && { deck: a.deck, source: a.source }),
       id: q.id,
       topic: q.topicId,
       slug: q.slug,
       block: q.block,
       objective: q.objective,
-      label: q.group || q.hint || q.slug,
+      label: a.deck ? q.group + " · " + (index + 1) : q.group || q.hint || q.slug,
       correct: check(q, a.answers[q.id]),
       open: openTask(q),
     }));

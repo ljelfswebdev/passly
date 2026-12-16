@@ -53,6 +53,7 @@
   color: var(--color-primary);
 }
 @media print {
+  .study-dock,
   .site-frame > :is(header, footer),
   .site-header {
     display: none;

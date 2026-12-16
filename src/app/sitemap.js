@@ -11,6 +11,7 @@ export default async function sitemap() {
     ...(settings.listings.listening ? ["/listening"] : []),
     "/requisitos",
     ...(settings.classroom ? ["/profesores", "/clase"] : []),
+    ...(settings.studio ? ["/vocabulario"] : []),
     "/gramatica",
     "/practicar",
     ...lessons.filter((t) => t.access === "free").map((t) => "/practicar/" + t.slug),

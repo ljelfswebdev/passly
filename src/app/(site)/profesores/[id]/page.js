@@ -1,3 +1,6 @@
+import { Teaching, Prepared, templates, recommendations } from "@/components/classroom/Teaching";
+import Material from "@/components/classroom/Material";
+import { reuseTasks } from "@/lib/classroom/reinforcement";
 import { notFound, redirect } from "next/navigation";
 import Link from "@/components/SiteLink";
 import QRCode from "qrcode";
@@ -66,9 +69,33 @@ export default async function Classroom({ params, searchParams }) {
   const rows = await assignments(room);
   const current = query.tarea ? rows.find((row) => row._id === query.tarea) : rows[0];
   if (query.tarea && !current) notFound();
+  const studio = data.settings.studio;
+  if (query.material && current && studio)
+    return (
+      <Material
+        assignment={current}
+        room={room}
+        settings={data.settings}
+        query={query}
+        base={base}
+      />
+    );
   if (query.nueva && !room.archived) {
+    let preset = [];
+    if (studio && query.serie) preset = templates(data, query.serie);
+    if (studio && current && query.nueva === "plantilla") preset = reuseTasks(current, data) || [];
+    if (studio && current && query.nueva === "refuerzo")
+      preset = await recommendations(room, current, user, data);
+    const title = preset.length
+      ? query.nueva === "refuerzo"
+        ? studio.follow
+        : query.serie
+          ? preset[0].title
+          : current.title
+      : "";
     const labels = data.settings.listings.mocks;
     const skills = {
+      ...(studio && { vocabulary: studio.vocabulary, support: studio.support }),
       reading: labels.skillReading,
       writing: labels.skillWriting,
       listening: labels.skillListening,
@@ -85,7 +112,14 @@ export default async function Classroom({ params, searchParams }) {
           </Link>
         </p>
         <h1 className="h2">{c.newAssignment}</h1>
-        <Builder room={id} library={library(data)} copy={c} skills={skills} />
+        <Builder
+          preset={preset}
+          title={title}
+          room={id}
+          library={library(data)}
+          copy={c}
+          skills={skills}
+        />
       </Section>
     );
   }
@@ -109,7 +143,7 @@ export default async function Classroom({ params, searchParams }) {
             <div className="grid gap-4" key={task._id}>
               <h2 className="h3">{task.title}</h2>
               {items.map((work) => (
-                <WorkReport key={work._id} work={work} copy={c} teacher />
+                <WorkReport studio={studio} key={work._id} work={work} copy={c} teacher />
               ))}
             </div>
           );
@@ -117,6 +151,7 @@ export default async function Classroom({ params, searchParams }) {
       </Section>
     );
   }
+  const works = current ? await summaries(room, { assignment: current._id }) : [];
   return (
     <Section spacing="small" layout="grid min-w-0 grid-cols-1 gap-5">
       <Back href="/profesores">{c.dashboard}</Back>
@@ -145,6 +180,7 @@ export default async function Classroom({ params, searchParams }) {
               <CopyLink url={url} copy={c} />
             </div>
           )}
+          {studio && !room.archived && <Prepared data={data} base={base} />}
           <div className="panel grid gap-2 p-4">
             <h2 className="h5 mb-2">{c.allAssignments}</h2>
             {rows.map((row) => (
@@ -209,12 +245,12 @@ export default async function Classroom({ params, searchParams }) {
         <div className="grid min-w-0 gap-5">
           {room.archived && <Tag tone="grey">{c.archived}</Tag>}
           {current ? (
-            <Register
-              room={room}
-              assignment={current}
-              works={await summaries(room, { assignment: current._id })}
-              copy={c}
-            />
+            <>
+              {studio && (
+                <Teaching room={room} assignment={current} works={works} data={data} base={base} />
+              )}
+              <Register room={room} assignment={current} works={works} copy={c} />
+            </>
           ) : (
             <div className="panel grid min-h-64 place-content-center justify-items-center gap-4 text-center">
               <h2 className="h4">{c.emptyAssignments}</h2>

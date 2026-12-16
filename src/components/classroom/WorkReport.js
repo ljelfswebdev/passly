@@ -1,10 +1,19 @@
+import Listening from "../learning/Listening";
 import { correction, openTask } from "@/lib/learning/assessment";
 import { totals } from "@/lib/classroom/work";
 import { dateTime, elapsed } from "@/lib/classroom/time";
 import { Grade } from "./TeacherControls";
 import { Tag } from "../ui/Shared";
 
-export default function WorkReport({ work, copy: c, teacher = false, visible = true }) {
+export default function WorkReport({
+  work,
+  copy: c,
+  teacher = false,
+  visible = true,
+  studio = null,
+  instructions = null,
+  classCode = null,
+}) {
   const summary = totals([work]);
   return (
     <article className="panel grid min-w-0 gap-5 wrap-anywhere">
@@ -29,6 +38,11 @@ export default function WorkReport({ work, copy: c, teacher = false, visible = t
           )}
         </div>
       </div>
+      {visible && studio && work.score?.maximum && (
+        <b>
+          {studio.points} · {work.score.earned}/{work.score.maximum}
+        </b>
+      )}
       {!visible ? (
         <p className="rounded-xl bg-tint p-4">{c.waiting}</p>
       ) : (
@@ -59,6 +73,23 @@ export default function WorkReport({ work, copy: c, teacher = false, visible = t
                   {info.answer}
                 </p>
               )}
+              {studio && info.weight && (
+                <p>
+                  {studio.points} · {info.points}/{info.weight}
+                </p>
+              )}
+              {classCode && q.hasAudio && q.transcript && (
+                <Listening
+                  attempt={work._id}
+                  classCode={classCode}
+                  question={q.id}
+                  transcript={q.transcript}
+                  cue={q.cue}
+                  labels={instructions}
+                  studio={studio}
+                />
+              )}
+              {info.reason && <p>{info.reason}</p>}
               {info.feedback?.es && <p className="text-muted">{info.feedback.es}</p>}
               {mark?.comment && (
                 <p>

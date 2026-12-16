@@ -31,7 +31,11 @@ function check(condition) {
 export async function questionsFor(task, settings) {
   const pack = await revision(task.hash);
   if (task.kind === "paper") {
-    const questions = pack.questions.map(({ audio, transcript, ...q }) => ({
+    const transcripts = new Map(
+      pack.questions.filter((q) => q.audio).map((q) => [q.id, q.transcript]),
+    );
+    const questions = pack.questions.map(({ audio, ...q }) => ({
+      transcript: transcripts.get(q.audioFrom || q.id),
       ...q,
       hasAudio: Boolean(audio || q.audioFrom),
     }));

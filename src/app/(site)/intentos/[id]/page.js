@@ -8,7 +8,7 @@ import Player from "@/components/learning/Player";
 import { Section, Empty } from "@/components/ui/Shared";
 export const metadata = { title: "Tu intento", robots: { index: false, follow: false } };
 export default async function Page({ params }) {
-  const [{ id }, { owner, user }, { instructions }] = await Promise.all([
+  const [{ id }, { owner, user }, { instructions, studio }] = await Promise.all([
     params,
     session(),
     siteFields(),
@@ -28,5 +28,13 @@ export default async function Page({ params }) {
   }
   if (!a.submitted && a.deadline && a.deadline <= requestTime()) a = await submit(id, owner, user);
   if (a.submitted) redirect("/resultados/" + id);
-  return <Player key={id} initial={project(a)} logged={!!user} instructions={instructions} />;
+  return (
+    <Player
+      key={id}
+      initial={project(a)}
+      logged={!!user}
+      instructions={instructions}
+      studio={studio}
+    />
+  );
 }

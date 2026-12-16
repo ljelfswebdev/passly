@@ -10,6 +10,7 @@ import { Response } from "./Response";
 import Feedback from "./Feedback";
 import { Section, Tag } from "../ui/Shared";
 import Icon from "../ui/Icon";
+import ReadingTools from "./ReadingTools";
 import Listening from "./Listening";
 import Modal from "../ui/Modal";
 
@@ -35,7 +36,7 @@ export function Report({ attempt, id, translation = false }) {
     </div>
   );
 }
-export default function Player({ initial, logged, instructions, classCode }) {
+export default function Player({ initial, logged, instructions, classCode, studio }) {
   const [a, set] = useState(initial),
     [index, select] = useState(initial.index),
     [values, change] = useState(initial.answers);
@@ -296,6 +297,7 @@ export default function Player({ initial, logged, instructions, classCode }) {
               classCode={classCode}
               onPlaying={onPlaying}
               waiting={!!a.pendingAudioSeconds}
+              studio={!a.deadline && !a.pendingAudioSeconds ? studio : null}
               playback={a.playback}
               attempt={a.id}
               question={track}
@@ -321,25 +323,29 @@ export default function Player({ initial, logged, instructions, classCode }) {
               </ol>
             </details>
           )}
-          {q.passage && (
-            <div
-              key={q.passage}
-              lang="en"
-              role="region"
-              aria-label={q.group}
-              tabIndex={q.passage.length > 600 ? 0 : undefined}
-              className="max-h-[42svh] overflow-y-auto rounded-xl bg-background p-5 leading-7 whitespace-pre-line"
-            >
-              {q.passage.split(/(\[\d+\])/g).map((part, i) =>
-                part.match(/^\[\d+\]$/) && q.prompt.startsWith(part) ? (
-                  <mark className="rounded bg-tertiary/25 px-1 font-bold text-primary" key={i}>
-                    {part}
-                  </mark>
-                ) : (
-                  part
-                ),
-              )}
-            </div>
+          {q.passage && studio ? (
+            <ReadingTools passage={q.passage} group={q.group} prompt={q.prompt} copy={studio} />
+          ) : (
+            q.passage && (
+              <div
+                key={q.passage}
+                lang="en"
+                role="region"
+                aria-label={q.group}
+                tabIndex={q.passage.length > 600 ? 0 : undefined}
+                className="max-h-[42svh] overflow-y-auto rounded-xl bg-background p-5 leading-7 whitespace-pre-line"
+              >
+                {q.passage.split(/(\[\d+\])/g).map((part, i) =>
+                  part.match(/^\[\d+\]$/) && q.prompt.startsWith(part) ? (
+                    <mark className="rounded bg-tertiary/25 px-1 font-bold text-primary" key={i}>
+                      {part}
+                    </mark>
+                  ) : (
+                    part
+                  ),
+                )}
+              </div>
+            )
           )}
           {q.image && (
             <Image

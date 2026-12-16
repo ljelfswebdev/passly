@@ -235,6 +235,7 @@ function PatternEditor({ pack, change }) {
   );
 }
 function Questions({ pack, change, bank = "questions", imageReady, onBusy }) {
+  const english = useLanguage().lang === "en";
   const { t: tr } = useLanguage();
 
   const [filter, set] = useState(""),
@@ -548,6 +549,77 @@ function Questions({ pack, change, bank = "questions", imageReady, onBusy }) {
                   onChange={(model) => save({ model })}
                 />
               )}
+              {q.weight && (
+                <Field
+                  label={english ? "Raw marks" : "Puntos brutos"}
+                  disabled
+                  value={q.weight}
+                  onChange={() => {}}
+                />
+              )}
+              {q.credit?.map((row, j) => (
+                <Field
+                  key={"split" + j}
+                  label={
+                    english
+                      ? "Partial credit · separate the segments with |"
+                      : "Crédito parcial · separa los segmentos con |"
+                  }
+                  value={row}
+                  onChange={(text) =>
+                    save({ credit: q.credit.map((v, k) => (k === j ? text : v)) })
+                  }
+                />
+              ))}
+              {q.reasons?.map((row, j) => (
+                <Field
+                  key={"why" + j}
+                  label={(english ? "Option feedback" : "Explicación de la opción") + " " + (j + 1)}
+                  long
+                  value={row}
+                  onChange={(text) =>
+                    save({ reasons: q.reasons.map((v, k) => (k === j ? text : v)) })
+                  }
+                />
+              ))}
+              {q.cue &&
+                [
+                  ["from", "Start (seconds)", "Inicio (segundos)"],
+                  ["to", "End (seconds)", "Fin (segundos)"],
+                  ["text", "Audio evidence", "Fragmento de audio"],
+                ].map(([name, en, es]) => (
+                  <Field
+                    key={name}
+                    label={english ? en : es}
+                    value={q.cue[name]}
+                    long={name === "text"}
+                    onChange={(v) =>
+                      save({ cue: { ...q.cue, [name]: name === "text" ? v : Number(v) } })
+                    }
+                  />
+                ))}
+              {q.proof && (
+                <Field
+                  label={english ? "Reading evidence" : "Pista en la lectura"}
+                  long
+                  value={q.proof}
+                  onChange={(proof) => save({ proof })}
+                />
+              )}
+              {q.card &&
+                [
+                  ["term", "Term", "Expresión"],
+                  ["gloss", "Meaning", "Significado"],
+                  ["example", "Example sentence", "Ejemplo"],
+                  ["tip", "Study tip", "Consejo"],
+                ].map(([name, en, es]) => (
+                  <Field
+                    key={name}
+                    label={english ? en : es}
+                    value={q.card[name]}
+                    onChange={(v) => save({ card: { ...q.card, [name]: v } })}
+                  />
+                ))}
               <Bilingual
                 label={tr("Corrección")}
                 value={q.feedback}

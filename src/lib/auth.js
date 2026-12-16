@@ -324,6 +324,8 @@ export async function authenticate(action, input, current) {
   }
   if (action === "profile") {
     const { route, examDate, preference, zone, goal } = input;
+    const studySkill = input.studySkill ?? user.studySkill ?? "";
+    const studyMinutes = Number(input.studyMinutes ?? user.studyMinutes ?? 15);
     const name = String(input.name || "").trim();
     const { profiles } = await publicCatalogue();
     if (
@@ -332,6 +334,10 @@ export async function authenticate(action, input, current) {
       !["unknown", ...profiles.map((p) => p.id)].includes(route) ||
       !Object.hasOwn(preferences, preference) ||
       !["Europe/Madrid", "Atlantic/Canary"].includes(zone) ||
+      !["", "listening", "reading", "writing", "speaking", "use-of-english", "vocabulary"].includes(
+        studySkill,
+      ) ||
+      ![5, 15, 30].includes(studyMinutes) ||
       !Number.isInteger(+goal) ||
       +goal < 1 ||
       +goal > 7 ||
@@ -340,7 +346,7 @@ export async function authenticate(action, input, current) {
       throw new RequestError("Revisa los datos del perfil.");
     await db.save(
       "users",
-      { ...user, name, route, examDate, preference, zone, goal: +goal },
+      { ...user, name, route, examDate, preference, zone, goal: +goal, studyMinutes, studySkill },
       user.v,
     );
     return { message: "Perfil actualizado." };

@@ -71,6 +71,7 @@ export default function Feedback({ c, review = false }) {
           )}
         </>
       )}
+      {c.reason && <p className="font-semibold">{c.reason}</p>}
       <p>{c.feedback.es}</p>
       <p className="text-muted" lang="en">
         {c.feedback.en}

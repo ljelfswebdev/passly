@@ -38,6 +38,7 @@ export function describe(pack) {
               ],
         }
       : {}),
+    ...(pack.training ? { training: pack.training, deck: pack.deck } : {}),
     ...(pack.mock ? { mock: pack.mock } : {}),
     ...(pack.component !== undefined ? { component: pack.component } : {}),
     ...(pack.questions?.some((q) => q.audio) ? { hasAudio: true } : {}),

@@ -1,4 +1,5 @@
 "use client";
+import { studioLabels } from "@/lib/learning/studio-labels";
 import { classroomLabels } from "@/lib/classroom/labels";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -12,6 +13,8 @@ import Tabs from "./Tabs";
 import { MenuEditor, FormsEditor } from "./CollectionEditors";
 
 const labels = {
+  studio: ["Study tools", "Herramientas de estudio"],
+
   search: ["Search and sharing", "Buscadores y redes sociales"],
   lessonLabel: ["Grammar title prefix", "Título de gramática"],
   exerciseLabel: ["Practice title prefix", "Título de ejercicios"],
@@ -489,19 +492,21 @@ export default function SiteEditor({ initial, version, ready, listing, diagnosti
         className="grid min-w-0 gap-4"
         inert={busy || upload}
       >
-        {active === "classroom" ? (
+        {active === "classroom" || active === "studio" ? (
           <div className="grid gap-4 sm:grid-cols-2">
-            {Object.entries(classroomLabels).map(([key, names]) => (
-              <label key={key} className="field">
-                {names[en ? 0 : 1]}
-                <textarea
-                  required
-                  maxLength={450}
-                  value={state.classroom[key] ?? ""}
-                  onChange={(event) => change({ ...state.classroom, [key]: event.target.value })}
-                />
-              </label>
-            ))}
+            {Object.entries(active === "studio" ? studioLabels : classroomLabels).map(
+              ([key, names]) => (
+                <label key={key} className="field">
+                  {names[en ? 0 : 1]}
+                  <textarea
+                    required
+                    maxLength={450}
+                    value={state[active]?.[key] ?? ""}
+                    onChange={(event) => change({ ...state[active], [key]: event.target.value })}
+                  />
+                </label>
+              ),
+            )}
           </div>
         ) : active === "menus" ? (
           <MenuEditor value={state.menus} change={change} en={en} />

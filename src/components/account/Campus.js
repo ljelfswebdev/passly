@@ -1,3 +1,6 @@
+import Daily from "./Daily";
+import { studyPlan } from "@/lib/learning/study";
+import { upcoming } from "@/lib/classroom/homework";
 import Link from "@/components/SiteLink";
 import Image from "next/image";
 import { Action } from "../ui/Shared";
@@ -10,7 +13,7 @@ import { studyWeek } from "@/lib/learning/week";
 import { nextTask } from "@/lib/learning/plan";
 import { StudyTimer } from "./StudyTimer";
 import { Planner } from "./Planner";
-export default function Campus({ history, user, data }) {
+export default async function Campus({ history, user, data }) {
   const now = requestTime();
   const week = studyWeek(history, user, now);
   const plan = nextTask(history, data.lessons, user, data.settings);
@@ -88,6 +91,16 @@ export default function Campus({ history, user, data }) {
           </Action>
         </div>
       </div>
+      {data.settings.studio && (
+        <Daily
+          initial={user.studyMinutes || 15}
+          copy={data.settings.studio}
+          homework={await upcoming(user)}
+          plans={Object.fromEntries(
+            [5, 15, 30].map((minutes) => [minutes, studyPlan(data, user, history, now, minutes)]),
+          )}
+        />
+      )}
       <nav className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4" aria-label="Accesos rápidos">
         {[
           ["ejercicios", "pencil", "Ejercicios terminados", done.length - mocks],

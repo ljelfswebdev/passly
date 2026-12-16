@@ -132,6 +132,11 @@ export function Errors({ history, data, user, compact = false }) {
       </div>
       {items.map((item) => {
         const t = data.lessons.find((t) => t.id === item.topic);
+        const sibling =
+          item.deck &&
+          data.papers.find(
+            (p) => p.deck === item.deck && p.id !== item.source && permitted(p, user),
+          );
         return (
           <div
             key={item.key}
@@ -156,7 +161,11 @@ export function Errors({ history, data, user, compact = false }) {
                 </Link>
               )}
             </div>
-            {t && permitted(t, user) ? (
+            {sibling ? (
+              <Begin small data={{ mode: "paper", slug: sibling.slug }}>
+                {data.settings.studio?.improve || sibling.title}
+              </Begin>
+            ) : t && permitted(t, user) ? (
               <Begin small data={{ mode: "retry", topic: t.id, objective: item.objective }}>
                 Practicar de nuevo
               </Begin>

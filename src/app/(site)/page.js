@@ -65,6 +65,19 @@ export default async function Home() {
               </Link>
             </div>
             <Comparison profiles={profiles} />
+            {settings.studio && (
+              <Link
+                href="/vocabulario"
+                className="mt-6 flex flex-wrap items-center gap-3 rounded-panel border border-line bg-tint p-5 hover:border-secondary"
+              >
+                <Icon name="book" size={26} />
+                <div className="min-w-0 flex-1">
+                  <h3 className="h5">{settings.studio.title}</h3>
+                  <p className="mt-1 text-sm text-muted">{settings.studio.intro}</p>
+                </div>
+                <Icon name="arrow" />
+              </Link>
+            )}
           </div>
         </section>
       )}

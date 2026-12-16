@@ -1,3 +1,5 @@
+import ExamVocabulary from "@/components/learning/ExamVocabulary";
+import { nextSeries } from "@/lib/learning/study";
 import { mockExams } from "@/lib/learning/mocks";
 import { redirect, notFound } from "next/navigation";
 import Link from "@/components/SiteLink";
@@ -29,7 +31,7 @@ export default async function Page({ params, searchParams }) {
   if (!a.submitted) redirect("/intentos/" + id);
   const access = permitted(a, user);
   const {
-    settings: { instructions, listings },
+    settings: { instructions, listings, studio },
     papers,
     profiles,
   } = await publicCatalogue();
@@ -38,6 +40,15 @@ export default async function Page({ params, searchParams }) {
     a.mode === "paper" &&
     mockExams(profiles, papers).find((group) => group.parts.some((p) => p.id === a.source));
   const nextPaper = exam && exam.parts[exam.parts.findIndex((p) => p.id === a.source) + 1];
+  const source = papers.find((p) => p.id === a.source);
+  const alternative =
+    source &&
+    studio &&
+    access &&
+    nextSeries(
+      source,
+      papers.filter((p) => permitted(p, user)),
+    );
   const s = a.score;
   const focus = a.mode === "focus" && a.topic && a.format;
   const nextLevel = focus && { easy: "medium", medium: "hard" }[a.stage];
@@ -62,11 +73,38 @@ export default async function Page({ params, searchParams }) {
   return (
     <Section layout="mx-auto grid max-w-[970px] gap-6">
       <Head label="Resultados" title={a.title} />
+      {alternative && (
+        <div className="panel flex flex-wrap items-center justify-between gap-3 p-4">
+          <div>
+            <b>{studio.improve}</b>
+            <p>{alternative.title}</p>
+          </div>
+          <Begin small data={{ mode: "paper", slug: alternative.slug }}>
+            {studio.practice}
+          </Begin>
+        </div>
+      )}
+      {source?.deck &&
+        studio &&
+        access &&
+        ["vocabulary", "dictation", "recall"].includes(source.training) && (
+          <Link className="text-link" href={"/vocabulario?tema=" + source.deck}>
+            {studio.cards} →
+          </Link>
+        )}
       <div className="motion-card grid gap-6 rounded-panel bg-navy p-6 text-white md:p-9">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <span className="text-cloud">Preguntas objetivas</span>
             <p className="h2 mt-2">{score(s)}</p>
+            {studio && s.maximum && (
+              <div className="mt-3 grid max-w-md gap-1">
+                <strong>
+                  {studio.points} · {s.earned}/{s.maximum}
+                </strong>
+                <p className="text-sm text-cloud">{studio.scale}</p>
+              </div>
+            )}
           </div>
           <div className="grid grid-cols-3 gap-4 text-center text-sm md:gap-8">
             {[
@@ -99,6 +137,9 @@ export default async function Page({ params, searchParams }) {
       </div>
       {access ? (
         <>
+          {studio && user && source && (
+            <ExamVocabulary attempt={a} user={user} papers={papers} copy={studio} />
+          )}
           <div className="flex flex-wrap gap-3">
             {second && (
               <Begin data={{ mode: "lesson", topic: a.topic, stage: a.stage, previous: id }} gold>
@@ -241,6 +282,8 @@ export default async function Page({ params, searchParams }) {
                     attempt={id}
                     question={q.id}
                     labels={instructions}
+                    studio={studio}
+                    cue={q.cue}
                     transcript={q.transcript}
                   />
                 )}
@@ -255,7 +298,33 @@ export default async function Page({ params, searchParams }) {
                 <h3 className="h5" lang={promptLang(q)}>
                   {q.prompt}
                 </h3>
+                {studio && c.weight && (
+                  <b>
+                    {c.points === 1 ? studio.partial : studio.points} · {c.points}/{c.weight}
+                  </b>
+                )}
+                {studio && q.proof && (
+                  <div className="rounded-xl bg-tint p-4">
+                    <b>{studio.proof}</b>
+                    <p lang="en">{q.proof}</p>
+                  </div>
+                )}
                 <Feedback review c={c} />
+                {studio && c.correct === false && q.topicId && q.objective && (
+                  <div className="justify-self-start">
+                    <Begin
+                      small
+                      data={{
+                        mode: "retry",
+                        topic: q.topicId,
+                        objective: q.objective,
+                        short: true,
+                      }}
+                    >
+                      {studio.improve} · 3
+                    </Begin>
+                  </div>
+                )}
                 {c.checklist && (
                   <Checklist
                     attempt={id}

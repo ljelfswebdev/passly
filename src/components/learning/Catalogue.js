@@ -25,6 +25,10 @@ export function Catalog({ data, params = {}, history, user, papers = false, book
     papers && mocks.skillLabel
       ? {
           "": mocks.skillAll,
+          ...(data.settings.studio && {
+            vocabulary: data.settings.studio.vocabulary,
+            support: data.settings.studio.support,
+          }),
           reading: mocks.skillReading,
           writing: mocks.skillWriting,
           listening: mocks.skillListening,

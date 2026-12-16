@@ -307,6 +307,22 @@ export function Profile({ deletionWarning, profile, profiles, mailReady }) {
                 required
               />
             </label>
+            {profile.skills && (
+              <SelectField
+                label={profile.skillLabel}
+                name="studySkill"
+                defaultValue={profile.studySkill}
+                choices={profile.skills}
+              />
+            )}
+            {profile.budgetLabel && (
+              <SelectField
+                label={profile.budgetLabel}
+                name="studyMinutes"
+                defaultValue={String(profile.studyMinutes)}
+                choices={{ 5: "5 min", 15: "15 min", 30: "30 min" }}
+              />
+            )}
             <SelectField
               name="zone"
               label="Zona horaria"

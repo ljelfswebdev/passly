@@ -1,3 +1,4 @@
+import { studioLabels } from "../learning/studio-labels.js";
 import { classroomLabels, selectionLabels } from "../classroom/labels.js";
 import { RequestError } from "../request-error.js";
 import { safeNext } from "../learning/constants.js";
@@ -225,6 +226,9 @@ export function validateRecipients(items) {
       return [f.id, email];
     }),
   );
+}
+export function validateStudio(input) {
+  return record(input, Object.keys(studioLabels).join(" "), "studio", 450);
 }
 export function validateClassroom(value) {
   const current = Object.keys(selectionLabels).some((key) => Object.hasOwn(value || {}, key));

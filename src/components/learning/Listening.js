@@ -10,6 +10,8 @@ export default function Listening({
   transcript,
   labels,
   playback = null,
+  cue = null,
+  studio = null,
   onPlaying = undefined,
   waiting = false,
 }) {
@@ -86,6 +88,8 @@ export default function Listening({
       ) : (
         <Clip
           key={question}
+          cue={cue}
+          studio={studio}
           audioBase={audioBase}
           question={question}
           labels={labels}
@@ -98,12 +102,44 @@ export default function Listening({
   );
 }
 
-function Clip({ audioBase, question, transcript, labels, onPlaying }) {
+function Clip({ audioBase, question, transcript, labels, onPlaying, studio, cue }) {
+  const audio = useRef(null);
+  const playingCue = useRef(false);
+  const [loop, setLoop] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const focus = transcript && cue && transcript.includes(cue.text) ? cue : null;
+  const offset = focus ? transcript.indexOf(focus.text) : -1;
+  async function replay() {
+    if (!focus) return;
+    const el = audio.current;
+    playingCue.current = true;
+    el.currentTime = focus.from;
+    try {
+      await el.play();
+    } catch {
+      setFailed(true);
+    }
+  }
+  function limit() {
+    if (!playingCue.current || !focus) return;
+    const el = audio.current;
+    if (el.currentTime >= focus.to || el.ended) {
+      if (loop) replay();
+      else {
+        playingCue.current = false;
+        el.pause();
+      }
+    }
+  }
   const [plays, setPlays] = useState(0);
   const [failed, setFailed] = useState(false);
   const review = !!transcript;
 
   function finish(event) {
+    if (playingCue.current) {
+      limit();
+      return;
+    }
     const player = event.currentTarget;
     setPlays(plays + 1);
     if (!review && plays === 0) {
@@ -124,6 +160,11 @@ function Clip({ audioBase, question, transcript, labels, onPlaying }) {
       </div>
       <audio
         controls
+        ref={audio}
+        onTimeUpdate={limit}
+        onPause={(e) => {
+          if (!e.currentTarget.ended) playingCue.current = false;
+        }}
         preload={review ? "none" : "metadata"}
         className="w-full"
         aria-label={labels.replay}
@@ -134,11 +175,57 @@ function Clip({ audioBase, question, transcript, labels, onPlaying }) {
         onCanPlay={() => setFailed(false)}
       />
       {failed && <p role="alert">{labels.audioError}</p>}
+      {studio && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-bold">{studio.speed}</span>
+          {[0.75, 1, 1.25].map((rate) => (
+            <button
+              type="button"
+              key={rate}
+              className="min-h-11 rounded-lg bg-surface px-3 font-bold aria-pressed:bg-brand aria-pressed:text-white"
+              aria-pressed={speed === rate}
+              onClick={() => {
+                audio.current.playbackRate = rate;
+                setSpeed(rate);
+              }}
+            >
+              {rate}×
+            </button>
+          ))}
+        </div>
+      )}
+      {studio && focus && (
+        <div className="grid gap-3">
+          <div className="flex flex-wrap items-center gap-4">
+            <button type="button" className="btn btn-primary btn-small" onClick={replay}>
+              <Icon name="headphones" />
+              {studio.cue}
+            </button>
+            <label className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold">
+              <input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} />
+              {studio.repeat}
+            </label>
+          </div>
+          {focus.text !== transcript && (
+            <p lang="en" className="rounded-xl bg-surface p-3 font-semibold">
+              {focus.text}
+            </p>
+          )}
+        </div>
+      )}
       {review ? (
         <details>
           <summary className="font-bold">{labels.transcript}</summary>
           <p className="mt-2 whitespace-pre-line" lang="en">
-            {transcript}
+            {focus ? (
+              <>
+                {transcript.slice(0, offset)}
+                <mark className="bg-tertiary/25 font-bold text-primary">{focus.text}</mark>
+                {transcript.slice(offset + focus.text.length)}
+              </>
+            ) : (
+              transcript
+            )}
           </p>
         </details>
       ) : (

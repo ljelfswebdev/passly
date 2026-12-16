@@ -78,10 +78,62 @@ export function validateQuestion(q, path, topic, paper = false) {
     q,
     "id stage objective prompt feedback type options answer accepted caseSensitive ignorePunctuation pairs groups turns replacements decoys" +
       (paper
-        ? " audio audioFrom transcript passage group image imageAlt imageId minimum model checklist anchor"
+        ? " audio audioFrom transcript passage group image imageAlt imageId minimum model checklist anchor weight credit maxWords cue reasons card proof"
         : ""),
     path,
   );
+  if (paper) {
+    if (q.weight !== undefined) ensure(q.weight === 2 && !openTask(q), path + ".weight");
+    if (q.maxWords !== undefined)
+      ensure([5, 6].includes(q.maxWords) && q.credit !== undefined, path + ".maxWords");
+    if (q.credit !== undefined) {
+      list(q.credit, path + ".credit", 50);
+      ensure(
+        q.weight === 2 && q.type === "gap" && q.credit.length === q.accepted?.length,
+        path + ".credit",
+      );
+      q.credit.forEach((row, i) => {
+        value(row, path + ".credit", 250);
+        const parts = row.split("|");
+        ensure(
+          parts.length === 2 &&
+            parts.every((x) => x.trim()) &&
+            normalized(parts.join(" "), q) === normalized(q.accepted[i], q),
+          path + ".credit",
+        );
+      });
+    }
+    if (q.proof !== undefined) {
+      value(q.proof, path + ".proof", 1200);
+      ensure(q.passage?.includes(q.proof), path + ".proof");
+    }
+    if (q.reasons !== undefined) {
+      list(q.reasons, path + ".reasons", 12);
+      ensure(q.reasons.length === q.options?.length, path + ".reasons");
+      q.reasons.forEach((r) => value(r, path + ".reasons", 600));
+    }
+    if (q.cue !== undefined) {
+      shape(q.cue, "from to text", path + ".cue");
+      const { from, to, text } = q.cue;
+      ensure(
+        Number.isFinite(from) && Number.isFinite(to) && from >= 0 && to > from && to <= 3600,
+        path + ".cue",
+      );
+      value(text, path + ".cue.text", 6000);
+      ensure(
+        (
+          q.transcript || topic.questions?.find((item) => item.id === q.audioFrom)?.transcript
+        )?.includes(text),
+        path + ".cue.text",
+      );
+    }
+    if (q.card !== undefined) {
+      shape(q.card, "term gloss example tip", path + ".card");
+      for (const k of ["term", "gloss", "example", "tip"])
+        value(q.card[k], path + ".card." + k, 450);
+      ensure(q.card.example.includes(q.card.term), path + ".card");
+    }
+  }
   key(q.id, path + ".id");
   ensure(q.id.startsWith(topic.id + "-"), path + ".id", "Empieza con " + topic.id + "-.");
   value(q.prompt, path + ".prompt");
@@ -449,7 +501,7 @@ export function validateLesson(pack, profiles = []) {
 export function validatePaper(p, profiles = []) {
   shape(
     p,
-    "kind schemaVersion id slug title route minutes access description questions component mock programme",
+    "kind schemaVersion id slug title route minutes access description questions component mock programme training deck",
     "paper",
   );
   ensure(p.kind === "paper" && p.schemaVersion === 1, "paper");
@@ -463,6 +515,19 @@ export function validatePaper(p, profiles = []) {
     const profile = profiles.find((r) => r.id === p.route);
     ensure(Number.isInteger(p.component) && !!profile.parts[p.component], "component");
   }
+  if (p.training !== undefined) {
+    ensure(
+      !p.mock &&
+        ["support", "vocabulary", "recall", "dictation", "conversation"].includes(p.training),
+      "training",
+    );
+    key(p.deck, "deck");
+    if (p.training === "vocabulary")
+      ensure(
+        p.questions?.every((q) => q.card),
+        "cards",
+      );
+  } else ensure(p.deck === undefined, "deck");
   if (p.mock !== undefined) {
     value(p.mock, "mock", 75);
     ensure(Number.isInteger(p.component), "component");

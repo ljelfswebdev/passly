@@ -89,10 +89,47 @@ export function publicQuestion(q) {
     replacements: q.replacements,
   };
 }
+// Only editorially supplied segment boundaries earn partial marks.
+// Match complete tokens at the correct edge of a single accepted variant.
+export function rawMarks(q, value, correct = check(q, value)) {
+  if (correct === null) return 0;
+  if (correct) return q.weight || 1;
+  if (!q.credit || typeof value !== "string") return 0;
+  const text = normalized(value, q);
+  const tokens = text.split(/\s+/u);
+  const limit = q.maxWords || 6;
+  const length = tokens.reduce(
+    (total, token) => total + (/(n't|'(d|ll|m|re|ve))$/u.test(token) ? 2 : 1),
+    0,
+  );
+  if (length < limit - 3 || length > limit) return 0;
+  const keyword = q.prompt.match(/\b[A-Z]{2,}\b/u)?.[0]?.toLowerCase();
+  if (
+    keyword &&
+    !tokens.some(
+      (t) =>
+        t === keyword ||
+        t === keyword + "n't" ||
+        t.startsWith(keyword + "'") ||
+        (keyword === "can" && t === "can't"),
+    )
+  )
+    return 0;
+  return Number(
+    q.credit.some((row) => {
+      const [left, right] = row.split("|").map((part) => normalized(part, q));
+      return (
+        text === left || text === right || text.startsWith(left + " ") || text.endsWith(" " + right)
+      );
+    }),
+  );
+}
 export function correction(q, value) {
   const correct = check(q, value);
   return {
     correct,
+    ...(q.weight && { points: rawMarks(q, value, correct), weight: q.weight }),
+    ...(q.reasons && { reason: q.reasons[q.options.findIndex((option) => option.id === value)] }),
     pairs:
       q.type === "pairs"
         ? pairReview(q, value)
@@ -114,17 +151,32 @@ export function correction(q, value) {
   };
 }
 export function marks(questions, answers) {
+  let earned = 0,
+    maximum = 0,
+    weighted = false;
   let correct = 0,
     blank = 0,
     incorrect = 0,
     review = 0;
   for (const q of questions) {
+    if (!openTask(q)) {
+      weighted ||= Boolean(q.weight);
+      maximum += q.weight || 1;
+      earned += rawMarks(q, answers[q.id]);
+    }
     if (openTask(q)) review++;
     else if (!answered(q, answers[q.id])) blank++;
     else if (check(q, answers[q.id])) correct++;
     else incorrect++;
   }
-  return { correct, incorrect, blank, total: correct + incorrect + blank, review };
+  return {
+    correct,
+    incorrect,
+    blank,
+    total: correct + incorrect + blank,
+    review,
+    ...(weighted && { earned, maximum }),
+  };
 }
 export function applyChange(a, input) {
   const { index, value, flag, hint, commit } = input;

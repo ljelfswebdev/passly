@@ -9,14 +9,14 @@ import SelectField from "@/components/ui/SelectField";
 import RoundPicker, { selectionKey } from "./RoundPicker";
 import Icon from "../ui/Icon";
 
-export default function Builder({ room, library, copy: c, skills }) {
+export default function Builder({ room, library, copy: c, skills, preset = [], title = "" }) {
   const [query, search] = useState("");
   const [kind, chooseKind] = useState("grammar");
   const [level, chooseLevel] = useState("");
   const [skill, chooseSkill] = useState("");
   const [stage, chooseStage] = useState("easy");
   const [format, chooseFormat] = useState("");
-  const [selected, select] = useState([]);
+  const [selected, select] = useState(preset);
   const [feedback, chooseFeedback] = useState("immediate");
   const [limit, show] = useState(12);
   const [busy, wait] = useState(false);
@@ -176,7 +176,7 @@ export default function Builder({ room, library, copy: c, skills }) {
       <aside className="panel grid min-w-0 gap-4 lg:sticky lg:top-28 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto">
         <label className="field">
           {c.assignmentName}
-          <input required name="title" maxLength={80} />
+          <input required name="title" defaultValue={title} maxLength={80} />
         </label>
         <div className="grid gap-3 rounded-xl bg-tint p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">

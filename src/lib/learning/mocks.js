@@ -19,6 +19,8 @@ export function mockExams(profiles, papers) {
 
 // Component numbers differ by certificate. A2 combines two skills in its first paper.
 export function paperSkills(paper, profile) {
+  if (["support", "vocabulary", "recall"].includes(paper.training))
+    return [paper.training === "support" ? "support" : "vocabulary"];
   if (paper.hasAudio) return ["listening"];
   const section = profile?.parts[paper.component]?.[0] || paper.title;
   const skills = [];

@@ -28,6 +28,7 @@ export default async function Page({ params, searchParams }) {
   ]);
   if (!user) redirect("/login?next=" + sectionLink(key));
   const c = data.settings.classroom;
+  const skills = data.settings.listings.mocks;
   if (key === "clases" && !c) notFound();
   const accountPage = key === "clases" ? c.myClasses : personalMenu[key];
   const teacher = teacherAccount(user);
@@ -112,6 +113,19 @@ export default async function Page({ params, searchParams }) {
               examDate,
               goal,
               verified: !!user.verifiedAt,
+              budgetLabel: data.settings.studio?.time,
+              studyMinutes: user.studyMinutes || 15,
+              studySkill: user.studySkill || "",
+              skillLabel: skills.skillLabel,
+              skills: data.settings.studio && {
+                "": skills.skillAll,
+                listening: skills.skillListening,
+                reading: skills.skillReading,
+                writing: skills.skillWriting,
+                speaking: skills.skillSpeaking,
+                "use-of-english": skills.skillUse,
+                vocabulary: data.settings.studio.vocabulary,
+              },
             }}
             profiles={data.profiles}
             mailReady={mailReady()}

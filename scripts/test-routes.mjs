@@ -100,7 +100,12 @@ async function visit(url, data, method = data ? "POST" : "GET") {
       ],
       "/mi-cuenta/ejercicios": ["ruta", "estado"],
       "/mi-cuenta/simulacros": ["ruta", "estado"],
-      "/mi-cuenta/perfil": ["route", "preference", "zone"],
+      "/mi-cuenta/perfil": [
+        "route",
+        "preference",
+        "zone",
+        ...(snapshot.fields.studio ? ["studyMinutes", "studySkill"] : []),
+      ],
       "/blog": ["tema", "examen", "orden"],
       "/admin": [null],
       "/admin/ingresos": [null, "period", "filter"],
@@ -226,6 +231,14 @@ try {
         403,
       );
     }
+  }
+  if (snapshot.fields.studio) {
+    const studio = snapshot.fields.studio;
+    const page = await visit("/vocabulario");
+    assert.equal(page.status, 200);
+    assert.ok(page.body.includes(studio.title));
+    assert.ok((await visit("/simulacros?destreza=vocabulary")).body.includes(studio.vocabulary));
+    assert.equal((await visit("/api/vocabulary", { id: "missing" })).status, 401);
   }
   const openPricing = await visit("/precios");
   if (snapshot.fields.pricing.comingSoon)
@@ -789,6 +802,18 @@ try {
       feedback: "manual",
     });
     const assignment = await db.get("assignments", published.id);
+    if (snapshot.fields.studio) {
+      for (const tool of ["plan", "sheet", "present", "key"]) {
+        const view = await visit(dashboard + "?tarea=" + assignment._id + "&material=" + tool);
+        assert.equal(view.status, 200);
+        assert.ok(view.body.includes(snapshot.fields.studio[tool]));
+      }
+      assert.ok(
+        (await visit(dashboard + "?tarea=" + assignment._id + "&nueva=plantilla")).body.includes(
+          "Homework",
+        ),
+      );
+    }
     const panel = "/clase/" + room.code;
     const classroom = "classroom/" + room.code;
     const start = { action: "start", assignment: published.id, task: assignment.tasks[0].id };
@@ -852,6 +877,13 @@ try {
     assert.match(report.body, /Ana L\./);
     assert.match(report.body, /Paz R\./);
     assert.doesNotMatch(report.body, /new-student@example.test|class-learner@example.test|pinHash/);
+    if (snapshot.fields.studio) {
+      const studio = snapshot.fields.studio;
+      assert.ok(report.body.includes(studio.follow));
+      const repeat = await visit(dashboard + "?tarea=" + published.id + "&nueva=refuerzo");
+      assert.ok(repeat.body.includes(studio.follow));
+      assert.ok(!repeat.body.includes("pinHash"));
+    }
     const studentId = work.student;
     assert.ok((await visit(dashboard + "?alumno=" + studentId)).body.includes(copy.response));
     const csv = await visit("/api/classes/export?room=" + room._id);

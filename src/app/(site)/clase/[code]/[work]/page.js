@@ -18,18 +18,31 @@ export default async function Page({ params }) {
     if (error.status === 404) notFound();
     throw error;
   });
-  const { classroom: c, instructions } = await siteFields();
+  const { classroom: c, instructions, studio } = await siteFields();
   if (!work.submitted) {
     if (closed(assignment)) redirect(back);
     return (
-      <Player classCode={code} initial={project(work)} key={work._id} instructions={instructions} />
+      <Player
+        classCode={code}
+        initial={project(work)}
+        key={work._id}
+        instructions={instructions}
+        studio={studio}
+      />
     );
   }
   return (
     <Section spacing="small" layout="mx-auto grid max-w-4xl gap-5">
       <Back href={back}>{c.classBack}</Back>
       <h1 className="h3">{assignment.title}</h1>
-      <WorkReport work={work} copy={c} visible={released(assignment)} />
+      <WorkReport
+        work={work}
+        copy={c}
+        studio={studio}
+        instructions={instructions}
+        classCode={code}
+        visible={released(assignment)}
+      />
     </Section>
   );
 }

@@ -11,23 +11,32 @@ El 15 de diciembre de 2026 se revisaron los formatos generales, los modelos de p
 
 Según la [escala de resultados de Cambridge](https://www.cambridgeenglish.org/exams-and-tests/qualifications/results/), los umbrales para acreditar el nivel de cada examen son 120, 140, 160 y 180 puntos, respectivamente. La media incluye una puntuación de Use of English en B2 y C1. La aplicación informa de aciertos y errores en cada serie. Las conversiones de resultados oficiales requieren pruebas calibradas. Los colores identifican niveles dentro de Passly.
 
-## Inventario de esta edición
+## Inventario del 16 de diciembre de 2026
 
-| Nivel      | Temas | Preguntas guiadas | Ejercicios complementarios | Series de Listening | Preguntas de Listening | Audios |
-| ---------- | ----: | ----------------: | -------------------------: | ------------------: | ---------------------: | -----: |
-| A2 y bases |    60 |             2.400 |                        274 |                  20 |                    248 |    176 |
-| B1         |    40 |             3.520 |                        720 |                  20 |                    248 |    188 |
-| B2         |    40 |             3.520 |                        720 |                  20 |                    278 |    188 |
-| C1         |    40 |             3.520 |                        720 |                  20 |                    278 |    158 |
+| Nivel      | Temas | Preguntas guiadas | Series independientes | Series con audio | Preguntas con audio | Pistas |
+| ---------- | ----: | ----------------: | --------------------: | ---------------: | ------------------: | -----: |
+| A2 y bases |    72 |             3.600 |                    95 |               44 |                 354 |    240 |
+| B1         |    84 |             7.920 |                   111 |               44 |                 354 |    252 |
+| B2         |    84 |             7.920 |                   111 |               44 |                 384 |    252 |
+| C1         |    84 |             7.920 |                   111 |               44 |                 384 |    222 |
 
-- Las 12.960 preguntas guiadas tienen enunciados distintos dentro de cada nivel. Las nuevas series parten de 384 estructuras con variaciones de vocabulario. Los 2.434 ejercicios complementarios reutilizan parte del contenido en otros formatos. Las 48.000 variantes de A2 y bases se contabilizan aparte. Los 96 temas añadidos son gratuitos.
-- Cada nivel incluye seis simulacros completos de acceso gratuito. Los 24 modelos contienen 1.680 preguntas objetivas y 132 tareas de autoevaluación. En total hay 90 pruebas con cronómetro por defecto y 76 series independientes. El alumno puede descansar entre componentes y reanudar un intento guardado. Durante una prueba cronometrada el reloj sigue corriendo al salir. En las pruebas de Listening con cronómetro, la cuenta atrás comienza cuando suena el primer audio, tanto en el modo completo como por pregunta. El reloj sigue corriendo al pausar el audio, cambiar de modo o recargar la página. En **Páginas → Instrucciones de ejercicios** se edita el aviso de inicio.
+- Los 324 temas reúnen 27.360 preguntas guiadas. Las variantes generadas y los repasos quedan fuera de ese recuento.
+- Las 428 series independientes suman 2.249 preguntas y tareas. Incluyen 152 series gratuitas nuevas con 776 actividades. Las tarjetas, el dictado y la recuperación escrita trabajan el mismo vocabulario en contextos y formatos relacionados. Hay 192 entradas de vocabulario y 32 colecciones.
+- Cada nivel tiene seis simulacros completos. Los modelos 1 y 2 son gratuitos y del 3 al 6 requieren Plus fuera del aula. Los 24 modelos contienen 1.680 preguntas objetivas y 132 tareas de autoevaluación en 90 pruebas. Las columnas de audio incluyen las pruebas de Listening de los simulacros y las series independientes.
 - El diagnóstico selecciona diez preguntas para el objetivo del alumno. Si aún desconoce su objetivo, recibe una muestra mixta. El diagnóstico orienta el repaso.
 - Los simulacros siguen la estructura y el número de tareas de las guías enlazadas. Los 24 modelos incluyen textos ampliados y grabaciones propias. Consulta las [mediciones de lectura y audio por modelo](LONGITUD-SIMULACROS.md). En B1, B2 y C1 el alumno elige entre varias opciones para la segunda tarea de Writing. La prueba oral se realiza en pareja con imágenes y turnos. Las tareas abiertas se autoevalúan con modelos y criterios. El sitio guarda notas escritas y no graba la voz del alumno.
-- Los resultados son aciertos por pregunta. No se asignan los puntos parciales de las transformaciones ni se convierte la puntuación a la escala de Cambridge. Cada simulacro constituye una versión de estudio independiente, sin calibración oficial. Los estímulos visuales de algunas preguntas usan pictogramas con etiquetas en inglés.
-- El banco contiene 710 pistas distintas que suman unos 313 minutos sin contar locuciones de instrucciones ni repeticiones. Cada nivel ofrece seis exámenes de Listening, seis series de comprensión y ocho dictados de diez frases basados en los temas de gramática. En los simulacros, **Examen completo** reproduce de principio a fin las instrucciones, las dos escuchas y las pausas de lectura y revisión. El estudiante avanza por las preguntas a mano. **Por pregunta** permite estudiar una pista por separado. En los audios compartidos se pueden desplegar todas las preguntas y avanzar sin interrumpir la pista. Las transcripciones aparecen después de entregar.
+- Los resultados muestran aciertos por pregunta. Las nuevas versiones de Reading and Use of English de B2 y C1 también muestran puntos de práctica sobre 70 y 78 respectivamente. La parte 4 admite crédito parcial según los segmentos de la clave editorial. Cada simulacro es independiente y carece de calibración oficial. Los estímulos visuales de algunas preguntas usan pictogramas con etiquetas en inglés.
+- Cada pregunta de audio de la nueva edición incluye una pista de repaso. Los intervalos son aproximados. Algunas pistas abarcan una intervención o un diálogo breve completo. En el aula se muestran al publicar la corrección. En los simulacros, **Examen completo** reproduce las instrucciones, las dos escuchas y las pausas de lectura y revisión.
 - Se usó [Piper en_GB-vctk-medium](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_GB/vctk/medium/MODEL_CARD) para sintetizar las voces. Corpus [VCTK 0.92](https://doi.org/10.7488/ds/2645) de C. Veaux, J. Yamagishi y K. MacDonald, University of Edinburgh, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). El equipo debe escuchar las pistas y revisar las variantes gramaticales, los modelos y los derechos de uso antes de una apertura comercial.
 - El blog contiene 13 artículos publicados, incluidos ocho nuevos con estrategias de examen y ejercicios, dos por nivel.
+
+## Herramientas de estudio y de clase
+
+En **Páginas → Vocabulario y herramientas** se editan las etiquetas de las tarjetas, el plan diario, los recursos de clase y la revisión de respuestas. Las series de vocabulario, escritura y dictado de cada tema comparten un identificador de colección y deben mantener el mismo orden de palabras. En **Simulacros** se editan las pistas, los ejemplos y las claves. Al modificar una clave de crédito parcial, separa sus dos segmentos con una barra vertical. Comprueba que la unión de ambos coincide con la respuesta aceptada. Los tiempos de inicio y fin de la pista se expresan en segundos desde el principio de la grabación individual.
+
+El perfil permite elegir una destreza y una duración preferida. El plan diario prioriza los repasos pendientes, errores recientes y la proximidad del examen. Las notas y los resaltados de lectura solo duran mientras esté abierto el ejercicio. El cuaderno de vocabulario se guarda en la cuenta.
+
+En la clase, el profesor puede partir de una plantilla o consultar los errores más frecuentes de la última entrega completada de cada alumno. El refuerzo se prepara como borrador editable. Se publica únicamente al enviar el formulario. La ficha, el solucionario, la proyección y el plan de clase pertenecen al profesor. Una tarea ya publicada conserva su versión original del material.
 
 ## Publicación y copias
 

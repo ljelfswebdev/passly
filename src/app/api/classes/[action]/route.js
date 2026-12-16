@@ -1,3 +1,6 @@
+import { recordingData } from "@/lib/learning/recording";
+import { audioResponse } from "@/lib/learning/audio-response";
+import { questionsFor } from "@/lib/classroom/assignments";
 import { endpoint } from "@/lib/api";
 import { RequestError } from "@/lib/request-error";
 import { siteFields } from "@/lib/admin/site";
@@ -38,6 +41,19 @@ export const POST = endpoint(
 );
 
 export const GET = endpoint(async ({ user, params, request }) => {
+  if (params.action === "audio") {
+    const query = new URL(request.url).searchParams;
+    const room = await teacherRoom(user, query.get("room"));
+    const row = await assignmentIn(room, query.get("assignment"));
+    const task = row.tasks.find((t) => t.id === query.get("task"));
+    if (task?.kind !== "paper") throw new RequestError("Audio no disponible.", 404);
+    const { questions } = await questionsFor(task, await siteFields());
+    const bytes = await recordingData(
+      { mode: "paper", revision: task.hash, questions },
+      query.get("question"),
+    );
+    return audioResponse(bytes, request);
+  }
   if (params.action !== "export") throw new RequestError("Acción desconocida.", 404);
   const query = new URL(request.url).searchParams;
   const room = await teacherRoom(user, query.get("room"));
