@@ -1,3 +1,4 @@
+import { pageMeta, snippet } from "@/lib/search";
 import { trialAllowed } from "@/lib/trial";
 import { redirect } from "next/navigation";
 import { session } from "@/lib/auth";
@@ -27,8 +28,22 @@ const titleFor = (page, f) =>
         : null;
 export async function generateMetadata({ params }) {
   const { page } = await params;
+  const settings = await siteFields();
+  const title = titleFor(page, settings) || "Passly";
+  if (infoPages.includes(page) || page === "preguntas-frecuentes") {
+    const description =
+      page === "preguntas-frecuentes"
+        ? settings.faq
+            .slice(0, 3)
+            .map((row) => row[0])
+            .join(" ")
+        : snippet(title, settings[page].sections[0][1]);
+    return pageMeta("/" + page, title, description, {
+      index: page === "preguntas-frecuentes" || page === "ayuda",
+    });
+  }
   return {
-    title: titleFor(page, await siteFields()) || "Passly",
+    title,
     robots: { index: !Object.hasOwn(auth, page) },
     referrer: Object.hasOwn(auth, page) ? "no-referrer" : undefined,
     alternates: { canonical: "/" + page },

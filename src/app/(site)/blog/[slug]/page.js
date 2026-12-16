@@ -1,3 +1,6 @@
+import { publicCatalogue } from "@/lib/auth";
+import { pageMeta, breadcrumbs, absolute } from "@/lib/search";
+import SearchData from "@/components/SearchData";
 import { cache } from "react";
 import { notFound } from "next/navigation";
 import { Section, Back, Action } from "@/components/ui/Shared";
@@ -14,19 +17,15 @@ const read = cache(async (slug) => {
 });
 export async function generateMetadata({ params }) {
   const post = await read((await params).slug);
-  return {
-    title: post.title,
-    description: post.excerpt,
-    alternates: { canonical: "/blog/" + post._id },
-    openGraph: {
+  return pageMeta("/blog/" + post._id, post.title, post.excerpt, {
+    image: post.cover?.url,
+    article: {
       type: "article",
-      title: post.title,
-      description: post.excerpt,
       publishedTime: new Date(post.releaseAt).toISOString(),
+      modifiedTime: new Date(Math.max(post.updated || 0, post.releaseAt)).toISOString(),
       authors: [post.author],
-      ...(post.cover ? { images: [post.cover.url] } : {}),
     },
-  };
+  });
 }
 export default async function Post({ params, searchParams }) {
   const [post, query, available] = await Promise.all([
@@ -34,6 +33,9 @@ export default async function Post({ params, searchParams }) {
     searchParams,
     publicPosts(requestTime()),
   ]);
+  const { profiles, settings } = await publicCatalogue();
+  const exam = profiles.find((p) => p.level?.toLowerCase() === post.exam);
+  const path = "/blog/" + post._id;
   const back = new URLSearchParams();
   for (const key of ["q", "tema", "examen", "orden", "pagina"])
     if (typeof query[key] === "string") back.set(key, query[key].slice(0, 100));
@@ -43,12 +45,38 @@ export default async function Post({ params, searchParams }) {
     .slice(0, 3);
   return (
     <>
+      <SearchData
+        items={[
+          breadcrumbs([settings.listings.blog.title, "/blog"], [post.title, path]),
+          {
+            "@type": "BlogPosting",
+            headline: post.title,
+            description: post.excerpt,
+            author: { "@type": "Organization", name: post.author },
+            datePublished: new Date(post.releaseAt).toISOString(),
+            dateModified: new Date(Math.max(post.updated || 0, post.releaseAt)).toISOString(),
+            ...(post.cover?.url ? { image: [absolute(post.cover.url)] } : {}),
+            mainEntityOfPage: absolute(path),
+            inLanguage: "es-ES",
+            publisher: {
+              "@type": "Organization",
+              name: "Passly",
+              logo: absolute("/favicon-192.png"),
+            },
+          },
+        ]}
+      />
       <Section background="white" spacing="small">
         <div className="mx-auto w-full max-w-[840px]">
           <Back href={"/blog" + (back.size ? "?" + back + "#articulos" : "")}>Volver al blog</Back>
         </div>
         <Article post={post} />
         <div className="mx-auto flex w-full max-w-[720px] flex-wrap gap-3 border-t border-line py-7">
+          {exam && (
+            <Action href={"/certificados/" + exam.id}>
+              {settings.general.search?.[post.exam]?.title || exam.title}
+            </Action>
+          )}
           <Action href="/practicar" variant="gold">
             Practicar inglés
           </Action>

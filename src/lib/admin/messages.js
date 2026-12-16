@@ -1,5 +1,6 @@
 // Only translate interface strings. Stored fields and editorial previews keep their own languages.
 const english = {
+  "Alumnos e ingresos": "Students and income",
   "Teacher · Profesor": "Teacher · Classroom access",
   "Acceso a Plus y a sus propias clases. Sin permisos de administración.":
     "Includes Plus and their own classes. No site administration privileges.",

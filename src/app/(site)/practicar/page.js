@@ -1,3 +1,4 @@
+import { listingMeta } from "@/lib/search";
 import Link from "@/components/SiteLink";
 import { Section, Head, Action } from "@/components/ui/Shared";
 import { session, studyHistory, publicCatalogue } from "@/lib/auth";
@@ -5,9 +6,9 @@ import { hasPlus, permitted } from "@/lib/billing/access";
 import { resumeAttempt } from "@/lib/learning/plan";
 import { formats } from "@/lib/learning/exercises";
 import { TopicPicker } from "@/components/learning/Practice";
-export async function generateMetadata() {
-  const copy = (await publicCatalogue()).settings.listings.practice;
-  return { title: copy.title, description: copy.intro, alternates: { canonical: "/practicar" } };
+export async function generateMetadata({ searchParams }) {
+  const data = await publicCatalogue();
+  return listingMeta("/practicar", data.settings.listings.practice, await searchParams, 1);
 }
 export default async function Page({ searchParams }) {
   const [

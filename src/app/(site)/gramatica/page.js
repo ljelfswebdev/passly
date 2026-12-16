@@ -1,9 +1,15 @@
+import { listingMeta } from "@/lib/search";
 import { Section, Head, Action } from "@/components/ui/Shared";
 import { Catalog } from "@/components/learning/Catalogue";
 import { session, studyHistory, publicCatalogue } from "@/lib/auth";
-export async function generateMetadata() {
-  const copy = (await publicCatalogue()).settings.listings.grammar;
-  return { title: copy.title, description: copy.intro, alternates: { canonical: "/gramatica" } };
+export async function generateMetadata({ searchParams }) {
+  const data = await publicCatalogue();
+  return listingMeta(
+    "/gramatica",
+    data.settings.listings.grammar,
+    await searchParams,
+    Math.ceil(data.lessons.length / 24),
+  );
 }
 export default async function Page({ searchParams }) {
   const [data, history, { user }, params] = await Promise.all([

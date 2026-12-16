@@ -1,5 +1,6 @@
 import {
   structure,
+  searchCopy,
   skillFields,
   validateSkills,
   validateClassroom,
@@ -148,6 +149,9 @@ export async function saveSite(user, { version, changes }) {
     const diagnostic = section === "diagnostic";
     ensure(diagnostic || Object.hasOwn(site.fields, section), section);
     // Older catalogues can add this optional instruction through the editor.
+    if (section === "general" && input?.search) {
+      site.fields.general.search = searchCopy(input.search);
+    }
     if (section === "instructions" && input?.audioClock !== undefined) {
       site.fields.instructions.audioClock ??= "";
     }

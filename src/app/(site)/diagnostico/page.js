@@ -1,10 +1,11 @@
+import { pageMeta } from "@/lib/search";
 import { publicCatalogue, session, studyHistory } from "@/lib/auth";
 import { Section, Label, Action } from "@/components/ui/Shared";
 import { Diagnostic } from "@/components/learning/Controls";
 import Icon from "@/components/ui/Icon";
 export async function generateMetadata() {
   const copy = (await publicCatalogue()).settings.diagnosticPage;
-  return { title: copy.title, description: copy.intro, alternates: { canonical: "/diagnostico" } };
+  return pageMeta("/diagnostico", copy.title, copy.intro);
 }
 export default async function Page() {
   const [

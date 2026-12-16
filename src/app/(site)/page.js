@@ -1,3 +1,5 @@
+import { pageMeta } from "@/lib/search";
+import SearchData from "@/components/SearchData";
 import Link from "@/components/SiteLink";
 import { TeacherSection } from "@/components/classroom/TeacherPlan";
 import { teacherAccount } from "@/lib/billing/access";
@@ -12,18 +14,10 @@ import { publicCatalogue, session, studyHistory, siteUrl } from "@/lib/auth";
 import { nextTask } from "@/lib/learning/plan";
 export async function generateMetadata() {
   const { general, guest } = (await publicCatalogue()).settings;
-  return {
-    title: { absolute: general.title },
-    description: general.description,
-    alternates: { canonical: "/" },
-    openGraph: {
-      siteName: ["Passly", general.descriptor].filter(Boolean).join(" · "),
-      locale: "es_ES",
-      title: general.title,
-      description: general.description,
-      images: [guest.cover?.url || "/cambridge.webp"],
-    },
-  };
+  return pageMeta("/", general.title, general.description, {
+    absolute: true,
+    image: guest.cover?.url || "/cambridge.webp",
+  });
 }
 export default async function Home() {
   const [{ user }, data, history] = await Promise.all([
@@ -38,19 +32,17 @@ export default async function Home() {
   const sample = demos[2];
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
+      <SearchData
+        items={[
+          {
             "@type": "WebSite",
-            name: ["Passly", settings.general.descriptor].filter(Boolean).join(" · "),
-            alternateName: "Passly",
+            name: "Passly",
+            alternateName: [settings.general.descriptor].filter(Boolean),
             url: siteUrl() + "/",
             inLanguage: "es-ES",
             description: settings.general.description,
-          }).replace(/</g, "\\u003c"),
-        }}
+          },
+        ]}
       />
       <HomeBanner
         banner={user ? settings.member : settings.guest}

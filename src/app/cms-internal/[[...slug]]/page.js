@@ -1,3 +1,4 @@
+import IncomeReport from "@/components/admin/IncomeReport";
 import { trialView, trialSettings } from "@/lib/trial";
 import TrialSettings from "@/components/admin/TrialSettings";
 import { euros } from "@/lib/billing/money";
@@ -452,6 +453,14 @@ async function Screen({ params, searchParams, lang }) {
     slug.length > 2
   )
     notFound();
+  if (section === "ingresos") {
+    if (id) notFound();
+    return (
+      <AdminChrome lang={lang} base={base} section={section} user={{ role: user.role }}>
+        <IncomeReport user={user} query={query} base={base} lang={lang} />
+      </AdminChrome>
+    );
+  }
   if (["paginas", "menus", "formularios", "envios"].includes(section)) {
     return (
       <AdminChrome
@@ -569,6 +578,9 @@ async function Screen({ params, searchParams, lang }) {
         </>
       )}
       {section === "informes" && <Reports tr={tr} user={user} />}
+      {section === "alumnos" && can(user, "billing") && (
+        <Action href={base + "/ingresos"}>{tr("Alumnos e ingresos")}</Action>
+      )}
       {section === "alumnos" && (
         <People tr={tr} user={user} query={query} base={base} lang={lang} />
       )}

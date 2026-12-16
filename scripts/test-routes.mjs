@@ -103,6 +103,7 @@ async function visit(url, data, method = data ? "POST" : "GET") {
       "/mi-cuenta/perfil": ["route", "preference", "zone"],
       "/blog": ["tema", "examen", "orden"],
       "/admin": [null],
+      "/admin/ingresos": [null, "period", "filter"],
       "/admin/login": [null],
       "/admin/paginas/portada": [null, null, null],
       "/admin/paginas": [null],
@@ -150,6 +151,8 @@ try {
   assert.equal(home.status, 200);
   assert.ok(home.body.includes(snapshot.fields.guest.primary));
   const head = home.body.split("</head>")[0];
+  assert.match(head, /href="\/favicon-96.png"/);
+  assert.match(head, /href="\/favicon.ico"/);
   assert.match(head, /<meta name="description" content="[^"]+"/);
   assert.match(home.body, /<img[^>]*fetchpriority="high"[^>]*class="banner-photo/i);
   assert.match(home.body, /aria-controls="movil"[^>]*aria-expanded="false"/);
@@ -221,9 +224,13 @@ try {
   if (Object.keys(snapshot.items).length > 500) {
     const levelPage = await visit("/certificados/cambridge-b1-preliminary");
     assert.ok(levelPage.body.includes('id="guia"') && levelPage.body.includes('id="simulacros"'));
+    assert.match(levelPage.body, /BreadcrumbList/);
+    const secondPage = await visit("/gramatica?pagina=2");
+    assert.match(secondPage.body, /rel="canonical" href="[^"]+gramatica\?pagina=2"/);
     const filteredPage = await visit(
       "/simulacros?ruta=cambridge-b1-preliminary&destreza=listening&pagina=2",
     );
+    assert.match(filteredPage.body, /name="robots" content="noindex/);
     assert.match(filteredPage.body, /aria-current="page"[^>]*>2</);
     assert.match(filteredPage.body, /name="destreza"[^>]*value="listening"/);
     const noResults = await visit("/gramatica?q=missingphrase776");
@@ -540,6 +547,9 @@ try {
     "/admin/simulacros",
     "/admin/ajustes",
     "/admin/precios",
+    "/admin/ingresos",
+    "/admin/ingresos?period=year&year=2026&filter=paid",
+    "/admin/ingresos?period=custom&from=2026-03-01&to=2026-04-01&filter=all",
     "/admin/paginas/portada",
     "/admin/paginas/contacto",
     "/admin/paginas/gramatica",

@@ -1,10 +1,16 @@
+import { listingMeta } from "@/lib/search";
 import MockExams from "@/components/learning/MockExams";
 import { Section, Head, Action } from "@/components/ui/Shared";
 import { Catalog } from "@/components/learning/Catalogue";
 import { session, studyHistory, publicCatalogue } from "@/lib/auth";
-export async function generateMetadata() {
-  const copy = (await publicCatalogue()).settings.listings.mocks;
-  return { title: copy.title, description: copy.intro, alternates: { canonical: "/simulacros" } };
+export async function generateMetadata({ searchParams }) {
+  const data = await publicCatalogue();
+  return listingMeta(
+    "/simulacros",
+    data.settings.listings.mocks,
+    await searchParams,
+    Math.ceil(data.papers.length / 24),
+  );
 }
 export default async function Page({ searchParams }) {
   const [data, history, { user }, params] = await Promise.all([

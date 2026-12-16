@@ -1,3 +1,4 @@
+import { listingMeta } from "@/lib/search";
 import { siteFields } from "@/lib/admin/site";
 import Icon from "@/components/ui/Icon";
 import Link from "@/components/SiteLink";
@@ -5,13 +6,18 @@ import { Section, Label, Empty } from "@/components/ui/Shared";
 import Filters from "@/components/blog/Filters";
 import Card from "@/components/blog/Card";
 import { publicPosts } from "@/lib/blog/posts";
-import { filteredPosts } from "@/lib/blog/shared";
+import { filteredPosts, pageSize } from "@/lib/blog/shared";
 import { requestTime } from "@/lib/clock";
 
 export const dynamic = "force-dynamic";
-export async function generateMetadata() {
-  const copy = (await siteFields()).listings.blog;
-  return { title: copy.title, description: copy.intro, alternates: { canonical: "/blog" } };
+export async function generateMetadata({ searchParams }) {
+  const [settings, posts] = await Promise.all([siteFields(), publicPosts(requestTime())]);
+  return listingMeta(
+    "/blog",
+    settings.listings.blog,
+    await searchParams,
+    Math.ceil(posts.length / pageSize),
+  );
 }
 
 export default async function Blog({ searchParams }) {

@@ -1,3 +1,5 @@
+import { pageMeta, snippet, breadcrumbs } from "@/lib/search";
+import SearchData from "@/components/SearchData";
 import Example from "@/components/Example";
 import { roundCount, sessionLength } from "@/lib/learning/practice-bank";
 import { tilesFor } from "@/lib/learning/exercises";
@@ -13,12 +15,19 @@ import Practice from "@/components/learning/Practice";
 import { formats } from "@/lib/learning/exercises";
 import { score } from "@/lib/learning/constants";
 export async function generateMetadata({ params }) {
-  const { id: slug } = await params;
-  const topic = (await publicCatalogue()).lessons.find((t) => t.slug === slug);
-  return {
-    title: topic ? "Practica · " + topic.title.en : "Práctica",
-    alternates: { canonical: "/practicar/" + slug },
-  };
+  const { settings, profiles, lessons } = await publicCatalogue();
+  const { id } = await params;
+  const t = lessons.find((item) => item.slug === id);
+  if (!t) return { robots: { index: false } };
+  const level = profiles.find((p) => p.id === t.routes[0])?.level || t.level;
+  const prefix = settings.general.search?.exerciseLabel || settings.listings.practice.label;
+  const label = [prefix, level].filter(Boolean).join(" ");
+  const title = label + " · " + t.title.es;
+  const description = snippet(
+    t.title.en + " · " + label,
+    t.access === "free" ? (await revision(t.hash)).topic.summary : t.title.es,
+  );
+  return pageMeta("/practicar/" + t.slug, title, description, { index: t.access === "free" });
 }
 export default async function TopicPractice({ params, searchParams }) {
   const [{ id: slug }, { tipo, nivel, ruta }, { lessons, settings }, { user }, history] =
@@ -78,6 +87,16 @@ export default async function TopicPractice({ params, searchParams }) {
     };
   return (
     <Section spacing="small" layout="practice-in grid grid-cols-1 gap-5">
+      {t.access === "free" && (
+        <SearchData
+          items={[
+            breadcrumbs(
+              [settings.listings.practice.title, "/practicar"],
+              [t.title.es, "/practicar/" + t.slug],
+            ),
+          ]}
+        />
+      )}
       <Back href={t.routes.includes(ruta) ? "/practicar?ruta=" + ruta : "/practicar"}>
         Cambiar de tema
       </Back>

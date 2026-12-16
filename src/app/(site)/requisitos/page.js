@@ -1,10 +1,11 @@
+import { pageMeta } from "@/lib/search";
 import { Section, Head, Action } from "@/components/ui/Shared";
 import { Comparison } from "@/components/Marketing";
 
 import { publicCatalogue } from "@/lib/auth";
 export async function generateMetadata() {
   const copy = (await publicCatalogue()).settings.requirements;
-  return { title: copy.title, description: copy.intro, alternates: { canonical: "/requisitos" } };
+  return pageMeta("/requisitos", copy.title, copy.intro);
 }
 export default async function Page() {
   const {

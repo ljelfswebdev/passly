@@ -1,3 +1,4 @@
+import { pageMeta } from "@/lib/search";
 import { session, publicCatalogue } from "@/lib/auth";
 import { isTeacher } from "@/lib/billing/access";
 import { teacherRooms } from "@/lib/classroom/rooms";
@@ -13,12 +14,8 @@ import { notFound } from "next/navigation";
 export async function generateMetadata() {
   const [{ user }, data] = await Promise.all([session(), publicCatalogue()]);
   const copy = data.settings.classroom;
-  return {
-    title: copy?.teacherPlan,
-    description: copy?.teacherIntro,
-    robots: { index: !user, follow: false },
-    alternates: { canonical: "/profesores" },
-  };
+  const meta = pageMeta("/profesores", copy?.teacherPlan, copy?.teacherIntro);
+  return { ...meta, robots: { index: !user, follow: false } };
 }
 async function RoomCard({ room, copy: c }) {
   const tasks = await assignments(room);

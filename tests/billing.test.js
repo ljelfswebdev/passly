@@ -249,3 +249,22 @@ test("a code is credited once after an exact paid invoice and survives changes a
   assert.equal(renewed.billing.redemptions.length, 1);
   assert.ok(hasPlus(renewed));
 });
+
+test("gross income only records verified live invoice payments once, at settlement", async () => {
+  const { recordReceipts } = await import("../src/lib/billing/report.js");
+  const plan = { ...sub, livemode: true };
+  const receipt = { ...invoice, livemode: true, status_transitions: { paid_at: now } };
+  const cfg = { ...process.env, STRIPE_SECRET_KEY: "sk_live_fixture" };
+  const batch = [
+    receipt,
+    { ...receipt, id: "test-mode", livemode: false },
+    { ...receipt, id: "wrong", amount_paid: 899 },
+    { ...receipt, id: "no-date", status_transitions: {} },
+    { ...receipt, id: "failed", status: "open" },
+  ];
+  for (let n = 0; n < 2; n++) await recordReceipts(user, plan, batch, null, cfg);
+  const rows = await store().list("receipts");
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].amount, 299);
+  assert.equal(rows[0].created, now * 1000);
+});

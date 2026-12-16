@@ -10,6 +10,18 @@ const dm = localFont({
   variable: "--font-dm-sans",
 });
 export const metadata = {
+  icons: {
+    icon: [
+      { url: "/favicon-96.png", sizes: "96x96", type: "image/png" },
+      { url: "/favicon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon.svg", sizes: "any", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48 96x96 192x192", type: "image/x-icon" },
+    ],
+    apple: [{ url: "/favicon-192.png", sizes: "192x192", type: "image/png" }],
+  },
+  verification: process.env.GOOGLE_SITE_VERIFICATION
+    ? { google: process.env.GOOGLE_SITE_VERIFICATION }
+    : undefined,
   metadataBase: new URL(siteUrl()),
   title: { default: "Passly", template: "%s | Passly" },
   openGraph: { siteName: "Passly", locale: "es_ES" },

@@ -1,3 +1,7 @@
+import { publicPosts } from "@/lib/blog/posts";
+import { requestTime } from "@/lib/clock";
+import { pageMeta, breadcrumbs, absolute } from "@/lib/search";
+import SearchData from "@/components/SearchData";
 import MockExams from "@/components/learning/MockExams";
 import Image from "next/image";
 import { notFound } from "next/navigation";
@@ -16,11 +20,10 @@ async function profile(params) {
 }
 export async function generateMetadata({ params }) {
   const p = await profile(params);
-  return {
-    title: p.title,
-    description: p.description,
-    alternates: { canonical: "/certificados/" + p.id },
-  };
+  const text = (await publicCatalogue()).settings.general.search?.[p.level?.toLowerCase()] || p;
+  return pageMeta("/certificados/" + p.id, text.title, text.description, {
+    image: p.level ? "/" + p.level.toLowerCase() + ".webp" : undefined,
+  });
 }
 
 export default async function Page({ params }) {
@@ -31,6 +34,13 @@ export default async function Page({ params }) {
     studyHistory(),
   ]);
   const c = settings.requirements;
+  const search = settings.general.search;
+  const level = p.level?.toLowerCase();
+  const text = search?.[level] || p;
+  const articles = search
+    ? (await publicPosts(requestTime())).filter((post) => post.exam === level).slice(0, 4)
+    : [];
+  const path = "/certificados/" + p.id;
   const mocks = settings.listings.mocks;
   const query = "?ruta=" + p.id;
   const topics = lessons.filter((t) => t.routes.includes(p.id));
@@ -38,6 +48,20 @@ export default async function Page({ params }) {
   const completed = new Set(history.filter((a) => a.submitted).map((a) => a.source));
   return (
     <Section spacing="small">
+      <SearchData
+        items={[
+          breadcrumbs([c.title, "/requisitos"], [text.title, path]),
+          {
+            "@type": "LearningResource",
+            name: text.title,
+            description: text.description,
+            educationalLevel: p.level,
+            url: absolute(path),
+            inLanguage: "es-ES",
+            teaches: p.title,
+          },
+        ]}
+      />
       <nav className="exam-tabs" aria-label={c.compare}>
         {profiles.map((r) => (
           <Link
@@ -53,8 +77,8 @@ export default async function Page({ params }) {
       <div className="exam-head" data-level={p.level}>
         <div>
           <strong>{c.certificateLabel}</strong>
-          <h1>{p.title}</h1>
-          <p className="max-w-prose text-lg">{p.description}</p>
+          <h1>{text.title}</h1>
+          <p className="max-w-prose text-lg">{text.description}</p>
           <div className="mt-5 flex flex-wrap gap-3">
             <Action href="#simulacros" icon="paper">
               {settings.homepage.features?.[2]?.title || mocks.title}
@@ -173,6 +197,19 @@ export default async function Page({ params }) {
           </Action>
         </div>
         <aside className="grid gap-5">
+          {articles.length > 0 && (
+            <div className="panel">
+              <h2 className="h4 mb-4">
+                {search.relatedGuides} · {p.short}
+              </h2>
+              {articles.map((post) => (
+                <Link key={post._id} className="exam-link" href={"/blog/" + post._id}>
+                  <span>{post.title}</span>
+                  <Icon name="chevron" />
+                </Link>
+              ))}
+            </div>
+          )}
           <Action href={"/practicar" + query} icon="pencil">
             {settings.homepage.features?.[1]?.title || settings.listings.practice.label}
           </Action>

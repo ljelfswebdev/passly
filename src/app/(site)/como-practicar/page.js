@@ -1,3 +1,4 @@
+import { pageMeta } from "@/lib/search";
 import { publicCatalogue } from "@/lib/auth";
 import { Section, Head, Action } from "@/components/ui/Shared";
 import Example from "@/components/Example";
@@ -5,11 +6,7 @@ import { formats } from "@/lib/learning/exercises";
 
 export async function generateMetadata() {
   const copy = (await publicCatalogue()).settings.guide;
-  return {
-    title: copy.title,
-    description: copy.intro,
-    alternates: { canonical: "/como-practicar" },
-  };
+  return pageMeta("/como-practicar", copy.title, copy.intro);
 }
 export default async function HowTo({ searchParams }) {
   const { tipo, tema, nivel } = await searchParams;

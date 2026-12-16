@@ -1,3 +1,5 @@
+import { pageMeta, snippet, breadcrumbs } from "@/lib/search";
+import SearchData from "@/components/SearchData";
 import { notFound } from "next/navigation";
 import { Section, Head, Back, Action, Tag } from "@/components/ui/Shared";
 import { PaperStart } from "@/components/learning/Controls";
@@ -10,11 +12,11 @@ export async function generateMetadata({ params }) {
   const { slug } = await params;
   const { papers, profiles } = await publicCatalogue();
   const paper = papers.find((p) => p.slug === slug);
-  return {
-    title: paper ? routeName(paper.routes[0], profiles) + " · " + paper.title : "Simulacro",
-    description: paper?.description,
-    alternates: { canonical: "/simulacros/" + slug },
-  };
+  if (!paper) notFound();
+  const title = routeName(paper.routes[0], profiles) + " · " + paper.title;
+  return pageMeta("/simulacros/" + slug, title, snippet(title, paper.description), {
+    index: paper.access === "free",
+  });
 }
 export default async function Page({ params, searchParams }) {
   const [{ papers, profiles, settings }, { slug }, { volver }, history, { user }] =
@@ -28,6 +30,17 @@ export default async function Page({ params, searchParams }) {
   const pack = allowed ? await revision(p.hash) : null;
   return (
     <Section>
+      {p.access === "free" && (
+        <SearchData
+          items={[
+            breadcrumbs(
+              [settings.listings.mocks.title, "/simulacros"],
+              [routeName(p.routes[0], profiles), "/certificados/" + p.routes[0]],
+              [p.title, "/simulacros/" + slug],
+            ),
+          ]}
+        />
+      )}
       <div className="flex flex-wrap justify-between">
         {p.hasAudio && !volver ? (
           <Back href="/listening">{settings.listings.listening.title}</Back>

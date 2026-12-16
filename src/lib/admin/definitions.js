@@ -61,6 +61,7 @@ export const adminMenu = {
   importar: "Importar JSON",
   informes: "Avisos",
   alumnos: "Alumnos",
+  ingresos: "Alumnos e ingresos",
   precios: "Precios",
   ajustes: "Ajustes",
   estilos: "Guía visual",

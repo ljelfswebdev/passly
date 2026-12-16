@@ -1,3 +1,4 @@
+import { recordReceipts } from "./report.js";
 import { confirmPrice } from "./prices.js";
 import { randomUUID } from "node:crypto";
 import { store, update } from "../db.js";
@@ -214,6 +215,7 @@ export async function reconcile(user, client) {
   });
   const through = Math.max(0, ...invoices.data.map((i) => paidThrough(i, s, config, agreement)));
   const verified = through > 0;
+  if (verified) await recordReceipts(user, s, invoices.data, agreement, config);
   if (verified && completed) pending = null;
   const billing = {
     ...b,

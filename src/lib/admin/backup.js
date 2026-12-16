@@ -1,3 +1,4 @@
+import { searchCopy } from "./structure.js";
 import { validateClassroom, structure, validatePricing, validateSkills } from "./structure.js";
 import { createHash } from "node:crypto";
 import { store } from "../db.js";
@@ -119,6 +120,7 @@ export function validateBackup(data) {
     typeof value === "string" && value.trim() && value.length <= 3000 && !/[<>]/.test(value);
   if (data.fields.general?.descriptor !== undefined && !validLabel(data.fields.general.descriptor))
     fail();
+  if (data.fields.general?.search !== undefined) searchCopy(data.fields.general.search);
   const audioClock = data.fields.instructions?.audioClock;
   if (audioClock !== undefined && !validLabel(audioClock)) fail();
   if (

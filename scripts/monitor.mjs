@@ -10,6 +10,15 @@ async function read(path) {
 }
 
 async function monitor() {
+  const icon = await fetch(new URL("/favicon-96.png", base), {
+    signal: AbortSignal.timeout(15000),
+    redirect: "error",
+  });
+  assert.equal(icon.status, 200);
+  assert(icon.headers.get("content-type")?.includes("image/png"));
+  const bytes = Buffer.from(await icon.arrayBuffer());
+  assert.equal(bytes.readUInt32BE(16), 96);
+  assert.equal(bytes.readUInt32BE(20), 96);
   const sitemap = await read("/sitemap.xml");
   const paths = Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g), ([, href]) => {
     const url = new URL(href);
@@ -47,6 +56,11 @@ async function monitor() {
     index++;
     try {
       const body = await read(path);
+      assert(body.includes('href="/favicon-96.png"'));
+      if (path != "/formularios/derechos") {
+        assert(body.includes('name="description"'));
+        assert(!body.includes('name="robots" content="noindex'));
+      }
       assert(/<h1[ >]/.test(body) && body.includes("<title>"));
       assert(!body.includes("NEXT_HTTP_ERROR_FALLBACK") && !body.includes('digest":"'));
     } catch {

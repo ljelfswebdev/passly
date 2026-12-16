@@ -1,3 +1,4 @@
+import { pageMeta } from "@/lib/search";
 import { notFound } from "next/navigation";
 import StudyLink from "@/components/learning/StudyLink";
 import Link from "@/components/SiteLink";
@@ -10,11 +11,7 @@ import { score } from "@/lib/learning/constants";
 export async function generateMetadata() {
   const { listening } = (await publicCatalogue()).settings.listings;
   if (!listening) notFound();
-  return {
-    title: listening.title,
-    description: listening.intro,
-    alternates: { canonical: "/listening" },
-  };
+  return pageMeta("/listening", listening.title, listening.intro);
 }
 
 export default async function ListeningPage() {

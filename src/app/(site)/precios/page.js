@@ -1,3 +1,4 @@
+import { pageMeta } from "@/lib/search";
 import TeacherPlan from "@/components/classroom/TeacherPlan";
 import { teacherAccount } from "@/lib/billing/access";
 import { Section, Label } from "@/components/ui/Shared";
@@ -5,7 +6,7 @@ import { Plans, Faq } from "@/components/Marketing";
 import { publicCatalogue, session } from "@/lib/auth";
 export async function generateMetadata() {
   const copy = (await publicCatalogue()).settings.pricing;
-  return { title: copy.title, description: copy.intro, alternates: { canonical: "/precios" } };
+  return pageMeta("/precios", copy.title, copy.intro);
 }
 export default async function Page() {
   const [data, { user }] = await Promise.all([publicCatalogue(), session()]);

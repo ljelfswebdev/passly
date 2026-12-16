@@ -12,6 +12,14 @@ import Tabs from "./Tabs";
 import { MenuEditor, FormsEditor } from "./CollectionEditors";
 
 const labels = {
+  search: ["Search and sharing", "Buscadores y redes sociales"],
+  lessonLabel: ["Grammar title prefix", "Título de gramática"],
+  exerciseLabel: ["Practice title prefix", "Título de ejercicios"],
+  relatedGuides: ["Related guides", "Guías relacionadas"],
+  a2: ["A2 Key", "A2 Key"],
+  b1: ["B1 Preliminary", "B1 Preliminary"],
+  b2: ["B2 First", "B2 First"],
+  c1: ["C1 Advanced", "C1 Advanced"],
   classroom: ["Classrooms", "Clases"],
   termsLink: ["Terms link", "Enlace a las condiciones"],
   trialTitle: ["Trial page title", "Título del acceso de prueba"],

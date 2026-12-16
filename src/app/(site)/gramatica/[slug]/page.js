@@ -1,3 +1,5 @@
+import { pageMeta, snippet, breadcrumbs } from "@/lib/search";
+import SearchData from "@/components/SearchData";
 import { notFound } from "next/navigation";
 import { Section, Back, Action, Tag } from "@/components/ui/Shared";
 import { Locked } from "@/components/learning/Catalogue";
@@ -15,12 +17,17 @@ async function topic(params) {
   return t;
 }
 export async function generateMetadata({ params }) {
+  const { settings, profiles } = await publicCatalogue();
   const t = await topic(params);
-  return {
-    title: t.title.en + " · " + t.title.es,
-    description: (await revision(t.hash)).topic.summary,
-    alternates: { canonical: "/gramatica/" + t.slug },
-  };
+  const level = profiles.find((p) => p.id === t.routes[0])?.level || t.level;
+  const prefix = settings.general.search?.lessonLabel || settings.listings.grammar.label;
+  const label = [prefix, level].filter(Boolean).join(" ");
+  const title = label + " · " + t.title.es;
+  const description = snippet(
+    t.title.en + " · " + label,
+    t.access === "free" ? (await revision(t.hash)).topic.summary : t.title.es,
+  );
+  return pageMeta("/gramatica/" + t.slug, title, description, { index: t.access === "free" });
 }
 export default async function Page({ params, searchParams }) {
   const [t, { user }, history, { volver }] = await Promise.all([
@@ -29,11 +36,22 @@ export default async function Page({ params, searchParams }) {
     studyHistory(),
     searchParams,
   ]);
+  const { settings } = await publicCatalogue();
   const allowed = permitted(t, user);
   const pack = allowed ? await revision(t.hash) : null;
   return (
     <>
       <Section spacing="small">
+        {t.access === "free" && (
+          <SearchData
+            items={[
+              breadcrumbs(
+                [settings.listings.grammar.title, "/gramatica"],
+                [t.title.es, "/gramatica/" + t.slug],
+              ),
+            ]}
+          />
+        )}
         <Back href={"/gramatica" + (volver ? "?" + new URLSearchParams(volver) : "")}>Temario</Back>
         <div className="flex flex-wrap items-center justify-between gap-5">
           <div className="grid gap-2">

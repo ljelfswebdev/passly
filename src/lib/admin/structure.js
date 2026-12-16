@@ -2,6 +2,26 @@ import { classroomLabels, selectionLabels } from "../classroom/labels.js";
 import { RequestError } from "../request-error.js";
 import { safeNext } from "../learning/constants.js";
 
+export function searchCopy(input) {
+  const labels = record(input, "lessonLabel exerciseLabel relatedGuides", "general.search", 80);
+  const levels = ["a2", "b1", "b2", "c1"];
+  return {
+    ...labels,
+    ...Object.fromEntries(
+      levels.map((level) => [
+        level,
+        {
+          title: plain(input[level]?.title, "general.search." + level + ".title", 72),
+          description: plain(
+            input[level]?.description,
+            "general.search." + level + ".description",
+            170,
+          ),
+        },
+      ]),
+    ),
+  };
+}
 export const skillFields = [
   "skillLabel",
   "skillAll",
