@@ -276,9 +276,15 @@ test("editable submenus resolve after export and reject nested or missing menus"
   const children = [{ label: "A2 Demo", link: "/gramatica?ruta=demo" }];
   menus.items.push({ name: "Sample levels", id: "test-levels", links: children });
   parent.links[0].submenu = "test-levels";
+  menus.backLabel = "Test return";
+  menus.allLabel = "Test overview";
+  assert.throws(() => validateMenus({ ...menus, backLabel: "" }), { status: 422 });
+  assert.throws(() => validateMenus({ ...menus, allLabel: "<html>" }), { status: 422 });
   await saveSite(admin, { changes: { menus }, version: v });
   const backup = await exportContent(admin);
   const restored = validateMenus(backup.fields.menus);
+  assert.equal(restored.backLabel, menus.backLabel);
+  assert.equal(restored.allLabel, menus.allLabel);
   assert.deepEqual(publicMenus(fields.general, restored).header[0].children, children);
   children[0].submenu = parent.id;
   assert.throws(() => validateMenus(menus), { status: 422 });

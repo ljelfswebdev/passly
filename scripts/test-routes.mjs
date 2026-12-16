@@ -181,6 +181,15 @@ try {
     "registro",
   ])
     assert.ok(menu.includes('href="/' + link + '"'), link);
+  if (headerMenu.links.some((row) => row.link === "/profesores" && row.submenu)) {
+    const desktop = home.body.match(/<nav aria-label="Principal"[^>]*>[\s\S]*?<\/nav>/)?.[0];
+    for (const area of [desktop, menu]) {
+      assert.match(area, /href="\/profesores"/);
+      assert.match(area, /href="\/clase"/);
+    }
+    assert.match(menu, /class="mobile-menu__panel mobile-menu__detail"/);
+    assert.ok(menu.includes(snapshot.fields.menus.backLabel));
+  }
   const signUp = await visit("/registro");
   assert.match(signUp.body, /name="eligible"/);
   assert.match(signUp.body, /name="terms"/);

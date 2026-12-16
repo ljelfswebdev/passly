@@ -142,7 +142,11 @@ export function validateMenus(input) {
       );
     }
   }
-  return { locations, items };
+  const controls =
+    input.backLabel === undefined && input.allLabel === undefined
+      ? {}
+      : record(input, "backLabel allLabel", "menus", 40);
+  return { locations, items, ...controls };
 }
 export function validInbox(value) {
   return (

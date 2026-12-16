@@ -23,6 +23,8 @@ export default async function Site({ children }) {
             teacherLabel={teacherAccount(user) ? classroom?.myClasses : null}
             nav={header}
             mobileLinks={mobile}
+            backLabel={menus?.backLabel}
+            allLabel={menus?.allLabel}
           />
           <main id="contenido" className="grow">
             {children}

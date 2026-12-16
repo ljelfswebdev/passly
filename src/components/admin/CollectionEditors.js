@@ -95,6 +95,18 @@ export function MenuEditor({ value, change, en }) {
             />
           ))}
         </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field
+            label={en ? "Mobile back button" : "Botón de volver en móvil"}
+            value={value.backLabel ?? ""}
+            change={(backLabel) => change({ ...value, backLabel })}
+          />
+          <Field
+            label={en ? "Mobile overview link" : "Enlace a la página principal del submenú"}
+            value={value.allLabel ?? ""}
+            change={(allLabel) => change({ ...value, allLabel })}
+          />
+        </div>
       </div>
       <div className="grid min-w-0 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
         <SelectField

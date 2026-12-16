@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "./SiteLink";
-import HeaderLinks from "./HeaderLinks";
+import HeaderLinks, { MobileLinks } from "./HeaderLinks";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Brand, Action } from "./ui/Shared";
@@ -18,7 +18,15 @@ function MenuGlyph() {
   );
 }
 
-export default function Header({ signedIn, nav, mobileLinks, descriptor, teacherLabel }) {
+export default function Header({
+  signedIn,
+  nav,
+  mobileLinks,
+  descriptor,
+  teacherLabel,
+  backLabel,
+  allLabel,
+}) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const header = useRef(null);
@@ -39,7 +47,6 @@ export default function Header({ signedIn, nav, mobileLinks, descriptor, teacher
     // Give the dialog a return target on touch browsers that don't focus tapped buttons.
     event.currentTarget.focus({ preventScroll: true });
     menu.current.showModal();
-    menu.current.querySelector("nav").scrollTop = 0;
     closeButton.current.focus({ preventScroll: true });
     setOpen(true);
   }
@@ -112,7 +119,7 @@ export default function Header({ signedIn, nav, mobileLinks, descriptor, teacher
           <nav aria-label="Principal" className="hidden min-w-0 min-[72rem]:block">
             <HeaderLinks key={path} links={nav} current={current} />
           </nav>
-          <div className="flex shrink-0 items-center gap-2 min-[72rem]:gap-4 xl:gap-6">
+          <div className="flex shrink-0 items-center gap-2 min-[72rem]:gap-4">
             <ThemeToggle className="theme-outside" />
             {signedIn ? (
               <Link
@@ -124,12 +131,12 @@ export default function Header({ signedIn, nav, mobileLinks, descriptor, teacher
               </Link>
             ) : (
               <>
-                <div className="hidden items-center gap-4 min-[72rem]:flex xl:gap-6">
+                <div className="hidden items-center gap-4 min-[72rem]:flex">
                   <Link
                     href="/login"
                     className="inline-flex min-h-11 items-center gap-2 font-bold hover:text-secondary"
                   >
-                    <Icon name="user" size={19} />
+                    <Icon className="hidden min-[76rem]:block" name="user" size={19} />
                     Iniciar sesión
                   </Link>
                   <Action size="small" variant="primary" href="/registro" icon={null}>
@@ -184,46 +191,40 @@ export default function Header({ signedIn, nav, mobileLinks, descriptor, teacher
             </button>
           </div>
         </div>
-        <nav aria-label="Navegación móvil">
-          <div className="container">
-            <div className="mobile-menu__content">
-              <div>
-                <span className="exam-kicker">
-                  <Icon name="cap" size={22} />
-                  Menú
-                </span>
-                <HeaderLinks key={String(open)} links={mobileLinks} current={current} mobile />
-              </div>
-              <div className="mobile-menu__landmarks" aria-hidden="true" />
-              <div className="mobile-menu__actions" style={{ "--order": mobileLinks.length }}>
-                <Action
-                  variant="blue"
-                  href={teacherLabel ? "/profesores" : signedIn ? "/mi-cuenta" : "/diagnostico"}
-                  size="large"
-                >
-                  {teacherLabel || (signedIn ? "Mi cuenta" : "Probar un test gratis")}
-                </Action>
-                <div className="flex items-center justify-center gap-4 font-semibold">
-                  <Link
-                    href={teacherLabel ? "/mi-cuenta" : signedIn ? "/mi-cuenta/progreso" : "/login"}
-                    className="inline-flex min-h-11 items-center gap-2"
-                  >
-                    <Icon name={signedIn ? "chart" : "user"} size={18} />
-                    {teacherLabel ? "Mi cuenta" : signedIn ? "Mi progreso" : "Iniciar sesión"}
+        <MobileLinks
+          key={String(open)}
+          links={mobileLinks}
+          current={current}
+          backLabel={backLabel}
+          allLabel={allLabel}
+        >
+          <div className="mobile-menu__actions" style={{ "--order": mobileLinks.length }}>
+            <Action
+              variant="blue"
+              href={teacherLabel ? "/profesores" : signedIn ? "/mi-cuenta" : "/diagnostico"}
+              size="large"
+            >
+              {teacherLabel || (signedIn ? "Mi cuenta" : "Probar un test gratis")}
+            </Action>
+            <div className="flex flex-wrap items-center justify-center gap-x-3 font-semibold">
+              <Link
+                href={teacherLabel ? "/mi-cuenta" : signedIn ? "/mi-cuenta/progreso" : "/login"}
+                className="inline-flex min-h-11 items-center gap-2"
+              >
+                <Icon name={signedIn ? "chart" : "user"} size={18} />
+                {teacherLabel ? "Mi cuenta" : signedIn ? "Mi progreso" : "Iniciar sesión"}
+              </Link>
+              {!signedIn && (
+                <>
+                  <span className="h-4 w-px bg-line" aria-hidden="true" />
+                  <Link className="inline-flex min-h-11 items-center" href="/registro">
+                    Crear cuenta
                   </Link>
-                  {!signedIn && (
-                    <>
-                      <span className="h-4 w-px bg-line" aria-hidden="true" />
-                      <Link className="inline-flex min-h-11 items-center" href="/registro">
-                        Crear cuenta
-                      </Link>
-                    </>
-                  )}
-                </div>
-              </div>
+                </>
+              )}
             </div>
           </div>
-        </nav>
+        </MobileLinks>
       </dialog>
     </header>
   );
