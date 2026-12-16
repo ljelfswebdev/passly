@@ -25,7 +25,7 @@ export function Form({
     set({ busy: true });
     try {
       const result = await request(path, { ...values, ...data });
-      if (path === "auth/logout" || path === "trial") {
+      if (path === "auth/logout") {
         try {
           for (const key of Object.keys(sessionStorage)) {
             if (key === "politest:study-timer" || key.startsWith("passly:programme:"))

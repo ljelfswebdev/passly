@@ -1,6 +1,4 @@
 import IncomeReport from "@/components/admin/IncomeReport";
-import { trialView, trialSettings } from "@/lib/trial";
-import TrialSettings from "@/components/admin/TrialSettings";
 import { euros } from "@/lib/billing/money";
 import Prices from "@/components/admin/Prices";
 import { priceList } from "@/lib/billing/prices";
@@ -603,9 +601,6 @@ async function Screen({ params, searchParams, lang }) {
             </a>
           </div>
         </div>
-      )}
-      {section === "ajustes" && can(user, "settings") && (
-        <TrialSettings initial={trialView(await trialSettings())} />
       )}
       {section === "ajustes" && <ChangePassword email={user.email} />}
       {section === "estilos" && (

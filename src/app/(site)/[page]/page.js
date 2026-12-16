@@ -1,6 +1,4 @@
 import { pageMeta, snippet } from "@/lib/search";
-import { trialAllowed } from "@/lib/trial";
-import { redirect } from "next/navigation";
 import { session } from "@/lib/auth";
 import { mailReady } from "@/lib/mail";
 import { notFound } from "next/navigation";
@@ -56,11 +54,6 @@ export default async function Page({ params, searchParams }) {
     notFound();
   if (Object.hasOwn(auth, page)) {
     const next = safeNext(query.next);
-    if ((page === "registro" || page === "login") && !(await trialAllowed())) {
-      redirect(
-        "/pruebas?next=" + encodeURIComponent("/" + page + "?next=" + encodeURIComponent(next)),
-      );
-    }
     const c = settings.classroom;
     const copy = { ...settings.account[auth[page]] };
     if (page === "registro" || page === "login") {

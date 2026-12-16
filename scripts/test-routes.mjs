@@ -147,8 +147,19 @@ async function visit(url, data, method = data ? "POST" : "GET") {
   return { status: res.statusCode, body, location: res.getHeader("location") };
 }
 try {
+  // A retired access setting in an existing database must not block registrations,
+  // free practice, classroom entry or public forms.
+  await globalThis.__politestTestAdapter.save("settings", {
+    _id: "trial",
+    limited: true,
+    invitations: [],
+  });
   const home = await visit("/");
   assert.equal(home.status, 200);
+  assert.doesNotMatch(home.body, /href="\/pruebas/);
+  assert.equal((await visit("/pruebas?next=%2Fregistro")).location, "/registro");
+  assert.equal((await visit("/pruebas?next=%2F%2Fexample.net")).location, "/");
+  assert.match((await visit("/registro")).body, /name="email"/);
   assert.ok(home.body.includes(snapshot.fields.guest.primary));
   const head = home.body.split("</head>")[0];
   assert.match(head, /href="\/favicon-96.png"/);
@@ -846,35 +857,8 @@ try {
     assert.ok((await visit(workPage)).body.includes(copy.response));
     switchSession(staffJar);
   }
-  if (snapshot.fields.account.register.trialTitle) {
-    const trial = await api("admin/trial", { operation: "issue", version: 0 });
-    switchSession(new Map());
-    const blocked = { mode: "lesson", topic: "g01", stage: "easy" };
-    assert.equal((await visit("/api/attempts", blocked)).status, 428);
-    assert.equal((await visit("/api/forms", inquiry)).status, 428);
-    assert.equal((await visit("/api/auth/register", {})).status, 428);
-    assert.equal((await visit("/api/classroom/12345678", { action: "join" })).status, 428);
-    assert.equal((await visit("/api/trial", { code: trial.code })).status, 422);
-    assert.equal((await visit("/pruebas")).status, 200);
-    if (snapshot.fields.forms.items.some((form) => form.id === "derechos")) {
-      assert.equal((await visit("/formularios/derechos")).status, 200);
-    }
-    assert.equal(
-      (await api("trial", { code: trial.code, adult: "yes", next: "/login" })).next,
-      "/login",
-    );
-    assert.ok((await api("attempts", blocked)).id);
-    const acceptedJar = new Map(jar);
-    switchSession(staffJar);
-    await api("admin/trial", {
-      operation: "revoke",
-      version: trial.version,
-      id: trial.invitations[0].id,
-    });
-    switchSession(acceptedJar);
-    assert.equal((await visit("/api/attempts", blocked)).status, 428);
-    switchSession(staffJar);
-    await api("admin/trial", { operation: "open", version: trial.version + 1, confirmed: true });
+  if (snapshot.fields.forms.items.some((form) => form.id === "derechos")) {
+    assert.equal((await visit("/formularios/derechos")).status, 200);
   }
   const backup = await api("admin/backup");
   assert.equal(backup.revisions.length, snapshot.revisions.length);

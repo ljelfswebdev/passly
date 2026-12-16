@@ -10,7 +10,6 @@ import { catalogue, published, revision } from "../src/lib/admin/catalogue.js";
 import { createUser } from "../src/lib/auth.js";
 import { paymentSettings } from "../src/lib/billing/settings.js";
 import { mockExams } from "../src/lib/learning/mocks.js";
-import { trialSettings } from "../src/lib/trial.js";
 import { getAdminPath } from "../src/lib/admin-path.js";
 
 dotenv.config({ path: [".env.local", ".env"], quiet: true });
@@ -27,23 +26,12 @@ async function run() {
   );
   if (operation === "launch") {
     const blockers = [];
-    const [{ enabled, ready }, trial, data] = await Promise.all([
+    const [{ enabled, ready }, data] = await Promise.all([
       paymentSettings(),
-      trialSettings(),
       catalogue().then((doc) => published(doc)),
     ]);
-    console.log(
-      "Pagos",
-      enabled ? "activados" : "desactivados",
-      "· Acceso",
-      trial.limited ? "por invitación" : "público",
-    );
+    console.log("Pagos", enabled ? "activados" : "desactivados");
     if (enabled && (!ready || !e.CRON_SECRET)) blockers.push("Revisar cobros y conciliación");
-    if (
-      trial.limited &&
-      (!trial.invitations.length || !data.settings.account?.register?.trialTitle)
-    )
-      blockers.push("Invitaciones y pantalla de acceso");
     if (!(e.FORM_NOTIFICATION_EMAIL || e.CONTACT_RECIPIENT_EMAIL) || !mailProvider())
       blockers.push("Avisos al equipo");
     if (!e.NEXT_PUBLIC_SITE_URL?.startsWith("https://")) blockers.push("Origen HTTPS");

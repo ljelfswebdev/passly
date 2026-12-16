@@ -1,4 +1,3 @@
-import { requireTrial } from "./trial.js";
 import { createHash } from "node:crypto";
 import { store, conflict, update } from "./db.js";
 import { RequestError } from "./request-error.js";
@@ -83,7 +82,6 @@ export function canRetryNotification(row) {
 export async function submitForm(body, send = deliver) {
   const site = await siteDocument();
   const form = site.fields.forms?.items.find((f) => f.id === body.form && f.active);
-  if (form?.id !== "derechos") await requireTrial();
   if (!form) throw new RequestError("Formulario no disponible.", 404);
   if (typeof body.id !== "string" || !uuid.test(body.id) || body.website)
     throw new RequestError("Solicitud no válida.");

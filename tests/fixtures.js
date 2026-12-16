@@ -269,11 +269,6 @@ export function synthetic() {
   for (const page of ["privacidad", "aviso-legal", "cookies", "condiciones", "ayuda"])
     fields[page] = { title: page, sections: [["Test", "Sample"]] };
   Object.assign(fields.account.register, {
-    trialTitle: "Test access",
-    trialCode: "Example invitation",
-    trialAdult: "Adult declaration",
-    trialIntro: "Test instructions",
-    trialSubmit: "Enter",
     termsLink: "Read terms",
     eligibility: "Student declaration",
     teacherEligibility: "Teacher declaration",

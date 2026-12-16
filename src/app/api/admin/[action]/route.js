@@ -1,4 +1,3 @@
-import { editTrial } from "@/lib/trial";
 import { savePrice } from "@/lib/billing/prices";
 import { savePayments } from "@/lib/billing/settings";
 import { manageSubmission } from "@/lib/forms";
@@ -13,15 +12,6 @@ import { RequestError } from "@/lib/request-error";
 import { roles } from "@/lib/admin/definitions";
 export const POST = endpoint(
   async ({ user, body, params: { action } }) => {
-    if (action === "trial") {
-      authorize(user, "settings");
-      if (body.operation === "issue" && !(await siteDocument()).fields.account.register.trialTitle)
-        throw new RequestError(
-          "Configura la pantalla de pruebas antes de activar invitaciones.",
-          409,
-        );
-      return editTrial(user, body);
-    }
     if (action === "submission") return manageSubmission(user, body);
     if (action === "prices") return savePrice(user, body);
     if (action === "payments") return savePayments(user, body);

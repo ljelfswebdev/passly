@@ -49,17 +49,13 @@ Por defecto, la integración continua utiliza datos sintéticos sin conectar con
 - `npm run verify` ejecuta lint, formato, comprobación de JavaScript con JSDoc, validación del banco, pruebas con cobertura y compilación de producción.
 - `npm run verify:integration` también recorre las rutas compiladas con almacenamiento aislado y solicitudes HTTP en memoria.
 - `npm run qa:visual` crea `reports/Politest-QA.html` a partir de la compilación actual. Incluye estados de invitado, alumno gratuito, Plus, cancelación y administración. Las vistas son estáticas y los controles se prueban en la aplicación.
-- `npm run check:launch` revisa el origen HTTPS, los avisos, el acceso de prueba, los temas, los componentes de cada simulacro, las pistas y las transcripciones. Solo comprueba los requisitos de cobro si los pagos están activos. La revisión editorial y legal queda a cargo del responsable.
+- `npm run check:launch` revisa el origen HTTPS, los avisos, los temas, los componentes de cada simulacro, las pistas y las transcripciones. Solo comprueba los requisitos de cobro si los pagos están activos. La revisión editorial y legal queda a cargo del responsable.
 - `node scripts/monitor.mjs` comprueba páginas públicas y una muestra rotativa del mapa del sitio. Se ejecuta a diario en GitHub Actions. Para probar otra instalación, añade su origen HTTPS como argumento.
 
-## Prueba por invitación
-
-En **Ajustes → Acceso de prueba**, crear una invitación limita las altas, el acceso de alumnos y docentes, las prácticas, las clases y los formularios ordinarios. El catálogo y el formulario de derechos siguen siendo públicos. El equipo entra por su ruta de administración habitual. La pantalla de acceso se edita en el apartado de registro. Para activarla se necesita la versión del contenido que incluye los textos de invitación.
-
-Entrega una clave por adulto autorizado y anota su identificador para poder revocarla. La clave se muestra una vez. Puede reutilizarse hasta su revocación. La autorización de cada navegador caduca a las ocho horas. La clave de invitación es independiente del código numérico de cada clase. En un dispositivo compartido usa **Salir de este dispositivo** antes de cambiar de persona.
-
-Revocar la última clave deja la prueba cerrada. **Abrir al público** invalida todas las invitaciones y abre las funciones de participación. Revisa previamente los permisos, el tratamiento de datos, las sesiones y las contraseñas de las cuentas de demostración. La exportación editorial excluye claves de prueba, datos de acceso y resultados de alumnos.
-
 - `npm run build` y `npm start` ejecutan la versión compilada.
+
+## Acceso público
+
+Las prácticas gratuitas se pueden iniciar sin registrarse. Una cuenta permite conservar el progreso en otros dispositivos. Para entrar en una clase, abre el enlace del docente o introduce su código de ocho dígitos en `/clase`. Elige un alias si entras como invitado. El PIN que se genera después permite recuperar tu propia ficha en otro dispositivo.
 
 Para el mapa de rutas, los datos y las pruebas consulta [Operaciones](docs/OPERACIONES.md) y [QA](docs/QA.md).

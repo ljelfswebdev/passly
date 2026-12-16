@@ -1,5 +1,3 @@
-import { trialAllowed, trialSettings } from "@/lib/trial";
-import { redirect } from "next/navigation";
 import { shortName } from "@/lib/classroom/identity";
 import { siteFields } from "@/lib/admin/site";
 import { Section, Tag, Action } from "@/components/ui/Shared";
@@ -12,7 +10,6 @@ import { dateTime } from "@/lib/classroom/time";
 export const metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
 export default async function Page({ params }) {
   const { code } = await params;
-  if (!(await trialAllowed())) redirect("/pruebas?next=" + encodeURIComponent("/clase/" + code));
   const [{ room, student, account }, { classroom: c }] = await Promise.all([
     classSession(code, true),
     siteFields(),
@@ -53,9 +50,7 @@ export default async function Page({ params }) {
             <a href={"/api/classroom/" + code + "/export"} className="text-link" download>
               {c.dataDownload}
             </a>
-            {!(await trialSettings()).limited && (
-              <StudentAction code={code}>{c.leave}</StudentAction>
-            )}
+            <StudentAction code={code}>{c.leave}</StudentAction>
           </div>
         )}
       </div>

@@ -1,4 +1,3 @@
-import { requireTrial } from "@/lib/trial";
 import { endpoint } from "@/lib/api";
 import { RequestError } from "@/lib/request-error";
 import { joinRoom } from "@/lib/classroom/rooms";
@@ -8,7 +7,6 @@ import { startWork } from "@/lib/classroom/work";
 export const POST = endpoint(
   async ({ params: { code }, body, user }) => {
     if (body.action === "join") {
-      await requireTrial();
       const { room, student, pin } = await joinRoom(code, body.name, body.pin, user);
       if (!student.account) await setDevice(room, student);
       return { pin };
