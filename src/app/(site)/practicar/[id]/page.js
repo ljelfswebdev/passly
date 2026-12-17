@@ -1,8 +1,10 @@
+import LessonGames from "@/components/juniors/LessonGames";
+import { isJunior } from "@/lib/learning/juniors";
 import { pageMeta, snippet, breadcrumbs } from "@/lib/search";
 import SearchData from "@/components/SearchData";
 import Example from "@/components/Example";
 import { roundCount, sessionLength } from "@/lib/learning/practice-bank";
-import { tilesFor } from "@/lib/learning/exercises";
+import { tilesFor, matchesFormat } from "@/lib/learning/exercises";
 import { notFound, redirect } from "next/navigation";
 import Link from "@/components/SiteLink";
 import { Section, Back, Tag, Action } from "@/components/ui/Shared";
@@ -44,7 +46,7 @@ export default async function TopicPractice({ params, searchParams }) {
   const matrix = {};
   for (const type of Object.keys(formats)) {
     for (const stage of ["easy", "medium", "hard"]) {
-      const qs = bank.filter((q) => q.stage === stage && q.type === type);
+      const qs = bank.filter((q) => q.stage === stage && matchesFormat(q, type));
       if (!pack?.patterns && qs.length < 7) continue;
       const rows = history.filter(
         (a) =>
@@ -52,6 +54,7 @@ export default async function TopicPractice({ params, searchParams }) {
           a.stage === stage &&
           a.mode === "focus" &&
           a.format === type &&
+          !a.activity &&
           a.revision === t.hash,
       );
       const last = rows.find((a) => a.submitted);
@@ -87,6 +90,7 @@ export default async function TopicPractice({ params, searchParams }) {
     };
   return (
     <Section spacing="small" layout="practice-in grid grid-cols-1 gap-5">
+      {allowed && <LessonGames pack={source} copy={settings.juniors} />}
       {t.access === "free" && (
         <SearchData
           items={[
@@ -106,7 +110,9 @@ export default async function TopicPractice({ params, searchParams }) {
             <Tag>
               {t.title.es} · {t.level}
             </Tag>
-            {t.access === "plus" && <Tag tone="gold">Plus</Tag>}
+            {t.access === "plus" && (
+              <Tag tone="gold">{isJunior(t.routes[0]) ? "Juniors" : "Plus"}</Tag>
+            )}
           </div>
           <h1 className="h2" lang="en">
             {t.title.en}
@@ -133,7 +139,7 @@ export default async function TopicPractice({ params, searchParams }) {
       </div>
       {!pack ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
-          <Locked title={t.title.en} pricing={settings.pricing} />
+          <Locked route={t.routes[0]} title={t.title.en} pricing={settings.pricing} />
           {sample && (
             <Example instructions={settings.instructions} preview={sample} destination="/precios" />
           )}

@@ -1,4 +1,7 @@
-export const fee = 299;
+import { isJunior } from "../learning/juniors.js";
+export const fee = 399;
+export const juniorFee = 299;
+export const legacyFee = 299;
 export const teacherFee = 899;
 export function hasPaidPlus(user, now = Date.now()) {
   const b = user?.billing;
@@ -16,29 +19,44 @@ export function hasPaidPlus(user, now = Date.now()) {
 export function tierOverride(user) {
   return user?.role === "student" &&
     user.active &&
-    ["free", "plus", "teacher"].includes(user.tierOverride)
+    ["free", "plus", "juniors", "teacher"].includes(user.tierOverride)
     ? user.tierOverride
     : "auto";
 }
-export function hasPlus(user, now = Date.now()) {
-  const tier = tierOverride(user);
-  return tier === "auto" ? hasPaidPlus(user, now) : tier === "plus" || tier === "teacher";
+export function planName(plan) {
+  return { teacher: "Teacher", juniors: "Juniors", plus: "Plus" }[plan];
 }
-
-export function isTeacher(user, now = Date.now()) {
-  if (!user?.active || user.role !== "student") return false;
+export function membership(user, now = Date.now()) {
   const tier = tierOverride(user);
-  return (
-    tier === "teacher" ||
-    (tier === "auto" &&
-      hasPaidPlus(user, now) &&
-      user.billing.agreement?.plan === "teacher" &&
-      user.billing.agreement.amount === teacherFee)
-  );
+  if (tier !== "auto") return tier;
+  if (!hasPaidPlus(user, now)) return "free";
+  const agreement = user.billing.agreement;
+  // Original student agreements did not store a plan code.
+  const plan = agreement?.plan ?? "plus";
+  if (
+    plan === "teacher" &&
+    Number.isSafeInteger(agreement.amount) &&
+    agreement.amount >= 50 &&
+    user.active &&
+    user.role === "student"
+  )
+    return plan;
+  if (plan === "juniors" && Number.isSafeInteger(agreement.amount) && agreement.amount >= 50)
+    return plan;
+  return plan === "plus" ? plan : "free";
+}
+export function hasPlus(user, now = Date.now()) {
+  return membership(user, now) !== "free";
+}
+export function isTeacher(user, now = Date.now()) {
+  return membership(user, now) === "teacher";
 }
 
 export function teacherAccount(user) {
-  return isTeacher(user) || (user?.accountType === "teacher" && tierOverride(user) === "auto");
+  return (
+    isTeacher(user) ||
+    (user?.accountType === "teacher" && tierOverride(user) === "auto" && !hasPaidPlus(user))
+  );
 }
 export function hasSubscription(user) {
   const b = user?.billing;
@@ -55,10 +73,17 @@ export function hasBillingActivity(user, now = Date.now()) {
 // Editorial access belongs to the CMS. The learner site and its API always
 // check the same subscription or manual grant, including during development.
 export function permitted(item, user) {
-  return item?.access === "free" || (item?.access === "plus" && hasPlus(user));
+  if (item?.access === "free") return true;
+  if (item?.access !== "plus") return false;
+  const plan = membership(user);
+  const routes = item.routes ?? [item.route];
+  return (
+    plan === "teacher" ||
+    (routes.length > 0 && routes.every((route) => plan === (isJunior(route) ? "juniors" : "plus")))
+  );
 }
 export function paidThrough(invoice, subscription, config = process.env, agreement = null) {
-  const amount = agreement?.amount ?? fee;
+  const amount = agreement?.amount ?? legacyFee;
   const priceId = agreement?.price ?? config.STRIPE_PRICE_ID;
   const item = subscription?.items?.data?.[0];
   if (

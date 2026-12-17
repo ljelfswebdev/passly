@@ -3,8 +3,8 @@ import { pageMeta } from "@/lib/search";
 import { session, publicCatalogue } from "@/lib/auth";
 import { isTeacher } from "@/lib/billing/access";
 import { teacherRooms } from "@/lib/classroom/rooms";
-import { assignments } from "@/lib/classroom/assignments";
-import { register, summaries, totals } from "@/lib/classroom/work";
+import { dashboardData, progressToken } from "@/lib/classroom/progress";
+import { register, totals } from "@/lib/classroom/work";
 import TeacherPlan from "@/components/classroom/TeacherPlan";
 import { NameForm, Command, RefreshRegister } from "@/components/classroom/TeacherControls";
 import { Section, Tag, Label, Action } from "@/components/ui/Shared";
@@ -18,10 +18,10 @@ export async function generateMetadata() {
   const meta = pageMeta("/profesores", copy?.teacherPlan, copy?.teacherIntro);
   return { ...meta, robots: { index: !user, follow: false } };
 }
-async function RoomCard({ room, copy: c }) {
-  const tasks = await assignments(room);
+function RoomCard({ room, dashboard, copy: c }) {
+  const tasks = dashboard.tasks.filter((task) => task.room === room._id);
   const last = tasks[0];
-  const works = last ? await summaries(room, { assignment: last._id }) : [];
+  const works = dashboard.works.filter((w) => w.room === room._id);
   const rows = last ? register(room, last, works) : [];
   const done = rows.filter((r) => r.completed === last.tasks.length).length;
   const average = totals(rows.flatMap((row) => row.cells.map((cell) => cell.done)));
@@ -67,11 +67,12 @@ export default async function Teachers() {
       </Section>
     );
   const rooms = await teacherRooms(user);
+  const dashboard = await dashboardData(rooms);
   const active = rooms.filter((r) => !r.archived);
   const archived = rooms.filter((r) => r.archived);
   return (
     <Section spacing="small" layout="grid min-w-0 gap-6">
-      <RefreshRegister />
+      <RefreshRegister token={progressToken(rooms, dashboard.tasks, dashboard.works)} />
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="grid gap-2">
           <Label>{c.teacherPlan}</Label>
@@ -93,7 +94,7 @@ export default async function Teachers() {
       {!active.length && <p className="text-muted">{c.emptyClasses}</p>}
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {active.map((room) => (
-          <RoomCard key={room._id} room={room} copy={c} />
+          <RoomCard dashboard={dashboard} key={room._id} room={room} copy={c} />
         ))}
       </div>
       {!!archived.length && (
@@ -103,7 +104,7 @@ export default async function Teachers() {
           </summary>
           <div className="mt-4 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
             {archived.map((room) => (
-              <RoomCard key={room._id} room={room} copy={c} />
+              <RoomCard dashboard={dashboard} key={room._id} room={room} copy={c} />
             ))}
           </div>
         </details>

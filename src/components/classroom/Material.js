@@ -1,3 +1,4 @@
+import Dinosaur from "../juniors/Dinosaur";
 import { activityTitle } from "@/lib/classroom/language";
 import { notFound } from "next/navigation";
 import Image from "next/image";
@@ -35,6 +36,10 @@ function Exercise({ q, number, answers, show, src, lang }) {
       <h3 className="text-lg font-bold whitespace-pre-line">
         {number}. {q.prompt}
       </h3>
+      {q.play?.kind === "paint" && <Dinosaur part={q.play.part} />}
+      {q.play?.kind === "hunt" && (
+        <pre className="font-mono text-xl tracking-widest">{q.play.grid.join("\n")}</pre>
+      )}
       {q.left && (
         <div className="grid grid-cols-2 gap-3">
           <div>

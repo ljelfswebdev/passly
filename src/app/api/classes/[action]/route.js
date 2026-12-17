@@ -1,3 +1,4 @@
+import { pollProgress } from "@/lib/classroom/progress";
 import { update } from "@/lib/db";
 import { teacherSettings } from "@/lib/classroom/language";
 import { recordingData } from "@/lib/learning/recording";
@@ -54,6 +55,10 @@ export const POST = endpoint(
 );
 
 export const GET = endpoint(async ({ user, params, request }) => {
+  if (params.action === "progress") {
+    const query = new URL(request.url).searchParams;
+    return pollProgress(user, query.get("room"), query.get("assignment"));
+  }
   if (params.action === "audio") {
     const query = new URL(request.url).searchParams;
     const room = await teacherRoom(user, query.get("room"));

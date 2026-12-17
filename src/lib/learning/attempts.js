@@ -4,9 +4,10 @@ import { store, conflict, update } from "../db.js";
 import { RequestError } from "../request-error.js";
 import { readPublished, revision } from "../admin/catalogue.js";
 import { applyChange, marks, check, project, openTask } from "./assessment.js";
-import { permitted } from "../billing/access.js";
+import { isJunior } from "./juniors.js";
+import { membership, permitted } from "../billing/access.js";
 import { linkedBlock } from "./anchors.js";
-import { formats, tilesFor } from "./exercises.js";
+import { formats, tilesFor, matchesFormat } from "./exercises.js";
 import { siteDocument } from "../admin/site.js";
 import { stages, routeName } from "./constants.js";
 import { reviewQueue, dayKey } from "./progress.js";
@@ -53,6 +54,34 @@ export function freeze(q) {
   });
   return { ...q, options, answer, ...(q.reasons && { reasons }) };
 }
+// Shuffle once when a round starts, then persist the layout for every resume.
+// Avoid long runs where one button wins repeatedly. Keep reasons paired with
+// their choices and leave adult exams and multi-part listening in their order.
+export function freezeRound(questions) {
+  let previous = -1;
+  let consecutive = 0;
+  return questions.map((q) => {
+    const item = freeze(q);
+    if (!item.play || !item.options || item.play.kind === "paint") {
+      consecutive = 0;
+      return item;
+    }
+    const options = item.options;
+    let correct = options.findIndex((option) => option.id === item.answer);
+    if (correct === previous && consecutive >= 2) {
+      const swap = (correct + 1 + randomInt(options.length - 1)) % options.length;
+      [options[correct], options[swap]] = [options[swap], options[correct]];
+      if (item.reasons) {
+        [item.reasons[correct], item.reasons[swap]] = [item.reasons[swap], item.reasons[correct]];
+      }
+      correct = swap;
+    }
+    consecutive = correct === previous ? consecutive + 1 : 1;
+    previous = correct;
+    return item;
+  });
+}
+
 export function history(owner) {
   return owner
     ? store().list("attempts", { owner }, "started", 10000, {
@@ -78,6 +107,7 @@ export async function start(input, owner, user) {
     questions,
     deadline,
     pendingAudioSeconds,
+    interactive = false,
     playback,
     hash,
     deck,
@@ -105,8 +135,13 @@ export async function start(input, owner, user) {
   } else if (mode === "paper") {
     const p = papers.find((p) => p.slug === input.slug);
     if (!p) fail();
-    if (!permitted(p, user)) fail("Necesitas Plus para este simulacro.", 403);
+    if (!permitted(p, user)) fail("Revisa tu plan para acceder a este simulacro.", 403);
     const paper = await revision(p.hash);
+    interactive =
+      input.timed !== true &&
+      !paper.mock &&
+      isJunior(paper.route) &&
+      paper.questions.every((q) => q.play && !openTask(q));
     if (paper.programme) {
       const { continuous, individual, help } = paper.programme;
       playback = { continuous, individual, help };
@@ -135,9 +170,9 @@ export async function start(input, owner, user) {
   } else if (mode === "lesson") {
     const t = lessons.find((l) => l.id === input.topic);
     if (!t || !Object.hasOwn(stages, input.stage)) fail();
-    if (!permitted(t, user)) fail("Necesitas Plus para este tema.", 403);
+    if (!permitted(t, user)) fail("Revisa tu plan para acceder a este tema.", 403);
     access = t.access;
-    if (t.routes.length === 1) route = t.routes[0];
+    if (!t.routes.includes(route)) route = t.routes[0];
     topic = t.id;
     source = t.id;
     hash = t.hash;
@@ -175,7 +210,8 @@ export async function start(input, owner, user) {
     // attempts resumable on the exact revision on which the student started.
     const ids = sets.slice(offset + part, offset + size).flatMap((set) => set.questionIds);
     title = t.title.en + " · " + stages[stage] + (part ? " · 2/2" : "");
-    questions = ids.map((id) => {
+    const ordered = isJunior(route) ? shuffle(ids) : ids;
+    questions = ordered.map((id) => {
       const q = pack.questions.find((q) => q.id === id);
       return {
         ...q,
@@ -194,9 +230,9 @@ export async function start(input, owner, user) {
       !Object.hasOwn(formats, input.format)
     )
       fail();
-    if (!permitted(t, user)) fail("Necesitas Plus para este tema.", 403);
+    if (!permitted(t, user)) fail("Revisa tu plan para acceder a este tema.", 403);
     topic = t.id;
-    if (t.routes.length === 1) route = t.routes[0];
+    if (!t.routes.includes(route)) route = t.routes[0];
     stage = input.stage;
     access = t.access;
     hash = t.hash;
@@ -206,7 +242,7 @@ export async function start(input, owner, user) {
       ? practiceSet(pack, input.format, stage, past, settings)
       : shuffle(
           [...pack.questions, ...(pack.drills || [])].filter(
-            (q) => q.type === input.format && q.stage === stage,
+            (q) => q.stage === stage && matchesFormat(q, input.format, input.activity),
           ),
         );
     if (pool.length < 7) fail("Este ejercicio no tiene suficientes preguntas.");
@@ -225,26 +261,37 @@ export async function start(input, owner, user) {
         : pack.topic.objectives[q.objective].es,
     }));
     source = "focus-" + input.format;
-    title = t.title.en + " · " + formats[input.format] + " · " + stages[stage];
+    const gameName =
+      input.activity === "memory"
+        ? settings.juniors?.memory
+        : input.activity === "picture"
+          ? settings.juniors?.picture
+          : null;
+    title = t.title.en + " · " + (gameName || formats[input.format]) + " · " + stages[stage];
   } else if (["mixed", "quick", "retry", "focus"].includes(mode)) {
     if (mode === "focus" && input.stage) fail();
     if (profiles.some((profile) => profile.id === input.route)) route = input.route;
     const queue = reviewQueue(previous);
+    if (route === "unknown" && membership(user) === "juniors")
+      route = profiles.find((p) => isJunior(p.id))?.id || route;
     const pool = input.topic
       ? allowed.filter((t) => t.id === input.topic)
       : allowed.filter((t) => route === "unknown" || t.routes.includes(route));
+    if (input.topic && pool.length && !pool[0].routes.includes(route)) route = pool[0].routes[0];
     if (!pool.length && input.topic && lessons.some((t) => t.id === input.topic))
-      fail("Necesitas Plus para este tema.", 403);
+      fail("Revisa tu plan para acceder a este tema.", 403);
     if (!pool.length) fail();
     const shortReview =
       mode === "retry" && input.short === true && Boolean(input.topic && input.objective);
     const minimum = shortReview ? 3 : 7;
     const dueTopics = new Set(queue.filter((q) => q.due <= Date.now()).map((q) => q.topic));
-    const subset = shuffle(pool)
+    // A mixed review must keep one membership scope, even for teachers.
+    const subset = shuffle(pool.filter((t) => isJunior(t.routes[0]) === isJunior(route)))
       .sort((a, b) =>
         mode === "quick" ? Number(dueTopics.has(b.id)) - Number(dueTopics.has(a.id)) : 0,
       )
       .slice(0, 10);
+    if (!subset.length) fail();
     const packs = await Promise.all(subset.map((t) => revision(t.hash)));
     const seen = new Set(previous.flatMap((p) => p.issued || p.results?.map((r) => r.id) || []));
     const due = new Set(queue.filter((r) => r.due <= Date.now()).map((r) => r.key));
@@ -269,7 +316,7 @@ export async function start(input, owner, user) {
       candidates = candidates.filter((q) => q.objective === input.objective);
     if (mode === "focus") {
       if (!Object.hasOwn(formats, input.format)) fail();
-      candidates = candidates.filter((q) => q.type === input.format);
+      candidates = candidates.filter((q) => matchesFormat(q, input.format));
     }
     if (!candidates.length) fail("No hay ejercicios disponibles de este tipo.");
     const signatures = new Set();
@@ -320,6 +367,10 @@ export async function start(input, owner, user) {
     _id: randomUUID(),
     owner,
     format: mode === "focus" ? input.format : undefined,
+    ...(mode === "focus" &&
+      input.topic &&
+      questions[0].play &&
+      input.activity && { activity: questions[0].play.kind }),
     slug: mode === "paper" ? input.slug : undefined,
     route,
     examDate,
@@ -342,11 +393,11 @@ export async function start(input, owner, user) {
     timed: !!deadline || !!pendingAudioSeconds,
     ...(pendingAudioSeconds && { pendingAudioSeconds }),
     practice:
-      mode !== "paper" &&
+      (mode !== "paper" || interactive) &&
       mode !== "diagnostic" &&
       stage !== "selfTest" &&
       !(["mixed", "focus", "quick"].includes(mode) && input.feedback === "end"),
-    questions: questions.map(freeze),
+    questions: freezeRound(questions),
     answers: {},
     assisted: {},
     flags: {},
@@ -361,7 +412,7 @@ export async function owned(id, owner, user) {
   const a = owner && (await store().get("attempts", id));
   if (!a || a.owner !== owner) fail("No se encuentra este intento.");
   if (!a.submitted && !a.deadline && !permitted(a, user))
-    fail("Tu borrador está guardado. Reactiva Plus para continuar.", 403);
+    fail("Tu borrador está guardado. Revisa tu plan para continuar.", 403);
   return a;
 }
 export async function saveAnswer(id, owner, user, input) {
@@ -389,10 +440,11 @@ export async function saveAnswer(id, owner, user, input) {
     return project(await submit(id, owner, user));
   if (input.request && input.request === a.lastRequest) return project(a);
   if (input.v !== a.v) conflict();
+  if (!applyChange(a, input)) return project(a);
   if (typeof input.request === "string" && input.request.length <= 50)
     a.lastRequest = input.request;
   a.lastActive = Date.now();
-  return project(await store().save("attempts", applyChange(a, input), a.v));
+  return project(await store().saveProgress("attempts", a));
 }
 export async function submit(id, owner, user, expected) {
   return update("attempts", id, (a) => {

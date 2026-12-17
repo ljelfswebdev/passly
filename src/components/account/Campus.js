@@ -6,7 +6,7 @@ import Image from "next/image";
 import { Action } from "../ui/Shared";
 import Icon from "../ui/Icon";
 import { requestTime } from "@/lib/clock";
-import { teacherAccount, permitted, hasPlus } from "@/lib/billing/access";
+import { planName, membership, permitted } from "@/lib/billing/access";
 import { stageList, sectionLink, routeName } from "@/lib/learning/constants";
 import { stageResult, reviewQueue } from "@/lib/learning/progress";
 import { studyWeek } from "@/lib/learning/week";
@@ -151,7 +151,7 @@ export default async function Campus({ history, user, data }) {
           ))}
           <p className="text-sm text-muted">
             {topics.filter((t) => t.stages === 4).length} de {topics.length} temas completados ·{" "}
-            {teacherAccount(user) ? "Teacher" : hasPlus(user) ? "Plus" : "Gratis"}
+            {planName(membership(user)) || "Gratis"}
           </p>
         </div>
         <StudyTimer />

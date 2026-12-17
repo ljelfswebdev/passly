@@ -6,6 +6,7 @@ export default async function sitemap() {
   const { profiles, lessons, papers, settings } = await publicCatalogue();
   return [
     "",
+    ...(settings.juniors ? ["/juniors"] : []),
     "/blog",
     ...(await publicPosts(requestTime())).map((post) => "/blog/" + post._id),
     ...(settings.listings.listening ? ["/listening"] : []),

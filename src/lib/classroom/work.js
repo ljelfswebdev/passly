@@ -2,7 +2,7 @@ import { activityTitle } from "./language.js";
 import { createHash } from "node:crypto";
 import { conflict, store } from "../db.js";
 import { siteFields } from "../admin/site.js";
-import { freeze } from "../learning/attempts.js";
+import { freezeRound } from "../learning/attempts.js";
 import { applyChange, check, marks, openTask, project } from "../learning/assessment.js";
 import { answered } from "../learning/exercises.js";
 import { RequestError } from "../request-error.js";
@@ -20,7 +20,7 @@ export async function startWork({ room, student }, input) {
   const task = row.tasks.find((t) => t.id === input.task);
   if (!task) throw unavailable();
   const filter = { room: room._id, student: student.id, assignment: row._id, task: task.id };
-  const [last] = await store().list("classWork", filter, "number", 1);
+  const [last] = await store().list("classWork", filter, "number", 1, { questions: 0 });
   if (last && (!last.submitted || !row.retries || input.retry !== true)) return { id: last._id };
   const number = (last?.number || 0) + 1;
   const id = createHash("sha256")
@@ -41,7 +41,7 @@ export async function startWork({ room, student }, input) {
       submitted: null,
       practice: false,
       playback,
-      questions: questions.map(freeze),
+      questions: freezeRound(questions),
       answers: {},
       assisted: {},
       checked: {},
@@ -84,13 +84,17 @@ export async function answerWork(session, id, input, submit = false) {
       check(q, work.answers[q.id]) === false ? [i] : [],
     );
   } else {
-    applyChange(work, input);
+    if (!applyChange(work, input)) return project(work);
     work.answered = work.questions.filter((q) => answered(q, work.answers[q.id])).length;
     if (typeof input.request === "string" && input.request.length <= 50)
       work.lastRequest = input.request;
   }
   try {
-    return project(await store().save("classWork", work, work.v));
+    return project(
+      submit
+        ? await store().save("classWork", work, work.v)
+        : await store().saveProgress("classWork", work),
+    );
   } catch (error) {
     if (error.status !== 409) throw error;
     const { work: current } = await studentWork(session, id);

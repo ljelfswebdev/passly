@@ -7,6 +7,8 @@ import { request } from "@/lib/client";
 import { answered as hasAnswer, formats, questionImageAlt } from "@/lib/learning/exercises";
 
 import { Response } from "./Response";
+import Voice from "../juniors/Voice";
+import { palette } from "@/lib/learning/juniors";
 import Feedback from "./Feedback";
 import { Section, Tag } from "../ui/Shared";
 import Icon from "../ui/Icon";
@@ -36,7 +38,7 @@ export function Report({ attempt, id, translation = false }) {
     </div>
   );
 }
-export default function Player({ initial, logged, instructions, classCode, studio }) {
+export default function Player({ initial, logged, instructions, juniors, classCode, studio }) {
   const [a, set] = useState(initial),
     [index, select] = useState(initial.index),
     [values, change] = useState(initial.answers);
@@ -50,7 +52,7 @@ export default function Player({ initial, logged, instructions, classCode, studi
       : (initial.pendingAudioSeconds ?? null),
   );
   const version = useRef(initial.v),
-    queue = useRef(Promise.resolve()),
+    queue = useRef(Promise.resolve(true)),
     draft = useRef(null),
     delay = useRef(null),
     quitting = useRef(false),
@@ -61,6 +63,14 @@ export default function Player({ initial, logged, instructions, classCode, studi
     id = q.id,
     answer = values[id] || "",
     correction = a.corrections[id];
+  const painted = {};
+  if (q.play?.kind === "paint") {
+    for (const item of a.questions) {
+      if (item.play?.kind !== "paint" || item.id === id) continue;
+      const brush = item.options.find((o) => o.id === values[item.id]);
+      if (brush) painted[item.play.part] = palette[brush.text];
+    }
+  }
   const track = q.audioFrom || id;
   const related = q.hasAudio
     ? a.questions.filter((item) => (item.audioFrom || item.id) === track)
@@ -183,7 +193,9 @@ export default function Player({ initial, logged, instructions, classCode, studi
     clearTimeout(delay.current);
     draft.current = { index, value };
     note("Guardando…");
-    if (immediate) flush();
+    // Give a quick Next or Check tap time to share the answer request.
+    // Timed selections still go straight to the server.
+    if (immediate && deadline) flush();
     else delay.current = setTimeout(() => flush(), 450);
   }
   function flush(extra = {}) {
@@ -194,8 +206,11 @@ export default function Player({ initial, logged, instructions, classCode, studi
   }
   async function move(target, check = false) {
     wait(true);
-    const ok = await flush({ value: answer, commit: check && a.practice });
-    if (ok && target !== index && (await save({ index: target }))) {
+    const ok = await flush({
+      ...(check && a.practice && { commit: true }),
+      ...(target !== index && { nextIndex: target }),
+    });
+    if (ok && target !== index) {
       select(target);
       heading.current?.focus();
       window.scrollTo({ top: 0 });
@@ -205,7 +220,7 @@ export default function Player({ initial, logged, instructions, classCode, studi
   async function confirm() {
     if (remaining === 0) return finish(true);
     wait(true);
-    const ok = await flush({ value: answer });
+    const ok = await flush();
     if (ok) {
       if (modal === "exit")
         return go(destination.current || classroom || (logged ? "/mi-cuenta" : "/"));
@@ -243,7 +258,7 @@ export default function Player({ initial, logged, instructions, classCode, studi
         spacing="small"
         layout="mx-auto grid max-w-[1120px] grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]"
       >
-        <div className="panel grid grid-cols-1 gap-4 sm:gap-5">
+        <div data-junior={q.play?.kind} className="panel grid grid-cols-1 gap-4 sm:gap-5">
           <div className="grid gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-bold text-secondary" ref={heading} tabIndex={-1}>
@@ -269,8 +284,14 @@ export default function Player({ initial, logged, instructions, classCode, studi
                     const pending = blocked.current;
                     blocked.current = null;
                     fail("");
-                    if (pending)
-                      await save(pending.startAudio ? pending : { ...pending, value: answer });
+                    if (pending) {
+                      wait(true);
+                      const ok = await save(
+                        pending.startAudio ? pending : { ...pending, value: answer },
+                      );
+                      if (ok && pending.nextIndex !== undefined) select(pending.nextIndex);
+                      wait(false);
+                    }
                   }}
                 >
                   Reintentar
@@ -294,10 +315,11 @@ export default function Player({ initial, logged, instructions, classCode, studi
           </div>
           {q.hasAudio && (
             <Listening
+              junior={q.play && juniors}
               classCode={classCode}
               onPlaying={onPlaying}
               waiting={!!a.pendingAudioSeconds}
-              studio={!a.deadline && !a.pendingAudioSeconds ? studio : null}
+              studio={!q.play && !a.deadline && !a.pendingAudioSeconds ? studio : null}
               playback={a.playback}
               attempt={a.id}
               question={track}
@@ -357,13 +379,15 @@ export default function Player({ initial, logged, instructions, classCode, studi
               alt={questionImageAlt(q)}
             />
           )}
-          {instructions[q.type] && (
+          {!q.play && instructions[q.type] && (
             <details className="text-sm" key={"help" + id}>
               <summary className="w-fit font-bold text-secondary">¿Cómo se hace?</summary>
               <p className="mt-2 rounded-lg bg-background p-3">{instructions[q.type]}</p>
             </details>
           )}
           <Response
+            painted={painted}
+            copy={juniors}
             key={id}
             q={q}
             instruction={instructions[q.type]}
@@ -391,17 +415,28 @@ export default function Player({ initial, logged, instructions, classCode, studi
               </button>
             ))}
           {correction && <Feedback c={correction} />}
+          {correction && q.play && juniors && (
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-3xl" aria-hidden="true">
+                {correction.correct ? "🌟" : "💪"}
+              </span>
+              <Voice copy={juniors} text={correction.feedback.es} />
+              {correction.feedback.en && (
+                <Voice copy={juniors} text={correction.feedback.en} english />
+              )}
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
             <button
               className="btn btn-primary-outline"
               disabled={!index || off}
               onClick={() => move(index - 1)}
             >
-              Anterior
+              {q.play && <Icon name="back" />} Anterior
             </button>
             {canCheck ? (
               <button className="btn btn-tertiary" disabled={off} onClick={() => move(index, true)}>
-                Comprobar
+                {q.play && <Icon name="check" />} Comprobar
               </button>
             ) : index < n - 1 ? (
               <button className="btn btn-tertiary" disabled={off} onClick={() => move(index + 1)}>
@@ -410,7 +445,7 @@ export default function Player({ initial, logged, instructions, classCode, studi
               </button>
             ) : (
               <button className="btn btn-tertiary" disabled={off} onClick={() => show("finish")}>
-                Finalizar
+                {q.play && <Icon name="star" />} Finalizar
               </button>
             )}
           </div>

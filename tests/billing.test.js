@@ -14,7 +14,7 @@ const price = {
   id: "price_test",
   product: "prod_test",
   currency: "eur",
-  unit_amount: 299,
+  unit_amount: 399,
   active: true,
   livemode: false,
   recurring: { interval: "month", interval_count: 1 },
@@ -32,13 +32,13 @@ const invoice = {
   customer: "cus",
   status: "paid",
   livemode: false,
-  amount_paid: 299,
+  amount_paid: 399,
   currency: "eur",
   parent: { subscription_details: { subscription: "sub" } },
   lines: {
     data: [
       {
-        amount: 299,
+        amount: 399,
         parent: { subscription_item_details: { subscription_item: "item", proration: false } },
         pricing: { price_details: { price: "price_test" } },
         period: { end: now + 86400 },
@@ -90,7 +90,8 @@ beforeEach(async () => {
   };
 });
 test("only a paid recurring line with the exact product, price, mode, currency and amount counts", () => {
-  assert.equal(paidThrough(invoice, sub), (now + 86400) * 1000);
+  const agreement = { amount: 399 };
+  assert.equal(paidThrough(invoice, sub, process.env, agreement), (now + 86400) * 1000);
   for (const patch of [
     { status: "open" },
     { amount_paid: 0 },
@@ -99,15 +100,21 @@ test("only a paid recurring line with the exact product, price, mode, currency a
     { livemode: true },
     { lines: { data: [] } },
   ])
-    assert.equal(paidThrough({ ...invoice, ...patch }, sub), 0);
-  assert.equal(paidThrough(invoice, sub, { ...process.env, STRIPE_PRICE_ID: "wrong" }), 0);
-  assert.equal(paidThrough(invoice, sub, { ...process.env, STRIPE_PRODUCT_ID: "wrong" }), 0);
+    assert.equal(paidThrough({ ...invoice, ...patch }, sub, process.env, agreement), 0);
+  assert.equal(
+    paidThrough(invoice, sub, { ...process.env, STRIPE_PRICE_ID: "wrong" }, agreement),
+    0,
+  );
+  assert.equal(
+    paidThrough(invoice, sub, { ...process.env, STRIPE_PRODUCT_ID: "wrong" }, agreement),
+    0,
+  );
 });
 test("verified accounts only, concurrent checkout, no access on redirect, event replay, cancellation and expiry", async () => {
   await assert.rejects(checkout({ ...user, verifiedAt: null }, client));
   const starts = await Promise.allSettled([
-    checkout(user, client, { amount: 299, version: 0 }),
-    checkout(user, client, { amount: 299, version: 0 }),
+    checkout(user, client, { amount: 399, version: 0 }),
+    checkout(user, client, { amount: 399, version: 0 }),
   ]);
   assert.equal(starts.filter((r) => r.status === "fulfilled").length, 1);
   const get = () => store().get("users", "student");
@@ -184,19 +191,30 @@ test("payments off preserves Plus overrides and blocks standard users and checko
   assert.ok(await start(input, plus._id, plus));
 });
 
+test("legacy default migrates without changing coupons or overriding a new admin price", async () => {
+  const oldList = await priceList();
+  oldList.amount = 299;
+  oldList.codes = [code];
+  const saved = await store().save("settings", oldList, 0);
+  assert.equal((await quotePrice()).amount, 399);
+  assert.equal((await quotePrice(code.code)).amount, code.amount);
+  await savePrice(admin, { kind: "base", amount: 299, version: saved.v });
+  assert.equal((await quotePrice()).amount, 299);
+});
+
 test("admin rules are versioned, dated and keep codes private", async () => {
   assert.equal(parseEuros("1,99"), 199);
   assert.equal(parseEuros("1.9"), 190);
   assert.equal(parseEuros("1.999"), null);
   assert.equal(euros(199), "1,99 €");
   await assert.rejects(savePrice({ role: "billing" }, code), { status: 403 });
-  for (const amount of [-1, 0, 1.99, 299, 300, "199"]) {
+  for (const amount of [-1, 0, 1.99, 399, 400, "199"]) {
     await assert.rejects(savePrice(admin, { ...code, amount }), { status: 422 });
   }
   await savePrice(admin, code);
   const quote = await quotePrice(" trial42 ");
   assert.equal(quote.amount, 199);
-  assert.deepEqual(await publicPrice(), { amount: 299, version: 1 });
+  assert.deepEqual(await publicPrice(), { amount: 399, juniors: 299, teacher: 899, version: 1 });
   await assert.rejects(savePrice(admin, code), { status: 409 });
   await assert.rejects(savePrice(admin, { kind: "base", amount: 190, version: 1 }), {
     status: 422,
@@ -262,9 +280,131 @@ test("gross income only records verified live invoice payments once, at settleme
     { ...receipt, id: "no-date", status_transitions: {} },
     { ...receipt, id: "failed", status: "open" },
   ];
-  for (let n = 0; n < 2; n++) await recordReceipts(user, plan, batch, null, cfg);
+  for (let n = 0; n < 2; n++) await recordReceipts(user, plan, batch, { amount: 399 }, cfg);
   const rows = await store().list("receipts");
   assert.equal(rows.length, 1);
-  assert.equal(rows[0].amount, 299);
+  assert.equal(rows[0].amount, 399);
   assert.equal(rows[0].created, now * 1000);
 });
+
+test("a plan switch keeps the same subscription and grants Juniors only on the new paid invoice", async () => {
+  const { changePlan } = await import("../src/lib/billing/stripe.js");
+  const { membership } = await import("../src/lib/billing/access.js");
+  const active = await store().save(
+    "users",
+    {
+      ...user,
+      role: "student",
+      active: true,
+      billing: {
+        customer: "cus",
+        status: "active",
+        subscription: sub.id,
+        verified: true,
+        live: false,
+        product: price.product,
+        price: price.id,
+        paidThrough: (now + 86400) * 1000,
+        agreement: { price: price.id, amount: 399, plan: "plus" },
+      },
+    },
+    user.v,
+  );
+  const item = { ...sub.items.data[0], current_period_end: now + 86400 };
+  const target = { ...price, id: "price_junior", unit_amount: 299 };
+  client.prices.create = async () => target;
+  client.subscriptions.retrieve = async () => ({ ...sub, items: { data: [item] } });
+  client.subscriptions.update = async (id, request) => {
+    assert.equal(id, sub.id);
+    assert.deepEqual(request, {
+      items: [{ id: item.id, price: target.id, quantity: 1 }],
+      proration_behavior: "none",
+    });
+    item.price = target;
+  };
+  const change = { plan: "juniors", amount: 299, version: 0, confirm: "yes" };
+  await assert.rejects(changePlan(active, { ...change, confirm: "" }, client));
+  await assert.rejects(changePlan(active, { ...change, amount: 100 }, client));
+  await assert.rejects(changePlan(active, { ...change, plan: "teacher", amount: 899 }, client));
+  await changePlan(active, change, client);
+  const pending = await reconcile(await store().get("users", user._id), client);
+  assert.equal(membership(pending), "plus");
+  await assert.rejects(changePlan(pending, change, client));
+  const next = structuredClone(invoice);
+  next.amount_paid = next.lines.data[0].amount = 299;
+  next.lines.data[0].pricing.price_details.price = target.id;
+  next.lines.data[0].period.end += 30 * 86400;
+  client.invoices.list = async () => ({ data: [next, invoice] });
+  const updated = await reconcile(pending, client);
+  assert.equal(membership(updated), "juniors");
+  assert.equal(updated.billing.nextPlan, null);
+});
+
+test("saving all monthly rates is atomic, permission checked and versioned", async () => {
+  await savePrice(admin, code);
+  const prices = { juniors: 375, plus: 515, teacher: 925 };
+  const input = { kind: "plans", prices, version: 1 };
+  await assert.rejects(savePrice({ role: "editor" }, input), { status: 403 });
+  for (const invalid of [
+    { plus: 199 },
+    { teacher: 49 },
+    { juniors: 260.5 },
+    { teacher: undefined },
+  ]) {
+    await assert.rejects(savePrice(admin, { ...input, prices: { ...prices, ...invalid } }), {
+      status: 422,
+    });
+  }
+  assert.equal((await publicPrice()).version, 1);
+  await savePrice(admin, input);
+  await assert.rejects(savePrice(admin, input), { status: 409 });
+  assert.deepEqual(await publicPrice(), { juniors: 375, amount: 515, teacher: 925, version: 2 });
+  assert.equal((await quotePrice(code.code)).amount, code.amount);
+  assert.deepEqual(
+    (await priceList()).history
+      .slice(0, 3)
+      .map((row) => row.plan)
+      .sort(),
+    Object.keys(prices),
+  );
+});
+
+for (const plan of ["juniors", "plus", "teacher"]) {
+  test(plan + " uses the saved price at checkout and retains access after repricing", async () => {
+    const { membership } = await import("../src/lib/billing/access.js");
+    const prices = { juniors: 319, plus: 475, teacher: 999 };
+    const actor = await store().save("users", { ...user, active: true, role: "student" }, user.v);
+    await savePrice(admin, { kind: "plans", prices, version: 0 });
+    const quote = { plan, amount: prices[plan], version: 1, eligible: "yes" };
+    const target = { ...price, id: "price_" + plan, unit_amount: quote.amount };
+    await assert.rejects(checkout(actor, client, { ...quote, version: 0 }), { status: 409 });
+    await assert.rejects(checkout(actor, client, { ...quote, amount: 100 }), { status: 409 });
+    client.prices.create = async (payload) => {
+      assert.equal(payload.unit_amount, quote.amount);
+      assert.equal(payload.currency, "eur");
+      assert.equal(payload.recurring.interval, "month");
+      return target;
+    };
+    client.checkout.sessions.create = async (payload) => {
+      assert.deepEqual(payload.line_items, [{ price: target.id, quantity: 1 }]);
+      return { id: "cs_" + plan, url: "https://checkout.stripe.test", livemode: false };
+    };
+    await checkout(actor, client, quote);
+    const pending = await store().get("users", actor._id);
+    assert.equal(pending.billing.pendingPlan.plan, plan);
+    await savePrice(admin, {
+      kind: "plans",
+      prices: { ...prices, [plan]: quote.amount + 100 },
+      version: 1,
+    });
+    const item = { ...sub.items.data[0], price: target };
+    client.subscriptions.retrieve = async () => ({ ...sub, items: { data: [item] } });
+    const receipt = structuredClone(invoice);
+    receipt.amount_paid = receipt.lines.data[0].amount = quote.amount;
+    receipt.lines.data[0].pricing.price_details.price = target.id;
+    client.invoices.list = async () => ({ data: [receipt] });
+    const paid = await reconcile(pending, client);
+    assert.equal(membership(paid), plan);
+    assert.equal(paid.billing.agreement.amount, quote.amount);
+  });
+}

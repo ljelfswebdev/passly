@@ -1,3 +1,7 @@
+import { readVersioned } from "./versioned.js";
+import { byDifficulty } from "../classroom/planning.js";
+import { readRevision, prepareRevision } from "./revision-storage.js";
+import { isJunior, juniorLevels, juniorRoutes } from "../learning/juniors.js";
 import { formats } from "../learning/exercises.js";
 import { getCover } from "./media.js";
 import { siteFields } from "./site.js";
@@ -20,13 +24,17 @@ export function describe(pack) {
     title: t.title,
     access: t.access,
     module: t.module,
-    level: t.level || (Number(t.id.slice(1)) <= 12 ? "Bases" : "A2"),
+    level:
+      t.level ||
+      (isJunior(t.route) ? Object.keys(juniorLevels)[juniorRoutes.indexOf(t.route)] : undefined) ||
+      (Number(t.id.slice(1)) <= 12 ? "Bases" : "A2"),
     minutes: t.minutes || 8,
     order: t.order ?? (Number(t.id.slice(1)) || 100),
     routes: t.routes || [t.route || t.id],
     count: pack.questions?.length || 0,
     ...(pack.kind === "lesson"
       ? {
+          ...(t.level && Object.hasOwn(juniorLevels, t.level) && { byStage: byDifficulty(pack) }),
           formats: pack.patterns
             ? Object.keys(formats)
             : [
@@ -38,6 +46,8 @@ export function describe(pack) {
               ],
         }
       : {}),
+    ...(pack.kind === "paper" &&
+      pack.questions[0]?.play && { activity: pack.questions[0].play.kind }),
     ...(pack.training ? { training: pack.training, deck: pack.deck } : {}),
     ...(pack.mock ? { mock: pack.mock } : {}),
     ...(pack.component !== undefined ? { component: pack.component } : {}),
@@ -62,9 +72,10 @@ export async function revision(hash) {
   let pending = entries.get(hash);
   if (pending) entries.delete(hash);
   else {
-    pending = db.get("revisions", hash).then((row) => {
-      if (!row?.pack) throw new RequestError("No se encuentra esta revisión.", 404);
-      return row.pack;
+    pending = db.get("revisions", hash).then(async (row) => {
+      const pack = await readRevision(row, db);
+      if (!pack) throw new RequestError("No se encuentra esta revisión.", 404);
+      return pack;
     });
   }
   entries.set(hash, pending);
@@ -77,11 +88,21 @@ export async function revision(hash) {
     throw error;
   }
 }
-async function archive(p) {
+async function archive(p, previousHash = undefined) {
   const d = describe(p);
   if (!(await store().get("revisions", d.hash))) {
+    // Reuse unchanged clips even when editors publish several text-only updates.
+    // Always reference the self-contained revision directly.
+    let source;
+    if (previousHash && p.kind === "paper" && d.hasAudio) {
+      source = await store().get("revisions", previousHash);
+      if (source?.audioSource) source = await store().get("revisions", source.audioSource);
+    }
     try {
-      await store().save("revisions", { _id: d.hash, key: d.id, pack: p, created: Date.now() });
+      await store().save(
+        "revisions",
+        await prepareRevision({ _id: d.hash, key: d.id, pack: p, created: Date.now() }, source),
+      );
     } catch (e) {
       if (e.status !== 409) throw e;
     }
@@ -104,7 +125,8 @@ export async function published(doc, fields = siteFields()) {
   };
 }
 export async function readPublished() {
-  const [doc, fields] = await Promise.all([catalogue(), siteFields()]);
+  const [doc, fields] = await Promise.all([readVersioned(store(), "catalogues"), siteFields()]);
+  if (!doc) throw new RequestError("El catálogo no está disponible.", 503);
   return published(doc, fields);
 }
 export function authorize(user, task) {
@@ -172,7 +194,7 @@ export async function preview(user, raw, mode = "create", commit = null, version
   const before = {};
   for (const [i, pack] of packs.entries()) {
     if (changes[i].state === "sin cambios") continue;
-    const info = await archive(pack);
+    const info = await archive(pack, changes[i].before);
     const current = doc.items[info.id];
     before[info.id] = current || null;
     doc.items[info.id] = { live: current?.live || null, draft: info, status: "draft" };

@@ -1,3 +1,5 @@
+import { isJunior } from "@/lib/learning/juniors";
+import { juniorLevels } from "@/lib/learning/juniors";
 import { paperSkills } from "@/lib/learning/mocks";
 import SearchForm from "next/form";
 import Link from "@/components/SiteLink";
@@ -172,6 +174,7 @@ export function Catalog({ data, params = {}, history, user, papers = false, book
               choices={{
                 "": "Todas",
                 Bases: "Bases",
+                ...juniorLevels,
                 A2: "A2",
                 B1: "B1",
                 B2: "B2",
@@ -184,7 +187,11 @@ export function Catalog({ data, params = {}, history, user, papers = false, book
             name="acceso"
             label="Acceso"
             defaultValue={params.acceso}
-            choices={{ "": "Todos", free: "Gratis", plus: "Plus" }}
+            choices={{
+              "": "Todos",
+              free: "Gratis",
+              plus: data.settings.juniors ? "Plus / Juniors" : "Plus",
+            }}
           />
           <SelectField
             name="estado"
@@ -230,6 +237,7 @@ export function Catalog({ data, params = {}, history, user, papers = false, book
             level: profiles.find((profile) => t.routes.includes(profile.id))?.level,
             hasAudio: t.hasAudio,
             locked: !permitted(t, user),
+            plan: isJunior(t.routes[0]) ? "Juniors" : "Plus",
             free: t.access === "free",
             group: papers ? routeName(t.routes[0], profiles) : t.module,
             title: papers ? t.title : t.title.en,
@@ -246,11 +254,13 @@ export function Catalog({ data, params = {}, history, user, papers = false, book
     </>
   );
 }
-export function Locked({ title, pricing, children }) {
+export function Locked({ title, pricing, children, route = undefined }) {
   return (
     <div className="panel grid justify-items-start gap-4">
       <IconTile name="lock" large />
-      <h2 className="h3">{title} forma parte de Plus</h2>
+      <h2 className="h3">
+        {title} {isJunior(route) ? "forma parte de Juniors" : "forma parte de Plus"}
+      </h2>
       {pricing.comingSoon && <span className="study-badge">{pricing.comingSoon}</span>}
       <p>{pricing.comingSoon ? pricing.openDetails : pricing.intro}</p>
       <div className="flex flex-wrap gap-3">

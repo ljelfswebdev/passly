@@ -11,8 +11,15 @@ import { Tag, Section } from "@/components/ui/Shared";
 import Icon from "@/components/ui/Icon";
 import { getAdminPath } from "@/lib/admin-path";
 import MyClasses from "@/components/classroom/MyClasses";
-import TeacherPlan from "@/components/classroom/TeacherPlan";
-import { teacherAccount, hasPlus } from "@/lib/billing/access";
+import Memberships from "@/components/account/Memberships";
+import {
+  teacherAccount,
+  hasPlus,
+  membership,
+  planName,
+  hasSubscription,
+  tierOverride,
+} from "@/lib/billing/access";
 import { personalMenu, sectionLink } from "@/lib/learning/constants";
 export const metadata = { title: "Mi cuenta", robots: { index: false, follow: false } };
 const icons = ["home", "bars", "pencil", "paper", "repeat", "bookmark", "card", "user"];
@@ -32,6 +39,19 @@ export default async function Page({ params, searchParams }) {
   if (key === "clases" && !c) notFound();
   const accountPage = key === "clases" ? c.myClasses : personalMenu[key];
   const teacher = teacherAccount(user);
+  const active = membership(user);
+  const changing = hasSubscription(user);
+  const juniors = data.settings.juniors;
+  const choosePlan =
+    juniors &&
+    tierOverride(user) === "auto" &&
+    !user.billing?.pending &&
+    (!changing
+      ? active === "free"
+      : active !== "free" &&
+        user.billing.status === "active" &&
+        !user.billing.ending &&
+        !user.billing.nextPlan);
   const props = { history, data, user, params: query };
   const { name, email, zone, route, preference, examDate, goal } = user;
   const nav = (
@@ -68,9 +88,7 @@ export default async function Page({ params, searchParams }) {
             {name.slice(0, 1).toUpperCase()}
           </span>
           <span className="grow">Mi cuenta · {accountPage}</span>
-          <Tag tone={hasPlus(user) ? "gold" : "blue"}>
-            {teacher ? c.teacherPlan : hasPlus(user) ? "Plus" : "Gratis"}
-          </Tag>
+          <Tag tone={hasPlus(user) ? "gold" : "blue"}>{planName(active) || "Gratis"}</Tag>
           <Icon name="down" size={18} />
         </summary>
         {nav}
@@ -88,10 +106,32 @@ export default async function Page({ params, searchParams }) {
         {key === "errores" && <Errors {...props} />}
         {key === "guardados" && <Catalog data={data} user={user} history={history} bookmarks />}
         {key === "clases" && <MyClasses user={user} copy={c} />}
-        {key === "suscripcion" && teacher && <TeacherPlan user={user} data={data} entry />}
+        {key === "suscripcion" && choosePlan && (
+          <Memberships
+            active={active}
+            changing={changing}
+            initial={
+              ["juniors", "plus", "teacher"].includes(query.plan)
+                ? query.plan
+                : changing
+                  ? active
+                  : teacher
+                    ? "teacher"
+                    : "plus"
+            }
+            enabled={data.salesOpen}
+            verified={!!user.verifiedAt}
+            price={data.price}
+            pricing={data.settings.pricing}
+            copy={juniors}
+            classroom={c}
+            eligibility={data.settings.account.register.teacherEligibility}
+          />
+        )}
         {key === "suscripcion" && (
           <Billing
             user={user}
+            copy={juniors}
             pricing={
               teacher
                 ? { ...data.settings.pricing, plusTitle: c.teacherPlan }

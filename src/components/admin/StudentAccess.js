@@ -19,8 +19,9 @@ export default function StudentAccess({ id, version, current, paid, billing }) {
   const changed = tier !== current;
   const warning = changed && billing && tier === "free";
   const choices = {
-    auto: t("Automático") + " · " + (paid ? "Plus" : t("Gratis")),
-    plus: t("Plus · Acceso completo"),
+    auto: t("Automático") + " · " + (paid || t("Gratis")),
+    plus: t("Plus · Acceso completo") + " · A2–C1",
+    juniors: "Juniors · Starters, Movers, Flyers",
     teacher: t("Teacher · Profesor"),
     free: t("Gratis · Acceso limitado"),
   };
@@ -78,9 +79,11 @@ export default function StudentAccess({ id, version, current, paid, billing }) {
           ? t("La suscripción determina el acceso. Sin un periodo pagado, el plan es Gratis.")
           : tier === "teacher"
             ? t("Acceso a Plus y a sus propias clases. Sin permisos de administración.")
-            : tier === "plus"
-              ? t("Desbloquea todos los temas, ejercicios y simulacros hasta que cambies el plan.")
-              : t("Solo podrá abrir el contenido gratuito hasta que cambies el plan.")}
+            : tier === "juniors"
+              ? "Pre A1 Starters · A1 Movers · A2 Flyers"
+              : tier === "plus"
+                ? "A2 Key · B1 Preliminary · B2 First · C1 Advanced"
+                : t("Solo podrá abrir el contenido gratuito hasta que cambies el plan.")}
       </p>
       {billing && tier !== "auto" && (
         <div className="grid gap-3 rounded-xl border border-tertiary bg-tertiary/10 p-4 text-sm">

@@ -2,10 +2,11 @@
 import { useRef, useState } from "react";
 import { insertTile, repair, repaired, tilesFor, wordChoices } from "@/lib/learning/exercises";
 import Icon from "../ui/Icon";
+import { speak } from "../juniors/Voice";
 
 // Pointer capture keeps a touch drag alive when the pointer leaves a small tile.
 // Plain clicks and keyboard activation always use the same update as a drop.
-function useTileDrag(onDrop) {
+function useTileDrag(onDrop, spoken = false) {
   const root = useRef(null),
     gesture = useRef(null),
     skipClick = useRef(false);
@@ -39,6 +40,7 @@ function useTileDrag(onDrop) {
         gesture.current = null;
         paint(null);
         if (g.moved) {
+          if (spoken) speak(label, "en-GB");
           skipClick.current = true;
           const zone = target(e);
           if (zone !== undefined) onDrop(id, zone);
@@ -49,7 +51,10 @@ function useTileDrag(onDrop) {
         paint(null);
       },
       onClick(e) {
-        if (e.detail === 0 || !skipClick.current) click();
+        if (e.detail === 0 || !skipClick.current) {
+          if (spoken) speak(label, "en-GB");
+          click();
+        }
         skipClick.current = false;
       },
     };
@@ -78,8 +83,9 @@ export function Arrange({ q, help, answer, input, correction }) {
   function place(id, position) {
     input(insertTile(used, id, position, slots).join(","), false);
   }
-  const { root, tile, zone, ghost } = useTileDrag((id, to) =>
-    place(id, to === "bank" ? null : to === "end" ? slots : Number(to)),
+  const { root, tile, zone, ghost } = useTileDrag(
+    (id, to) => place(id, to === "bank" ? null : to === "end" ? slots : Number(to)),
+    !!q.play,
   );
   return (
     <div ref={root} className="grid min-w-0 grid-cols-1 gap-3">
@@ -169,7 +175,7 @@ export function SortCards({ q, help, answer, input, correction }) {
     input(/^[\-]+$/.test(next) ? "" : next, false);
     choose(null);
   }
-  const { root, tile, zone, ghost } = useTileDrag(assign);
+  const { root, tile, zone, ghost } = useTileDrag(assign, !!q.play);
   return (
     <div ref={root} className="grid gap-3">
       {help && <p className="body-small text-muted">{help}</p>}

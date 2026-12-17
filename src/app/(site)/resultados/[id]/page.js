@@ -1,3 +1,4 @@
+import { isJunior } from "@/lib/learning/juniors";
 import ExamVocabulary from "@/components/learning/ExamVocabulary";
 import { nextSeries } from "@/lib/learning/study";
 import { mockExams } from "@/lib/learning/mocks";
@@ -31,7 +32,7 @@ export default async function Page({ params, searchParams }) {
   if (!a.submitted) redirect("/intentos/" + id);
   const access = permitted(a, user);
   const {
-    settings: { instructions, listings, studio },
+    settings: { instructions, listings, studio, juniors },
     papers,
     profiles,
   } = await publicCatalogue();
@@ -126,7 +127,12 @@ export default async function Page({ params, searchParams }) {
           {a.repeat ? " · Con repeticiones" : ""}
           {s.review > 0 && " · " + s.review + " tareas de autoevaluación"}
         </p>
-        {!user && (
+        {juniors && isJunior(a.route) && (
+          <Action href={"/juniors?ruta=" + a.route} variant="gold" icon="star">
+            {juniors.title}
+          </Action>
+        )}
+        {!user && !isJunior(a.route) && (
           <div className="flex flex-wrap items-center justify-between gap-5 border-t border-white/20 pt-5">
             <p>Guarda el resultado y continúa en cualquier dispositivo.</p>
             <Action href={"/registro?next=/resultados/" + id} variant="gold">

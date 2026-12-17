@@ -1,3 +1,4 @@
+import { progressToken } from "@/lib/classroom/progress";
 import { teacherSettings, activityTitle } from "@/lib/classroom/language";
 import { Teaching, Prepared, templates, recommendations } from "@/components/classroom/Teaching";
 import Material from "@/components/classroom/Material";
@@ -13,7 +14,13 @@ import { summaries } from "@/lib/classroom/work";
 import { mockExams, paperSkills } from "@/lib/learning/mocks";
 import { store } from "@/lib/db";
 import { Section, Action, Tag, Back } from "@/components/ui/Shared";
-import { CopyLink, Command, NameForm, Print } from "@/components/classroom/TeacherControls";
+import {
+  RefreshRegister,
+  CopyLink,
+  Command,
+  NameForm,
+  Print,
+} from "@/components/classroom/TeacherControls";
 import Builder from "@/components/classroom/Builder";
 import Register from "@/components/classroom/Register";
 import WorkReport from "@/components/classroom/WorkReport";
@@ -34,15 +41,26 @@ function library({ profiles, lessons, papers, settings }) {
         title: settings.classroom.lang === "en" ? t.title.en : t.title.en + " · " + t.title.es,
         shortTitle: t.title.en,
         formats: t.formats || [],
+        minutes: t.minutes,
+        byStage: t.byStage,
+        searchTerms: [t.title.en, t.title.es, t.module].join(" "),
       });
     for (const t of papers.filter(matches))
       items.push({
         id: t.id,
         kind: "paper",
+        hash: t.hash,
         level,
         title: t.title,
         count: t.count,
         skills: paperSkills(t, profile),
+        minutes: t.minutes,
+        activity: t.activity,
+        mock: t.mock,
+        component: t.component,
+        training: t.training,
+        access: t.access,
+        hasAudio: t.hasAudio,
       });
     for (const group of mockExams([profile], papers))
       items.push({
@@ -50,7 +68,16 @@ function library({ profiles, lessons, papers, settings }) {
         kind: "mock",
         level,
         title: group.title,
-        parts: group.parts.map((p) => ({ id: p.id, title: p.title, count: p.count })),
+        minutes: group.minutes,
+        count: group.parts.reduce((total, p) => total + p.count, 0),
+        parts: group.parts.map((p) => ({
+          id: p.id,
+          hash: p.hash,
+          level,
+          title: p.title,
+          count: p.count,
+          minutes: p.minutes,
+        })),
       });
   }
   return items;
@@ -156,6 +183,11 @@ export default async function Classroom({ params, searchParams }) {
   const works = current ? await summaries(room, { assignment: current._id }) : [];
   return (
     <Section spacing="small" layout="grid min-w-0 grid-cols-1 gap-5">
+      <RefreshRegister
+        token={progressToken([room], rows, works)}
+        room={id}
+        assignment={current?._id}
+      />
       <Back href="/profesores">{c.dashboard}</Back>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="h2 wrap-anywhere">{room.name}</h1>

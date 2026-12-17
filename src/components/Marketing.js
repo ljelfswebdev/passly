@@ -3,25 +3,38 @@ import Link from "@/components/SiteLink";
 import Icon from "./ui/Icon";
 import FaqItem from "./ui/FaqItem";
 import { Action, Label, Section } from "./ui/Shared";
-import { hasPlus, tierOverride } from "@/lib/billing/access";
+import { membership } from "@/lib/billing/access";
+import Dinosaur from "./juniors/Dinosaur";
+import { juniorRoutes, isJunior } from "@/lib/learning/juniors";
 import { euros } from "@/lib/billing/money";
 export function Comparison({ profiles }) {
   return (
     <div className="exam-grid">
       {profiles.map((r) => (
-        <Link key={r.id} href={"/certificados/" + r.id} className="exam-card" data-level={r.level}>
-          {r.level && (
-            <Image
-              alt=""
-              src={"/" + r.level.toLowerCase() + ".webp"}
-              width={220}
-              height={220}
-              className="exam-spot"
-            />
+        <Link
+          key={r.id}
+          href={isJunior(r.id) ? "/juniors?ruta=" + r.id : "/certificados/" + r.id}
+          className="exam-card"
+          data-level={r.level}
+        >
+          {isJunior(r.id) ? (
+            <span className="exam-spot">
+              <Dinosaur variant={juniorRoutes.indexOf(r.id)} />
+            </span>
+          ) : (
+            r.level && (
+              <Image
+                alt=""
+                src={"/" + r.level.toLowerCase() + ".webp"}
+                width={220}
+                height={220}
+                className="exam-spot"
+              />
+            )
           )}
           <h3 lang="en">
             {r.level && <strong>{r.level}</strong>}
-            {r.level ? r.short.replace(r.level, "").trim() : r.title}
+            {isJunior(r.id) ? null : r.level ? r.short.replace(r.level, "").trim() : r.title}
           </h3>
           <span className="exam-go">
             <Icon name="arrow" size={21} />
@@ -52,103 +65,100 @@ export function Faq({ faq, copy }) {
   );
 }
 export function Plans({ data, user, compact = false }) {
-  const price = euros(data.price.amount);
-  const plus = hasPlus(user);
-  const managed = tierOverride(user) !== "auto";
-  const {
-    lessons,
-    papers,
-    settings: { pricing: c },
-  } = data;
+  const { pricing: c, juniors } = data.settings;
+  const Heading = compact ? "h3" : "h2";
+  const plans = [
+    { id: "free", title: c.freeTitle, details: c.freeDetails, amount: 0 },
+    ...(juniors
+      ? [
+          {
+            id: "juniors",
+            title: juniors.plan,
+            details: juniors.details,
+            amount: data.price.juniors,
+          },
+        ]
+      : []),
+    {
+      id: "plus",
+      title: c.plusTitle,
+      details: juniors?.standard || c.plusDetails,
+      amount: data.price.amount,
+    },
+  ];
   return (
-    <div className="mx-auto grid w-full max-w-[960px] gap-6 md:grid-cols-2">
-      {[false, true].map((paid) => {
-        const ts = lessons.filter((t) => paid || t.access === "free"),
-          ps = papers.filter((p) => paid || p.access === "free");
-        const Heading = compact ? "h3" : "h2";
-        if (paid && !data.salesOpen)
-          return (
-            <div
-              key="soon"
-              className="relative isolate grid min-h-72 place-content-center justify-items-center gap-5 overflow-hidden rounded-panel bg-navy p-7 text-center text-white md:p-9"
-            >
-              <div
-                aria-hidden="true"
-                className="absolute -top-28 -right-28 -z-10 size-80 rounded-full border-[48px] border-white/5"
-              />
-              <div
-                aria-hidden="true"
-                className="absolute -bottom-36 -left-24 -z-10 size-80 rounded-full bg-brand/25"
-              />
-              <span className="inline-flex items-center gap-2 rounded-full bg-tertiary px-4 py-2 text-sm font-bold text-night">
-                <Icon name="clock" size={18} />
-                {c.comingSoon}
-              </span>
-              <Heading className="h2">{c.plusTitle}</Heading>
-              <p className="max-w-[32ch] text-cloud">{c.openDetails || c.freeDetails}</p>
-            </div>
-          );
+    <div
+      className={
+        "mx-auto grid w-full gap-5 " + (juniors ? "lg:grid-cols-3" : "max-w-[960px] md:grid-cols-2")
+      }
+    >
+      {plans.map(({ id, title, details, amount }) => {
+        const free = id === "free";
+        const included = (t) =>
+          free ? t.access === "free" : isJunior(t.routes[0]) === (id === "juniors");
+        const lessons = data.lessons.filter(included);
+        const papers = data.papers.filter(included);
+        const target = "/mi-cuenta/suscripcion?plan=" + id;
+        const dark = id === "plus";
         return (
-          <div
-            key={String(paid)}
+          <article
+            key={id}
             className={
-              paid
-                ? "motion-card grid gap-6 rounded-panel bg-navy p-7 text-white md:p-9"
-                : "panel grid gap-6 p-7 md:p-9"
+              "grid grid-rows-[auto_auto_auto_1fr_auto] gap-5 rounded-panel p-6 " +
+              (dark ? "bg-navy text-white" : free ? "panel" : "border border-line bg-tint")
             }
           >
-            <Heading className="h4">{paid ? c.plusTitle : c.freeTitle}</Heading>
+            <Heading className="h4">{title}</Heading>
             <p>
-              <strong className="h2">{paid ? price : "0 €"}</strong>
-              {paid && " / mes"}
+              <strong className="h2">{free ? "0 €" : euros(amount)}</strong>
+              {!free && " / mes"}
             </p>
-            <ul className="grid gap-3">
+            <p className="text-sm">{details}</p>
+            <ul className="grid content-start gap-3">
               {[
-                c.lessonCount.replace("{n}", ts.length),
+                c.lessonCount.replace("{n}", lessons.length),
                 c.questionCount.replace(
                   "{n}",
-                  ts.reduce((n, t) => n + t.count, 0),
+                  lessons.reduce((sum, t) => sum + t.count, 0),
                 ),
-                c.paperCount.replace("{n}", ps.length),
+                c.paperCount.replace("{n}", papers.length),
                 c.attempts,
                 c.progress,
-              ].map((v) => (
-                <li key={v} className="flex items-center gap-2">
-                  <Icon name="check" className={paid ? "text-tertiary" : "text-secondary"} />
-                  {v}
+              ].map((line) => (
+                <li key={line} className="flex gap-2">
+                  <Icon name="check" className={dark ? "text-tertiary" : "text-secondary"} />
+                  {line}
                 </li>
               ))}
             </ul>
-            <p className={"body-small " + (paid ? "text-cloud" : "text-muted")}>
-              {paid ? c.plusDetails : c.freeDetails}
-            </p>
-            <div className="self-end">
+            <div className="grid justify-items-start gap-3">
+              {!free && !data.salesOpen && <strong>{c.comingSoon}</strong>}
               <Action
-                variant={paid ? "gold" : "outline"}
+                variant={dark ? "gold" : free ? "outline" : "primary"}
                 href={
-                  !paid
+                  free
                     ? "/gramatica?acceso=free"
-                    : managed || plus
-                      ? "/mi-cuenta/suscripcion"
-                      : compact
-                        ? "/precios"
-                        : user
-                          ? "/mi-cuenta/suscripcion"
-                          : "/registro?next=/mi-cuenta/suscripcion"
+                    : !data.salesOpen
+                      ? id === "juniors"
+                        ? "/juniors"
+                        : "/practicar"
+                      : user
+                        ? target
+                        : "/registro?next=" + encodeURIComponent(target)
                 }
               >
-                {!paid
+                {free
                   ? c.freeButton
-                  : managed
-                    ? "Ver mi acceso"
-                    : plus
+                  : !data.salesOpen
+                    ? id === "juniors"
+                      ? juniors.play
+                      : c.freeButton
+                    : membership(user) === id
                       ? "Gestionar suscripción"
-                      : compact
-                        ? c.plusButton
-                        : "Desbloquear todo por " + price + "/mes"}
+                      : juniors?.select || c.plusButton}
               </Action>
             </div>
-          </div>
+          </article>
         );
       })}
     </div>

@@ -42,7 +42,9 @@ async function monitor() {
     "/formularios/derechos",
   ]);
   const hubs = paths.filter((p) => p.startsWith("/certificados/"));
-  assert.equal(hubs.length, 4);
+  const juniors = paths.includes("/juniors");
+  if (juniors) targets.add("/juniors");
+  assert.equal(hubs.length, juniors ? 7 : 4);
   for (const p of hubs) targets.add(p);
   const day = Math.floor(Date.now() / 86400000);
   for (const prefix of ["/practicar/", "/gramatica/", "/simulacros/", "/blog/"]) {

@@ -1,3 +1,4 @@
+import { isJunior } from "@/lib/learning/juniors";
 import StudyLink from "./StudyLink";
 import Link from "@/components/SiteLink";
 import Icon from "@/components/ui/Icon";
@@ -52,7 +53,10 @@ export default function MockExams({ profiles, papers, history, user, copy, comin
     <div className={groups.size > 1 ? "grid items-start gap-5 md:grid-cols-2" : "grid gap-5"}>
       {Array.from(groups, ([profile, exams]) => {
         const pending = exams.find((exam) =>
-          exam.parts.some((paper) => recent.has(paper.id) && !recent.get(paper.id).submitted),
+          exam.parts.some(
+            (paper) =>
+              permitted(paper, user) && recent.has(paper.id) && !recent.get(paper.id).submitted,
+          ),
         );
         const current =
           pending ||
@@ -81,7 +85,9 @@ export default function MockExams({ profiles, papers, history, user, copy, comin
                     >
                       <span>
                         {title}
-                        <small>{minutes} min · Plus</small>
+                        <small>
+                          {minutes} min · {isJunior(profile.id) ? "Juniors" : "Plus"}
+                        </small>
                       </span>
                     </StudyLink>
                   );

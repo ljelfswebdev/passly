@@ -1,10 +1,4 @@
-import {
-  teacherFee,
-  isTeacher,
-  teacherAccount,
-  hasSubscription,
-  tierOverride,
-} from "@/lib/billing/access";
+import { isTeacher, teacherAccount, hasSubscription, tierOverride } from "@/lib/billing/access";
 import { euros } from "@/lib/billing/money";
 import { Action, Label, Tag } from "../ui/Shared";
 import { Form } from "../account/Forms";
@@ -26,7 +20,7 @@ export default function TeacherPlan({ data, user, entry = false }) {
       </div>
       <div className="grid min-w-0 justify-items-start gap-4 rounded-xl border border-white/20 bg-white/10 p-6">
         <div className="flex flex-wrap items-center gap-3">
-          <strong className="h3">{euros(teacherFee)}</strong>
+          <strong className="h3">{euros(data.price.teacher)}</strong>
           <span>{c.monthly}</span>
           {!data.salesOpen && !teacher && <Tag tone="grey">{pricing.comingSoon}</Tag>}
         </div>
@@ -52,7 +46,7 @@ export default function TeacherPlan({ data, user, entry = false }) {
           hasSubscription(user) ||
           user.billing?.pending ||
           tierOverride(user) !== "auto" ? (
-          <Action href="/mi-cuenta/suscripcion" variant="white">
+          <Action href="/mi-cuenta/suscripcion?plan=teacher" variant="white">
             {pricing.label}
           </Action>
         ) : (
@@ -61,8 +55,8 @@ export default function TeacherPlan({ data, user, entry = false }) {
             <Form
               path="billing/checkout"
               variant="gold"
-              label={c.monthButton + " · " + euros(teacherFee)}
-              data={{ plan: "teacher", amount: teacherFee }}
+              label={c.monthButton + " · " + euros(data.price.teacher)}
+              data={{ plan: "teacher", amount: data.price.teacher, version: data.price.version }}
             />
           ) : (
             <Form path="auth/resend" label="Verificar correo" variant="gold" />

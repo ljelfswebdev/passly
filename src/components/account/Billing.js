@@ -2,9 +2,10 @@ import Checkout from "./Checkout";
 import { euros } from "@/lib/billing/money";
 import { fmt } from "@/lib/learning/constants";
 import {
-  fee,
-  teacherFee,
-  teacherAccount,
+  legacyFee,
+  planName,
+  membership,
+  isTeacher,
   hasPlus,
   hasPaidPlus,
   hasSubscription,
@@ -12,16 +13,16 @@ import {
 } from "@/lib/billing/access";
 import { Form, Pending } from "./Forms";
 import { Action, Tag } from "../ui/Shared";
-export default function Billing({ user, pricing, salesOpen, price }) {
-  const teacher = teacherAccount(user),
+export default function Billing({ user, pricing, salesOpen, price, copy }) {
+  const teacher = isTeacher(user),
     plus = hasPlus(user),
     b = user.billing || {},
     active = hasSubscription(user),
     paid = hasPaidPlus(user),
     tier = tierOverride(user),
     managed = tier !== "auto";
-  // TeacherPlan handles new subscriptions. Keep existing invoice and renewal controls here.
-  if (teacher && !active && !paid && !b.pending) return null;
+  if (copy && !managed && !active && !paid && !b.pending) return null;
+
   if (!salesOpen && !managed && !active && !paid && !b.pending)
     return (
       <div className="panel grid justify-items-start gap-4">
@@ -35,44 +36,59 @@ export default function Billing({ user, pricing, salesOpen, price }) {
     );
   return (
     <div className="panel grid gap-5">
-      <Tag tone={plus ? "gold" : "blue"}>
-        {teacher ? pricing.plusTitle : plus ? "Plus" : "Gratis"}
-      </Tag>
+      <Tag tone={plus ? "gold" : "blue"}>{planName(membership(user)) || "Gratis"}</Tag>
       <h2 className="h3">
-        {teacher
-          ? "Tu suscripción"
-          : plus
-            ? pricing.plusTitle
-            : managed
-              ? pricing.freeTitle
-              : "Tu suscripción"}
+        {plus ? planName(membership(user)) : managed ? pricing.freeTitle : "Tu suscripción"}
       </h2>
       {managed && (
         <div className="grid justify-items-start gap-3 rounded-xl bg-tint p-4">
           <strong>
             {teacher
-              ? pricing.plusTitle
-              : plus
-                ? "Acceso Plus de cortesía"
-                : "Acceso gratuito asignado"}
+              ? "Teacher"
+              : membership(user) === "juniors"
+                ? copy?.plan || "Juniors"
+                : plus
+                  ? "Acceso Plus de cortesía"
+                  : "Acceso gratuito asignado"}
           </strong>
           <p>
             {plus
-              ? "El equipo de Passly te ha dado acceso a todos los temas, ejercicios y simulacros."
+              ? membership(user) === "juniors"
+                ? copy?.details || pricing.intro
+                : teacher
+                  ? ""
+                  : copy?.standard || pricing.intro
               : "El equipo de Passly ha limitado tu cuenta al contenido gratuito."}{" "}
             {active || paid || b.pending
               ? "Este cambio de acceso no modifica tus pagos. Puedes consultar tu suscripción a continuación."
               : "Este acceso no genera ningún cobro."}
           </p>
-          <Action size="small" href={plus ? "/practicar" : "/gramatica?acceso=free"}>
+          <Action
+            size="small"
+            href={
+              membership(user) === "juniors"
+                ? "/juniors"
+                : plus
+                  ? "/practicar"
+                  : "/gramatica?acceso=free"
+            }
+          >
             {plus ? "Ir a práctica" : pricing.freeButton}
           </Action>
         </div>
       )}
       {(active || paid || b.pending) && (
         <p>
-          {euros(b.pendingPlan?.amount ?? b.agreement?.amount ?? (teacher ? teacherFee : fee))} al
-          mes. {b.ending ? "La renovación está cancelada." : !teacher && pricing.plusDetails}
+          {euros(
+            b.pendingPlan?.amount ?? b.agreement?.amount ?? (teacher ? price.teacher : legacyFee),
+          )}{" "}
+          al mes. {b.ending ? "La renovación está cancelada." : !teacher && pricing.plusDetails}
+        </p>
+      )}
+      {copy && b.nextPlan && !b.ending && (
+        <p className="font-bold">
+          {copy.scheduled} · {planName(b.nextPlan.plan)} · {euros(b.nextPlan.amount)} ·{" "}
+          {fmt(b.paidThrough, user.zone)}
         </p>
       )}
       {paid && (
@@ -115,7 +131,11 @@ export default function Billing({ user, pricing, salesOpen, price }) {
         (user.verifiedAt ? (
           <>
             <p>{pricing.plusDetails}</p>
-            <Checkout initial={price} copy={pricing} />
+            <Checkout
+              key={price.version}
+              initial={{ amount: price.amount, version: price.version }}
+              copy={pricing}
+            />
           </>
         ) : (
           <Form path="auth/resend" label="Verificar correo">

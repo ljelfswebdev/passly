@@ -1,11 +1,12 @@
 "use client";
 
+import { juniorLevels } from "@/lib/learning/juniors";
 import { useLanguage } from "../ui/Language";
 import { activityTitle } from "@/lib/classroom/language";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { request } from "@/lib/client";
-import { formats } from "@/lib/learning/exercises";
+import { lessonSearch, teachingFormats } from "@/lib/classroom/planning";
 import { stages } from "@/lib/learning/constants";
 import SelectField from "@/components/ui/SelectField";
 import RoundPicker, { selectionKey } from "./RoundPicker";
@@ -15,11 +16,18 @@ export default function Builder({ room, library, copy: c, skills, preset = [], t
   const { t } = useLanguage();
   const [query, search] = useState("");
   const [kind, chooseKind] = useState("grammar");
-  const [level, chooseLevel] = useState("");
+  const [level, chooseLevel] = useState(
+    () => preset[0]?.level || library.find((item) => item.id === preset[0]?.id)?.level || "",
+  );
+  const [customName, setName] = useState(title || null);
   const [skill, chooseSkill] = useState("");
   const [stage, chooseStage] = useState("easy");
   const [format, chooseFormat] = useState("");
   const [selected, select] = useState(preset);
+  const firstTask = selected[0];
+  const name =
+    customName ??
+    (firstTask ? activityTitle(firstTask.shortTitle || firstTask.title, c).slice(0, 80) : "");
   const [feedback, chooseFeedback] = useState("immediate");
   const [limit, show] = useState(12);
   const [busy, wait] = useState(false);
@@ -27,13 +35,54 @@ export default function Builder({ room, library, copy: c, skills, preset = [], t
   const router = useRouter();
   const grammar = kind === "grammar";
   const activityFormat = stage === "selfTest" ? "" : format;
+  const availableTypes = (item) => item.byStage?.[stage] || item.formats;
+  const types = new Set(
+    library
+      .filter((item) => item.kind === "grammar" && (!level || item.level === level))
+      .flatMap(availableTypes),
+  );
+  const formatChoices = Object.fromEntries(
+    Object.entries(teachingFormats(c)).filter(([id]) => types.has(id)),
+  );
+  const guidance = { Starters: c.starterGuide, Movers: c.moverGuide, Flyers: c.flyerGuide }[level];
+  const games = guidance
+    ? library.filter(
+        (item) => item.level === level && item.kind === "paper" && !item.mock && !item.training,
+      )
+    : [];
+  const oral = [
+    games.find((item) => item.hasAudio && item.activity === "picture"),
+    games.find((item) => item.activity === "paint"),
+    games.find((item) => item.component === 2),
+  ].filter(Boolean);
+  const selectedLevels = new Set(
+    selected
+      .map((task) => task.level || library.find((item) => item.id === task.id)?.level)
+      .filter(Boolean),
+  );
+  const minutes = selected.reduce((sum, task) => {
+    const source = library.find((item) => item.id === task.id);
+    if (!source?.minutes) return null;
+    if (sum === null) return null;
+    return (
+      sum +
+      (source.kind === "grammar" ? Math.ceil((source.minutes * task.count) / 10) : source.minutes)
+    );
+  }, 0);
+  const searchMatches = lessonSearch(query);
   const matches = library.filter(
     (item) =>
       item.kind === kind &&
       (!level || item.level === level) &&
       (!grammar && kind === "paper" && skill ? item.skills.includes(skill) : true) &&
-      (!grammar || !activityFormat || item.formats.includes(activityFormat)) &&
-      activityTitle(item.title, c).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+      (!grammar || !activityFormat || availableTypes(item).includes(activityFormat)) &&
+      searchMatches(
+        activityTitle(item.title, c),
+        item.searchTerms,
+        item.title,
+        item.mock,
+        item.level,
+      ),
   );
   function change(next) {
     if (next.length > 50) {
@@ -42,6 +91,12 @@ export default function Builder({ room, library, copy: c, skills, preset = [], t
     }
     fail("");
     select(next);
+  }
+  function move(index, step) {
+    const next = [...selected];
+    const [task] = next.splice(index, 1);
+    next.splice(index + step, 0, task);
+    change(next);
   }
   function add(item) {
     const keys = new Set(selected.map(selectionKey));
@@ -84,6 +139,18 @@ export default function Builder({ room, library, copy: c, skills, preset = [], t
         <h2 className="h4">{c.choose}</h2>
         <div className="grid min-w-0 gap-3 sm:grid-cols-2">
           <SelectField
+            label={c.level}
+            value={level}
+            onChange={(value) => {
+              chooseLevel(value);
+              chooseFormat("");
+              chooseSkill("");
+              search("");
+              show(12);
+            }}
+            choices={{ "": c.all, ...juniorLevels, A2: "A2", B1: "B1", B2: "B2", C1: "C1" }}
+          />
+          <SelectField
             label={c.kind}
             value={kind}
             choices={{ grammar: c.grammar, paper: c.paper, mock: c.mock }}
@@ -93,25 +160,23 @@ export default function Builder({ room, library, copy: c, skills, preset = [], t
               search("");
             }}
           />
-          <SelectField
-            label={c.level}
-            value={level}
-            onChange={chooseLevel}
-            choices={{ "": c.all, A2: "A2", B1: "B1", B2: "B2", C1: "C1" }}
-          />
           {grammar && (
             <>
               <SelectField
                 label={c.difficulty}
                 value={stage}
                 choices={c.stageNames || stages}
-                onChange={chooseStage}
+                onChange={(value) => {
+                  chooseStage(value);
+                  chooseFormat("");
+                  show(12);
+                }}
               />
               {stage !== "selfTest" && (
                 <SelectField
                   label={c.format}
                   value={format}
-                  choices={{ "": c.all, ...(c.formatNames || formats) }}
+                  choices={{ "": c.all, ...formatChoices }}
                   onChange={chooseFormat}
                 />
               )}
@@ -135,6 +200,37 @@ export default function Builder({ room, library, copy: c, skills, preset = [], t
             {error}
           </p>
         )}
+        {guidance && (
+          <div className="grid gap-3 rounded-xl bg-tint p-4">
+            <strong>{juniorLevels[level]}</strong>
+            <p className="text-sm">{guidance}</p>
+            {oral.length === 3 && (
+              <details className="grid gap-2">
+                <summary className="cursor-pointer font-bold text-secondary">{c.oralPack}</summary>
+                <ol className="my-3 list-decimal pl-5 text-sm">
+                  {oral.map((item) => (
+                    <li key={item.id}>
+                      {activityTitle(item.title, c)} · {item.count} {c.questions}
+                    </li>
+                  ))}
+                </ol>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-small"
+                  disabled={oral.every((item) => selected.some((t) => item.id === t.id))}
+                  onClick={() => add({ parts: oral })}
+                >
+                  {c.add} · {oral.reduce((sum, item) => sum + item.count, 0)} {c.questions}
+                </button>
+              </details>
+            )}
+          </div>
+        )}
+        {matches.length > 0 && (
+          <p className="text-sm text-muted">
+            {c.choose} ({matches.length}) · {c.menuHelp}
+          </p>
+        )}
         {!matches.length && <p>{c.noResults}</p>}
         {matches.slice(0, limit).map((item) =>
           grammar ? (
@@ -154,9 +250,14 @@ export default function Builder({ room, library, copy: c, skills, preset = [], t
               data-level={item.level}
               className="flex flex-wrap items-center gap-3 border-t border-line pt-3"
             >
-              <span className="exam-go text-sm font-bold">{item.level}</span>
+              <span className="shrink-0 rounded-full bg-tint px-3 py-1 text-sm font-bold text-secondary">
+                {item.level}
+              </span>
               <strong className="min-w-0 flex-1 basis-36 wrap-anywhere">
                 {activityTitle(item.title, c)}
+                <small className="block text-sm font-medium text-muted">
+                  {item.count} {c.questions} · {item.minutes} min
+                </small>
               </strong>
               <button
                 type="button"
@@ -181,8 +282,20 @@ export default function Builder({ room, library, copy: c, skills, preset = [], t
       <aside className="panel grid min-w-0 gap-4 lg:sticky lg:top-28 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto">
         <label className="field">
           {c.assignmentName}
-          <input required name="title" defaultValue={title} maxLength={80} />
+          <input
+            required
+            name="title"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={80}
+          />
         </label>
+        {c.accessNote && <p className="text-sm text-muted">{c.accessNote}</p>}
+        {selectedLevels.size > 1 && c.changeLevel && (
+          <p className="rounded-lg bg-tint p-3 font-bold" role="status">
+            {c.changeLevel} · {[...selectedLevels].join(", ")}
+          </p>
+        )}
         <div className="grid gap-3 rounded-xl bg-tint p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <strong aria-live="polite">
@@ -200,9 +313,25 @@ export default function Builder({ room, library, copy: c, skills, preset = [], t
                 key={index}
                 className="flex items-center justify-between gap-2 border-t border-line pt-2 text-sm"
               >
-                <span>
+                <span className="min-w-0 wrap-anywhere">
                   {index + 1}. {activityTitle(task.title, c)}
                 </span>
+                {selected.length > 1 && c.moveUp && (
+                  <div className="ml-auto flex shrink-0">
+                    {[-1, 1].map((step) => (
+                      <button
+                        key={step}
+                        type="button"
+                        className="grid size-10 place-items-center rounded-lg hover:bg-surface disabled:opacity-30"
+                        aria-label={(step === -1 ? c.moveUp : c.moveDown) + " " + (index + 1)}
+                        disabled={index + step < 0 || index + step >= selected.length}
+                        onClick={() => move(index, step)}
+                      >
+                        <Icon name="down" className={step === -1 ? "rotate-180" : ""} size={17} />
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <button
                   type="button"
                   aria-label={c.remove + " " + activityTitle(task.title, c)}
@@ -216,6 +345,7 @@ export default function Builder({ room, library, copy: c, skills, preset = [], t
           </div>
           <p className="text-sm" aria-live="polite">
             {selected.reduce((sum, item) => sum + item.count, 0)} {c.questions}
+            {minutes ? " · ≈ " + minutes + " min" : null}
           </p>
         </div>
         <SelectField

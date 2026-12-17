@@ -1,3 +1,5 @@
+import LessonGames from "@/components/juniors/LessonGames";
+import { isJunior } from "@/lib/learning/juniors";
 import { pageMeta, snippet, breadcrumbs } from "@/lib/search";
 import SearchData from "@/components/SearchData";
 import { notFound } from "next/navigation";
@@ -59,7 +61,9 @@ export default async function Page({ params, searchParams }) {
               <Tag>
                 {t.module} · {t.level}
               </Tag>
-              {t.access === "plus" && <Tag tone="gold">Plus</Tag>}
+              {t.access === "plus" && (
+                <Tag tone="gold">{isJunior(t.routes[0]) ? "Juniors" : "Plus"}</Tag>
+              )}
             </div>
             <h1 lang="en">{t.title.en}</h1>
             <p className="body-large text-muted">
@@ -86,6 +90,7 @@ export default async function Page({ params, searchParams }) {
             )}
           </div>
         </div>
+        {allowed && <LessonGames pack={pack} copy={settings.juniors} />}
         {allowed ? (
           <Lesson
             practiceHref={"/practicar/" + t.slug}
@@ -93,7 +98,11 @@ export default async function Page({ params, searchParams }) {
             initial={user?.preference}
           />
         ) : (
-          <Locked title={t.title.en} pricing={(await publicCatalogue()).settings.pricing}>
+          <Locked
+            route={t.routes[0]}
+            title={t.title.en}
+            pricing={(await publicCatalogue()).settings.pricing}
+          >
             <Action href={"/practicar/" + t.slug} variant="outline">
               Probar una muestra gratuita
             </Action>

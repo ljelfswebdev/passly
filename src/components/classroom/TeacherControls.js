@@ -6,14 +6,41 @@ import { request } from "@/lib/client";
 import Link from "../SiteLink";
 import Icon from "../ui/Icon";
 
-export function RefreshRegister() {
+export function RefreshRegister({ token, room, assignment }) {
   const router = useRouter();
   useEffect(() => {
-    const timer = setInterval(() => {
-      if (!document.hidden && !document.activeElement?.closest("form")) router.refresh();
-    }, 15000);
-    return () => clearInterval(timer);
-  }, [router]);
+    const query = new URLSearchParams();
+    if (room) query.set("room", room);
+    if (assignment) query.set("assignment", assignment);
+    const controller = new AbortController();
+    let busy = false;
+    const visible = () => !document.hidden && !document.activeElement?.closest("form");
+    async function check() {
+      if (busy || !visible()) return;
+      busy = true;
+      try {
+        const response = await fetch("/api/classes/progress?" + query, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        const changed = response.ok
+          ? (await response.json()).token !== token
+          : [401, 403, 404].includes(response.status);
+        if (changed && !controller.signal.aborted && visible()) router.refresh();
+      } catch {
+        // A transient network failure can wait for the next poll.
+      } finally {
+        busy = false;
+      }
+    }
+    const timer = setInterval(check, 15000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [router, token, room, assignment]);
   return null;
 }
 

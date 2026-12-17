@@ -2,7 +2,7 @@ import { listingMeta } from "@/lib/search";
 import Link from "@/components/SiteLink";
 import { Section, Head, Action } from "@/components/ui/Shared";
 import { session, studyHistory, publicCatalogue } from "@/lib/auth";
-import { hasPlus, permitted } from "@/lib/billing/access";
+import { membership, permitted } from "@/lib/billing/access";
 import { resumeAttempt } from "@/lib/learning/plan";
 import { formats } from "@/lib/learning/exercises";
 import { TopicPicker } from "@/components/learning/Practice";
@@ -99,7 +99,7 @@ export default async function Page({ searchParams }) {
         route={active?.id}
         topics={topics}
         initial={chosen}
-        plus={hasPlus(user)}
+        plan={membership(user)}
         initialQuery={typeof q === "string" ? q : ""}
         initialOnly={plan === "1"}
       />

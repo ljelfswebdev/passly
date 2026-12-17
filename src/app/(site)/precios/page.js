@@ -1,6 +1,6 @@
 import { pageMeta } from "@/lib/search";
 import TeacherPlan from "@/components/classroom/TeacherPlan";
-import { teacherAccount } from "@/lib/billing/access";
+
 import { Section, Label } from "@/components/ui/Shared";
 import { Plans, Faq } from "@/components/Marketing";
 import { publicCatalogue, session } from "@/lib/auth";
@@ -10,13 +10,6 @@ export async function generateMetadata() {
 }
 export default async function Page() {
   const [data, { user }] = await Promise.all([publicCatalogue(), session()]);
-  if (teacherAccount(user))
-    return (
-      <Section>
-        <h1 className="sr-only">{data.settings.classroom.teacherPlan}</h1>
-        <TeacherPlan data={data} user={user} entry />
-      </Section>
-    );
   return (
     <>
       <Section layout="grid gap-9">

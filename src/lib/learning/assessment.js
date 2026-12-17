@@ -74,6 +74,7 @@ export function publicQuestion(q) {
     passage,
     group,
     image,
+    ...(q.play && { play: q.play }),
     hasAudio: q.hasAudio,
     audioFrom: q.audioFrom,
     imageAlt: q.imageAlt,
@@ -179,10 +180,13 @@ export function marks(questions, answers) {
   };
 }
 export function applyChange(a, input) {
-  const { index, value, flag, hint, commit } = input;
+  const { index, value, flag, hint, commit, nextIndex = index } = input;
   const q = a.questions[index];
   if (!Number.isInteger(index) || !q) throw new RequestError("Pregunta incorrecta.");
+  if (!Number.isInteger(nextIndex) || !a.questions[nextIndex])
+    throw new RequestError("Pregunta incorrecta.");
   const id = q.id;
+  const previous = [a.index, a.flags[id], a.assisted[id], a.answers[id], a.checked[id]];
   if (typeof flag === "boolean") a.flags[id] = flag;
   if (hint && a.practice && a.stage === "easy" && !a.checked[id]) a.assisted[id] = true;
   if (value !== undefined && !a.checked[id]) {
@@ -196,8 +200,9 @@ export function applyChange(a, input) {
     a.answers[id] = value;
   }
   if (commit && a.practice && answered(q, a.answers[id])) a.checked[id] = true;
-  a.index = index;
-  return a;
+  a.index = nextIndex;
+  const current = [a.index, a.flags[id], a.assisted[id], a.answers[id], a.checked[id]];
+  return current.some((value, i) => value !== previous[i]);
 }
 export function project(a) {
   // Closed attempts only redirect the player. The results page checks the

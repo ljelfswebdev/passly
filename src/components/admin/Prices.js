@@ -4,16 +4,17 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { request } from "@/lib/client";
 import { euros, parseEuros } from "@/lib/billing/money";
+import { planName } from "@/lib/billing/access";
 import { useLanguage } from "../ui/Language";
 import { Tag } from "../ui/Shared";
 
-function Amount({ label, initial }) {
+function Amount({ label, initial, name = "amount" }) {
   return (
     <label className="field">
       {label}
       <input
         required
-        name="amount"
+        name={name}
         inputMode="decimal"
         placeholder="0,00"
         defaultValue={initial ? (initial / 100).toFixed(2).replace(".", ",") : ""}
@@ -52,22 +53,68 @@ export default function Prices({ settings, list }) {
     });
   }
 
-  function saveRule(event, kind) {
+  function savePrices(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const prices = {};
+    for (const plan of ["juniors", "plus", "teacher"]) {
+      const amount = parseEuros(String(form.get(plan)));
+      if (!amount || amount < 50) {
+        setNotice("");
+        setError(
+          planName(plan) +
+            " · " +
+            text(
+              "Escribe un precio entre 0,50 € y 9999,99 €.",
+              "Enter a price between €0.50 and €9999.99.",
+            ),
+        );
+        event.currentTarget.elements.namedItem(plan).focus();
+        return;
+      }
+      prices[plan] = amount;
+    }
+    save("prices", { kind: "plans", version: list.v, prices });
+  }
+
+  function saveCode(event) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const amount = parseEuros(String(form.get("amount")));
     const code = String(form.get("code") || "")
       .trim()
       .toUpperCase();
-    if (kind === "code" && !edit && list.codes.some((row) => row.code === code)) {
+    if (!edit && list.codes.some((row) => row.code === code)) {
       setError(text("El código ya existe. Pulsa Editar.", "Code already exists. Choose Edit."));
       return;
     }
-    save("prices", { kind, version: list.v, amount, code, active: form.has("active") });
+    save("prices", { kind: "code", version: list.v, amount, code, active: form.has("active") });
   }
 
   return (
     <div className="grid min-w-0 gap-5">
+      <form key={list.v} className="panel grid min-w-0 gap-4" onSubmit={savePrices}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="h4">{text("Precios mensuales", "Monthly prices")}</h2>
+          <a href="/precios" target="_blank" rel="noreferrer" className="text-link">
+            {text("Ver precios en la web", "View public prices")} ↗
+          </a>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          <Amount name="juniors" initial={list.juniors} label="Juniors (€)" />
+          <Amount name="plus" initial={list.amount} label="Plus (€)" />
+          <Amount name="teacher" initial={list.teacher} label="Teacher (€)" />
+        </div>
+        <p className="text-sm text-muted">
+          {text(
+            "Al guardar, la web y el panel del alumno mostrarán estos precios. Stripe los usará en las nuevas suscripciones y los cambios de plan. Quien renueve sin cambiar de plan conservará su tarifa.",
+            "Saving updates the website and student dashboard. Stripe uses these prices for new subscriptions and plan changes. Members who renew the same plan keep their agreed rate.",
+          )}
+        </p>
+        <button className="btn btn-primary justify-self-start" disabled={saving}>
+          {text("Guardar precios", "Save prices")}
+        </button>
+      </form>
       <div className="panel grid gap-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="grid gap-2">
@@ -110,8 +157,8 @@ export default function Prices({ settings, list }) {
         </div>
         <p id="payment-help" className="text-muted">
           {text(
-            "Con los pagos desactivados, solo los alumnos con Plus pueden abrir el contenido Plus. Activar los pagos permite nuevas suscripciones. Desactivarlos no cancela las suscripciones ni los pagos ya iniciados.",
-            "With payments off, only Plus members can open Plus content. Enabling payments allows new subscriptions. Switching off does not cancel existing subscriptions or checkouts already in progress.",
+            "Activar los pagos permite nuevas suscripciones. Desactivarlos no cancela las suscripciones ni los pagos ya iniciados.",
+            "Enabling payments allows new subscriptions. Switching off does not cancel existing subscriptions or checkouts already in progress.",
           )}
         </p>
         {!settings.ready && (
@@ -150,31 +197,12 @@ export default function Prices({ settings, list }) {
           </div>
         )}
       </div>
-      <div className="panel grid gap-4">
-        <h2 className="h4">{text("Precio mensual de Plus", "Monthly Plus price")}</h2>
-        <p className="text-muted">
-          {text(
-            "Los cambios solo se aplican a las nuevas suscripciones. Cada alumno conserva el precio contratado en cada renovación.",
-            "Changes apply to new subscriptions only. Students keep their agreed monthly rate at renewal.",
-          )}
-        </p>
-        <form
-          key={list.v}
-          className="flex flex-wrap items-end gap-3"
-          onSubmit={(e) => saveRule(e, "base")}
-        >
-          <Amount initial={list.amount} label={text("Precio normal (€)", "Standard price (€)")} />
-          <button className="btn btn-primary" disabled={saving}>
-            {text("Guardar precio", "Save price")}
-          </button>
-        </form>
-      </div>
       <div className="panel grid gap-5">
-        <h2 className="h4">{text("Códigos de descuento", "Discount codes")}</h2>
+        <h2 className="h4">{text("Códigos de descuento de Plus", "Discount codes for Plus")}</h2>
         <form
           key={(edit?.code || "new") + list.v}
           className="grid gap-4 sm:grid-cols-2"
-          onSubmit={(e) => saveRule(e, "code")}
+          onSubmit={saveCode}
         >
           <label className="field">
             {text("Código", "Code")}
@@ -247,9 +275,7 @@ export default function Prices({ settings, list }) {
             className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3"
           >
             <time dateTime={new Date(row.created).toISOString()}>{date.format(row.created)}</time>
-            <strong className="break-all">
-              {row.code || text("Precio normal", "Standard price")}
-            </strong>
+            <strong className="break-all">{row.code || planName(row.plan ?? "plus")}</strong>
             {row.code && (
               <span>{row.active ? text("Activo", "Active") : text("Inactivo", "Inactive")}</span>
             )}

@@ -28,7 +28,11 @@ export function Form({
       if (path === "auth/logout") {
         try {
           for (const key of Object.keys(sessionStorage)) {
-            if (key === "politest:study-timer" || key.startsWith("passly:programme:"))
+            if (
+              key === "politest:study-timer" ||
+              key.startsWith("passly:programme:") ||
+              key.startsWith("passly:memory:")
+            )
               sessionStorage.removeItem(key);
           }
         } catch {}

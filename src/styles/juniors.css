@@ -1,0 +1,408 @@
+.junior-dino {
+  width: 100%;
+  max-width: 320px;
+  margin: auto;
+}
+.junior-hero {
+  display: grid;
+  grid-template-columns: 1fr minmax(210px, 38%);
+  align-items: center;
+  padding: clamp(1.4rem, 4vw, 3.5rem);
+  border-radius: 2rem;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 80% 105%, #3862a5 0 26%, transparent 26.2%),
+    radial-gradient(#ffffff26 1.2px, transparent 1.5px) 0 0 / 22px 22px,
+    #122c50;
+  color: white;
+}
+.junior-hero h1 {
+  font-size: clamp(2.3rem, 5.5vw, 5rem);
+  color: inherit;
+  line-height: 1;
+  letter-spacing: -0.055em;
+}
+.junior-hero p {
+  max-width: 48ch;
+  font-size: clamp(1rem, 1.55vw, 1.25rem);
+}
+.junior-hero svg.junior-dino {
+  transform: rotate(5deg);
+  filter: drop-shadow(0 8px 0 #122c5038);
+}
+.junior-badge,
+.junior-voice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  border-radius: 999px;
+  padding: 0.52rem 1rem;
+  color: #122c50;
+  font-weight: 800;
+  background: #ffdd63;
+}
+.junior-voice {
+  background: #cfefef;
+  min-height: 46px;
+  box-shadow: 0 3px 0 #88c4cb;
+}
+.junior-voice:active,
+.junior-game .btn:active,
+.word-hunt button:active {
+  transform: translateY(2px);
+}
+.junior-levels {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(5px, 1vw, 15px);
+}
+.junior-levels a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 0.9rem 0.35rem;
+  border-radius: 1.15rem;
+  background: var(--color-surface);
+  border: 2px solid var(--color-line);
+  box-shadow: 0 4px var(--color-line);
+  font-size: clamp(0.95rem, 1.7vw, 1.35rem);
+  font-weight: 850;
+}
+.junior-levels a[aria-current],
+.junior-levels a:hover {
+  color: #122c50;
+  background: #ffe181;
+  border-color: #122c50;
+  box-shadow: 0 4px #122c50;
+}
+.junior-levels span {
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  background: #64dcb9;
+  color: #122c50;
+  border-radius: 50%;
+  font-size: 0.93rem;
+}
+.junior-levels a:nth-child(2) span {
+  background: #ffa98b;
+}
+.junior-levels a:nth-child(3) span {
+  background: #c9b7ff;
+}
+.junior-game {
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  gap: 0.85rem;
+  border-radius: 1.6rem;
+  box-shadow: 0 4px 0 var(--color-line);
+}
+.junior-game progress {
+  flex: 1;
+  min-width: 0;
+  height: 10px;
+}
+.junior-sticker {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 1.2rem;
+  transform: rotate(-6deg);
+  font-size: 2.25rem;
+  background: #ffe4ac;
+}
+.junior-game:nth-child(3n + 2) .junior-sticker {
+  transform: rotate(6deg);
+  background: #c1f4e2;
+}
+.junior-game:nth-child(3n) .junior-sticker {
+  background: #ddd6ff;
+}
+.junior-choices {
+  display: flex;
+  gap: clamp(0.35rem, 1vw, 1rem);
+  flex-wrap: wrap;
+}
+.junior-choices button,
+.word-hunt button {
+  display: grid;
+  position: relative;
+  place-content: center;
+  background: var(--color-surface);
+  border: 2px solid var(--color-line);
+  box-shadow: 0 3px var(--color-line);
+  border-radius: 1rem;
+  font-weight: 800;
+  font-size: clamp(1rem, 1.6vw, 1.35rem);
+}
+.junior-choices button {
+  flex: 1 1 27%;
+  min-height: 80px;
+  min-width: min-content;
+  padding: 1rem 0.5rem;
+}
+.junior-choices span {
+  font-size: clamp(2.35rem, 6vw, 5rem);
+}
+.junior-choices svg {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+}
+.junior-choices button[aria-pressed="true"],
+.word-hunt button[aria-pressed="true"] {
+  background: #ffdf79;
+  color: #122c50;
+  border-color: #122c50;
+  box-shadow: 0 3px #122c50;
+}
+.paint-target {
+  position: relative;
+  width: min(100%, 300px);
+  padding: 0.35rem;
+  background: #d2f2ff;
+  border-radius: 1.8rem;
+}
+.paint-target span {
+  position: absolute;
+  font-size: 1.8rem;
+  bottom: 3%;
+  right: 5%;
+}
+.paint-swatch {
+  width: clamp(42px, 6vw, 58px);
+  aspect-ratio: 1;
+  display: grid;
+  place-content: center;
+  border: 3px solid var(--color-surface);
+  border-radius: 50%;
+  color: #122c50;
+}
+.paint-swatch[aria-pressed="true"] {
+  outline: 3px solid var(--color-primary);
+  transform: translateY(-4px);
+}
+.word-hunt {
+  display: grid;
+  width: min(100%, calc(var(--columns) * 3.3rem));
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: 4px;
+  touch-action: manipulation;
+}
+.word-hunt button {
+  aspect-ratio: 1;
+  border-radius: 25%;
+  box-shadow: 0 2px var(--color-line);
+}
+@media (max-width: 600px) {
+  .junior-hero {
+    grid-template-columns: 1fr;
+    position: relative;
+    background-position: 0 0;
+    overflow: hidden;
+    padding-bottom: 1.6rem;
+  }
+  .junior-hero .junior-dino {
+    position: absolute;
+    width: 33%;
+    bottom: 1%;
+    right: 1%;
+  }
+  .junior-hero p {
+    margin-bottom: 1.85rem;
+  }
+  .junior-levels span {
+    display: none;
+  }
+}
+.exam-card:has(.junior-dino) strong {
+  font-size: clamp(1.35rem, 2.6vw, 2.3rem);
+}
+.exam-card:has(.junior-dino) {
+  min-height: 164px;
+}
+.exam-card:has(.junior-dino) .exam-spot {
+  bottom: 0;
+  width: 54%;
+}
+@media (min-width: 900px) {
+  .exam-grid:has(.junior-dino) {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .exam-grid:has(.junior-dino) > a {
+    grid-column: span 3;
+  }
+  .exam-grid:has(.junior-dino) > a:has(.junior-dino) {
+    grid-column: span 4;
+  }
+}
+
+/* Keep the study timer accessible below Juniors without covering the controls. */
+body:has([data-junior], .junior-world) .study-dock {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  width: fit-content;
+  margin: 1rem 1rem 1rem auto;
+}
+[data-junior] .answer-feedback {
+  font-size: 1.06rem;
+}
+[data-junior] .junior-voice {
+  font-size: 0.95rem;
+}
+@media (max-width: 600px) {
+  [data-junior] .junior-voice {
+    font-size: 0.79rem;
+    padding-inline: 0.6rem;
+    gap: 0.35rem;
+  }
+  [data-junior] .junior-voice svg {
+    width: 18px;
+  }
+  [data-junior] {
+    padding: 0.95rem;
+    gap: 0.8rem;
+  }
+}
+
+.junior-hero {
+  padding: clamp(1.4rem, 3vw, 2.5rem);
+}
+.junior-hero svg.junior-dino {
+  max-width: 258px;
+}
+.junior-hero h1 {
+  font-size: clamp(2.2rem, 4.5vw, 3.9rem);
+}
+.junior-links {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(0.55rem, 1.2vw, 1rem);
+}
+.junior-links a {
+  display: grid;
+  gap: 0.25rem;
+  align-content: start;
+  color: #122c50;
+  padding: clamp(0.85rem, 1.7vw, 1.35rem);
+  background: #c8ebff;
+  border-radius: 1.25rem;
+  box-shadow: 0 4px #87c7ee;
+  transition: transform 150ms;
+  font-size: clamp(0.82rem, 1.2vw, 1rem);
+}
+.junior-links a:nth-child(2) {
+  background: #baf4e0;
+  box-shadow: 0 4px #6fcfb3;
+}
+.junior-links a:nth-child(3) {
+  background: #ffdfad;
+  box-shadow: 0 4px #f5b768;
+}
+.junior-links a:nth-child(4) {
+  background: #ddd6ff;
+  box-shadow: 0 4px #b5a5f6;
+}
+.junior-links strong {
+  font-size: clamp(1.04rem, 1.7vw, 1.4rem);
+  letter-spacing: -0.03em;
+  font-weight: 850;
+  margin-top: 0.4rem;
+}
+.junior-links a:is(:hover, :focus-visible) {
+  transform: translateY(-3px);
+  outline: 2px solid #122c50;
+}
+.junior-game {
+  grid-template-rows: auto;
+  min-width: 0;
+}
+.junior-sticker {
+  flex-shrink: 0;
+}
+.junior-topic {
+  border-radius: 1.1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  padding: 1rem;
+  min-width: 0;
+}
+article.junior-topic {
+  display: grid;
+  align-content: start;
+  gap: 0.7rem;
+}
+.junior-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  font-size: 0.88rem;
+  font-weight: 650;
+  padding: 0.6rem;
+  border-radius: 0.7rem;
+  background: var(--color-tint);
+}
+.junior-entry:is(:hover, :focus-visible) {
+  color: #122c50;
+  background: #ffe181;
+}
+.junior-memory {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.7rem;
+}
+.junior-memory button {
+  display: grid;
+  place-items: center;
+  background: #d8edff;
+  color: #122c50;
+  border: 3px solid #91c7f4;
+  border-radius: 1.2rem;
+  width: clamp(5rem, 14vw, 8rem);
+  align-content: center;
+  padding: 0.3rem;
+  aspect-ratio: 4/5;
+  font-size: 2.4rem;
+  font-weight: 900;
+  box-shadow: 0 4px #80badf;
+}
+.junior-memory button[aria-pressed="true"] {
+  border-color: #122c50;
+  background: #ffe181;
+}
+@media (max-width: 800px) {
+  .junior-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.junior-memory button strong {
+  font-size: clamp(0.9rem, 2vw, 1.15rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.junior-memory button span {
+  font-size: 1.9rem;
+}
+
+[data-junior="picture"] .junior-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+[data-junior="picture"] .junior-choices button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 700px) {
+  [data-junior="picture"] .junior-choices:has(button:nth-child(3):last-child),
+  [data-junior="picture"] .junior-choices:has(button:nth-child(6)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

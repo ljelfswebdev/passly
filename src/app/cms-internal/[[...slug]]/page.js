@@ -1,3 +1,4 @@
+import { isJunior } from "@/lib/learning/juniors";
 import IncomeReport from "@/components/admin/IncomeReport";
 import { euros } from "@/lib/billing/money";
 import Prices from "@/components/admin/Prices";
@@ -18,7 +19,8 @@ import { store } from "@/lib/db";
 import { catalogue, revision, published } from "@/lib/admin/catalogue";
 import { adminMenu, can } from "@/lib/admin/definitions";
 import {
-  isTeacher,
+  planName,
+  membership,
   hasPlus,
   hasPaidPlus,
   hasBillingActivity,
@@ -41,13 +43,22 @@ export async function generateMetadata() {
   return { title: tr("Administración"), robots: { index: false, follow: false } };
 }
 const names = { published: "Publicado", draft: "Borrador", review: "Por revisar" };
+function cataloguePlan(entry) {
+  if (entry.access !== "plus") return entry.access;
+  return entry.routes.some(isJunior) ? "juniors" : "plus";
+}
+
 function List({ tr, base, section, items, query, edit, template }) {
+  const certificates = Object.fromEntries(
+    items.filter((item) => item.draft.kind === "route").map(({ draft }) => [draft.id, draft.title]),
+  );
   const kind = section === "certificados" ? "route" : section === "simulacros" ? "paper" : "lesson";
   const rows = items.filter(
     (i) =>
       i.draft.kind === kind &&
       (!query.estado || i.status === query.estado) &&
-      (!query.plan || i.draft.access === query.plan) &&
+      (!query.plan || cataloguePlan(i.draft) === query.plan) &&
+      (!query.ruta || i.draft.routes.includes(query.ruta)) &&
       (!query.q ||
         JSON.stringify([i.draft.id, i.draft.title, i.draft.module])
           .toLowerCase()
@@ -85,10 +96,18 @@ function List({ tr, base, section, items, query, edit, template }) {
         />
         {kind !== "route" && (
           <SelectField
+            label={tr("Certificado")}
+            name="ruta"
+            defaultValue={query.ruta}
+            choices={{ "": tr("Todos"), ...certificates }}
+          />
+        )}
+        {kind !== "route" && (
+          <SelectField
             label={tr("Acceso")}
             name="plan"
             defaultValue={query.plan}
-            choices={{ "": tr("Todos"), free: tr("Gratis"), plus: "Plus" }}
+            choices={{ "": tr("Todos"), free: tr("Gratis"), juniors: "Juniors", plus: "Plus" }}
           />
         )}
         <button className="btn btn-primary">{tr("Filtrar")}</button>
@@ -112,7 +131,11 @@ function List({ tr, base, section, items, query, edit, template }) {
                   </p>
                 </div>
                 <div className="flex gap-2">
-                  {d.access && <Tag tone="grey">{d.access === "free" ? tr("Gratis") : "Plus"}</Tag>}
+                  {d.access && (
+                    <Tag tone="grey">
+                      {d.access === "free" ? tr("Gratis") : planName(cataloguePlan(d))}
+                    </Tag>
+                  )}
                   <Tag tone={status === "published" ? "green" : "blue"}>{tr(names[status])}</Tag>
                 </div>
               </Link>
@@ -277,7 +300,7 @@ async function People({ tr, user, query, base, lang }) {
               </div>
               {student && (
                 <Tag tone={plus ? "gold" : "blue"}>
-                  {isTeacher(u) ? "Teacher" : plus ? "Plus" : tr("Gratis")} ·{" "}
+                  {planName(membership(u)) || tr("Gratis")} ·{" "}
                   {tier === "auto" ? tr("Automático") : tr("Manual")}
                 </Tag>
               )}
@@ -309,7 +332,7 @@ async function People({ tr, user, query, base, lang }) {
                   id={u._id}
                   version={u.v}
                   current={tier}
-                  paid={hasPaidPlus(u)}
+                  paid={hasPaidPlus(u) && planName(u.billing.agreement?.plan ?? "plus")}
                   billing={hasBillingActivity(u)}
                 />
                 {u.tierChange?.at && (

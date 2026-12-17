@@ -1,3 +1,4 @@
+import { withQuestionStorage } from "./learning/question-storage.js";
 import mongoose from "mongoose";
 import { RequestError } from "./request-error.js";
 const state = (globalThis.politestDB ||= {});
@@ -61,7 +62,7 @@ export function conflict() {
 async function collection(name) {
   return (await dbConnect()).connection.db.collection(name);
 }
-export const mongoStore = {
+export const mongoStore = withQuestionStorage({
   async insertMissing(name, documents) {
     const c = await collection(name);
     const result = await c.bulkWrite(
@@ -70,6 +71,12 @@ export const mongoStore = {
       })),
     );
     return result.upsertedCount;
+  },
+  async version(name, id) {
+    const row = await (
+      await collection(name)
+    ).findOne({ _id: id }, { projection: { v: 1, _id: 0 } });
+    return row?.v;
   },
   async get(name, id) {
     return (await collection(name)).findOne({ _id: id });
@@ -104,6 +111,19 @@ export const mongoStore = {
     }
     return next;
   },
+  async saveProgress(name, doc) {
+    // The frozen questions never change during a PATCH. Leave their stored
+    // representation in place and retain the normal optimistic version check.
+    const { index, answers, assisted, checked, flags, lastActive } = doc;
+    const fields = { index, answers, assisted, checked, flags, lastActive };
+    if (name === "classWork") fields.answered = doc.answered;
+    if (doc.lastRequest !== undefined) fields.lastRequest = doc.lastRequest;
+    const result = await (
+      await collection(name)
+    ).updateOne({ _id: doc._id, v: doc.v }, { $set: fields, $inc: { v: 1 } });
+    if (!result.matchedCount) conflict();
+    return { ...doc, v: doc.v + 1 };
+  },
   async remove(name, filter) {
     return (await collection(name)).deleteMany(filter);
   },
@@ -112,7 +132,7 @@ export const mongoStore = {
       await collection("attempts")
     ).updateMany({ owner: from }, { $set: { owner }, $unset: { expireAt: 1 }, $inc: { v: 1 } });
   },
-};
+});
 export function store() {
   return globalThis.__politestTestAdapter ?? mongoStore;
 }

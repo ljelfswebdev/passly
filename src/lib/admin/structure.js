@@ -1,6 +1,7 @@
+import { juniorLabels, libraryLabels } from "../learning/junior-labels.js";
 import { teacherEnglishLabels } from "../classroom/teacher-labels.js";
 import { studioLabels } from "../learning/studio-labels.js";
-import { classroomLabels, selectionLabels } from "../classroom/labels.js";
+import { classroomLabels, selectionLabels, planningLabels } from "../classroom/labels.js";
 import { RequestError } from "../request-error.js";
 import { safeNext } from "../learning/constants.js";
 
@@ -231,7 +232,9 @@ export function validateRecipients(items) {
 export function validateTeacherEnglish(input) {
   ensure(input && typeof input === "object" && !Array.isArray(input), "teacherEnglish");
   const result = {};
+  const hasPlanning = Object.keys(planningLabels).some((key) => Object.hasOwn(input, key));
   for (const name of Object.keys(teacherEnglishLabels)) {
+    if (!hasPlanning && Object.hasOwn(planningLabels, name)) continue;
     if (name === "accountBack" && input[name] === undefined) continue;
     const path = "teacherEnglish." + name;
     const glossary = name === "messages" || name === "titles";
@@ -248,15 +251,25 @@ export function validateTeacherEnglish(input) {
   }
   return result;
 }
+export function validateJuniors(input) {
+  const expanded = Object.keys(libraryLabels).some((key) => Object.hasOwn(input || {}, key));
+  const keys = Object.keys(juniorLabels).filter(
+    (key) => expanded || !Object.hasOwn(libraryLabels, key),
+  );
+  return record(input, keys.join(" "), "juniors", 450);
+}
 export function validateStudio(input) {
   return record(input, Object.keys(studioLabels).join(" "), "studio", 450);
 }
 export function validateClassroom(value) {
   const current = Object.keys(selectionLabels).some((key) => Object.hasOwn(value || {}, key));
+  const hasPlanning = Object.keys(planningLabels).some((key) => Object.hasOwn(value || {}, key));
   const keys = Object.keys(classroomLabels).filter((key) =>
-    key === "accountBack"
-      ? value?.accountBack !== undefined
-      : current || !Object.hasOwn(selectionLabels, key),
+    Object.hasOwn(planningLabels, key)
+      ? hasPlanning
+      : key === "accountBack"
+        ? value?.accountBack !== undefined
+        : current || !Object.hasOwn(selectionLabels, key),
   );
   return record(value, keys.join(" "), "classroom", 450);
 }

@@ -1,3 +1,4 @@
+import { teachingFormats } from "./planning.js";
 import { formats } from "../learning/exercises.js";
 import { stages } from "../learning/constants.js";
 import { materialKeys, teacherKeys } from "./teacher-labels.js";
@@ -21,7 +22,9 @@ export function teacherSettings(settings, user) {
   const formatNames = selectKeys(copy, Object.keys(formats), "format_");
   const titles = dictionary(copy.titles);
   for (const [key, label] of Object.entries(stages)) titles[label] = stageNames[key];
-  for (const [key, label] of Object.entries(formats)) titles[label] = formatNames[key];
+  const translated = teachingFormats({ ...copy, formatNames });
+  for (const [key, label] of Object.entries(teachingFormats(settings.classroom)))
+    titles[label] = translated[key] || label;
   titles[settings.classroom.mixed] = copy.mixed;
   titles[settings.classroom.series] = copy.series;
   return {

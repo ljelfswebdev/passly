@@ -1,4 +1,5 @@
-import { validateStudio, validateTeacherEnglish } from "./structure.js";
+import { readVersioned } from "./versioned.js";
+import { validateJuniors, validateStudio, validateTeacherEnglish } from "./structure.js";
 import {
   structure,
   searchCopy,
@@ -20,7 +21,7 @@ import { tilesFor } from "../learning/exercises.js";
 import { randomUUID } from "node:crypto";
 
 export const siteDocument = cache(async () => {
-  const site = await store().get("site", "main");
+  const site = await readVersioned(store(), "site");
   if (!site?.fields || !site.diagnostic)
     throw new RequestError("Contenido del sitio no disponible.", 503);
   return site;
@@ -135,6 +136,10 @@ export async function saveSite(user, { version, changes }) {
   if (!site || site.v !== version) conflict();
   ensure(changes && typeof changes === "object" && Object.keys(changes).length > 0, "changes");
   for (const [section, input] of Object.entries(changes)) {
+    if (section === "juniors") {
+      site.fields.juniors = validateJuniors(input);
+      continue;
+    }
     if (section === "teacherEnglish") {
       site.fields.teacherEnglish = validateTeacherEnglish(input);
       continue;

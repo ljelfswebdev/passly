@@ -21,7 +21,7 @@ export default function CatalogueCards({ items, papers, root, suffix, comingSoon
             </span>
             <Tag tone={t.free ? "blue" : "gold"}>
               {t.locked && <Icon name="lock" size={14} />}
-              {t.free ? "Gratis" : "Plus"}
+              {t.free ? "Gratis" : t.plan}
             </Tag>
           </div>
           <div className="grid gap-1">
@@ -50,7 +50,7 @@ export default function CatalogueCards({ items, papers, root, suffix, comingSoon
               className="mt-1 flex items-center justify-between font-bold text-secondary"
             >
               {t.locked
-                ? "Ver contenido Plus"
+                ? "Ver contenido " + t.plan
                 : t.complete
                   ? "Volver a practicar"
                   : papers

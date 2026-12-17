@@ -42,7 +42,7 @@ export default async function IncomeReport({ user, query, base, lang }) {
       : filter === "unpaid"
         ? !row.count
         : filter === "manual"
-          ? ["teacher", "plus"].includes(row.override)
+          ? ["teacher", "plus", "juniors"].includes(row.override)
           : true,
   );
   const pages = Math.max(1, Math.ceil(records.length / 30));
@@ -161,7 +161,7 @@ export default async function IncomeReport({ user, query, base, lang }) {
               <span>{row.email}</span>
               <span className="text-sm text-muted">
                 {row.teacher ? "Teacher" : t("Alumno", "Student")}
-                {["teacher", "plus"].includes(row.override)
+                {["teacher", "plus", "juniors"].includes(row.override)
                   ? " · " + t("Acceso manual", "Manual access")
                   : ""}
               </span>
@@ -175,7 +175,9 @@ export default async function IncomeReport({ user, query, base, lang }) {
               {row.count > 0 && (
                 <span className="text-sm text-muted">
                   {row.count} × {t("factura", "invoice")} · {t("Último pago", "Last payment")}{" "}
-                  {dayKey(row.last)} · {row.plan === "teacher" ? "Teacher" : "Plus"} {row.discount}
+                  {dayKey(row.last)} ·{" "}
+                  {row.plan === "teacher" ? "Teacher" : row.plan === "juniors" ? "Juniors" : "Plus"}{" "}
+                  {row.discount}
                 </span>
               )}
             </div>

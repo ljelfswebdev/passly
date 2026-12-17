@@ -1,3 +1,4 @@
+import { dashboardData, pollProgress, progressToken } from "../src/lib/classroom/progress.js";
 import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
 import { randomBytes } from "node:crypto";
@@ -77,9 +78,12 @@ test("teacher purchase and override are separate from the administrative role", 
   assert.equal(isTeacher({ ...student, accountType: "teacher" }), false);
   assert.equal(teacherAccount({ ...student, accountType: "teacher" }), true);
   assert.equal(hasPlus(teacher), true);
-  assert.equal((await confirmPrice({ amount: 899, plan: "teacher" }, true)).amount, 899);
+  assert.equal(
+    (await confirmPrice({ amount: 899, plan: "teacher", version: 0 }, true)).amount,
+    899,
+  );
   await assert.rejects(confirmPrice({ amount: 299, plan: "plus" }, true));
-  await assert.rejects(confirmPrice({ amount: 899, plan: "teacher" }, false));
+  await assert.rejects(confirmPrice({ amount: 899, plan: "teacher", version: 0 }, false));
   await assert.rejects(createRoom(student, "Test"), { status: 403 });
   await assert.rejects(teacherRoom(other, room._id), { status: 404 });
   await assert.rejects(exportContent(teacher), { status: 403 });
@@ -306,4 +310,33 @@ test("teacher account removal cannot erase a register that still contains pupils
   await assert.rejects(assertNoClassRecords(teacher._id), { status: 409 });
   await manageRoom(teacher, { action: "remove", room: room._id, student: member.student.id });
   await assertNoClassRecords(teacher._id);
+});
+
+test("progress polling respects ownership, joins, answer counts and submission", async () => {
+  const row = await assign();
+  const poll = async () => (await pollProgress(teacher, room._id, row._id)).token;
+  await assert.rejects(pollProgress(other, room._id, row._id), { status: 404 });
+  await assert.rejects(pollProgress(student, room._id, row._id), { status: 403 });
+  const empty = await poll();
+  const session = await joinRoom(room.code, "Taylor");
+  assert.notEqual(await poll(), empty);
+  const { id } = await launch(session, row);
+  const work = (await studentWork(session, id)).work;
+  const first = await poll();
+  const value = work.questions[0].answer;
+  await assert.rejects(answerWork(session, id, { index: 0, value, v: 1, nextIndex: -1 }));
+  const draft = await answerWork(session, id, { index: 0, value, v: 1, nextIndex: 1 });
+  assert.equal(draft.index, 1);
+  const second = await poll();
+  assert.notEqual(second, first);
+  const same = await answerWork(session, id, { index: 1, v: draft.v });
+  assert.equal(same.v, draft.v);
+  const back = await answerWork(session, id, { index: 0, v: draft.v });
+  assert.equal(await poll(), second);
+  await answerWork(session, id, { v: back.v }, true);
+  assert.notEqual(await poll(), second);
+  const rooms = [await teacherRoom(teacher, room._id)];
+  const { tasks, works } = await dashboardData(rooms);
+  assert.equal(progressToken(rooms, tasks, works), await poll());
+  assert.deepEqual(await pollProgress(teacher), { token: await poll() });
 });

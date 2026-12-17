@@ -1,5 +1,7 @@
 "use client";
-import { useState } from "react";
+import Voice, { speak } from "../juniors/Voice";
+import Activity, { Memory } from "../juniors/Activity";
+import { useState, useSyncExternalStore } from "react";
 import { pairChoices, promptLang } from "@/lib/learning/exercises";
 import { Arrange, SortCards, Repair } from "./DragTasks";
 import Icon from "../ui/Icon";
@@ -9,6 +11,7 @@ function Pairs({ q, answer, input, correction, help }) {
   const choices = pairChoices(q, answer);
   const count = choices.filter((x) => x !== "-").length;
   function pair(side, i) {
+    if (q.play) speak(side ? q.right[i] : q.left[i], side ? "en-GB" : "es-ES");
     if (!selected || side === selected.side) {
       if (selected?.i === i) select(null);
       else select({ side, i });
@@ -89,102 +92,157 @@ function Pairs({ q, answer, input, correction, help }) {
     </>
   );
 }
+// Option IDs are regenerated for each attempt. Remember a turned board on
+// navigation without persisting the words or the pupil's answer.
+const subscribe = () => () => {};
+const initialBoard = () => false;
+
+function wasTurned(key) {
+  if (!key) return false;
+  try {
+    return sessionStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function Response({
   q,
   answer,
   input,
   correction,
   instruction,
+  copy = undefined,
+  painted = undefined,
   disabled = false,
   onCheck = undefined,
 }) {
+  const memory = q.play?.kind === "memory" && !!copy;
+  const [started, start] = useState(false);
+  const boardKey = memory ? "passly:memory:" + q.options[0].id : null;
+  const turned = useSyncExternalStore(subscribe, () => wasTurned(boardKey), initialBoard);
+  const studying = memory && !started && !turned && !answer && !correction;
   const sentences = instruction?.split(/(?<=[.!?])\s/) || [];
-  const help = sentences
-    .filter((s) => !q.prompt.startsWith(s))
-    .slice(0, 2)
-    .join(" ");
+  const help = q.play
+    ? ""
+    : sentences
+        .filter((s) => !q.prompt.startsWith(s))
+        .slice(0, 2)
+        .join(" ");
   return (
-    <fieldset disabled={disabled || !!correction} className="grid min-w-0 gap-3">
-      <legend
-        className="question-prompt h4 mb-4 max-w-full leading-snug"
-        lang={q.replacements ? "es" : promptLang(q)}
-      >
-        {q.replacements ? "¿Dónde está el error?" : q.prompt}
-      </legend>
-      {q.type === "pairs" ? (
-        <Pairs help={help} q={q} answer={answer} input={input} correction={correction} />
-      ) : q.type === "arrange" || q.type === "dialogue" ? (
-        <Arrange help={help} q={q} answer={answer} input={input} correction={correction} />
-      ) : q.type === "sort" ? (
-        <SortCards help={help} q={q} answer={answer} input={input} correction={correction} />
-      ) : q.replacements ? (
-        <Repair
-          help={help}
-          q={q}
-          answer={answer}
-          input={input}
-          correction={correction}
-          onCheck={onCheck}
-        />
-      ) : q.options ? (
-        q.options.map((o, i) => (
-          <label
-            key={o.id}
-            className="flex min-h-13 cursor-pointer items-center gap-3 rounded-xl border border-line px-4 py-3 font-semibold transition hover:border-secondary has-checked:border-secondary has-checked:bg-tint has-checked:text-secondary"
-          >
-            <input
-              type="radio"
-              name={q.id}
-              value={o.id}
-              checked={answer === o.id}
-              onChange={() => input(o.id, true)}
-            />
-            <span className="text-sm text-muted">{String.fromCharCode(65 + i)}.</span>
-            <span lang="en">{o.text}</span>
-          </label>
-        ))
-      ) : ["writing", "speaking"].includes(q.type) ? (
-        <label className="field">
-          {q.type === "writing" ? "Tu texto" : help}
-          <textarea
-            rows={7}
-            lang="en"
-            value={answer}
-            maxLength={5000}
-            onChange={(e) => input(e.target.value, false)}
-          />
-          <span className="text-muted">
-            {answer.trim() ? answer.trim().split(/\s+/).length : 0} palabras
-            {q.minimum ? " · Objetivo mínimo " + q.minimum : ""}
-          </span>
-        </label>
-      ) : (
-        <label className="field">
-          {q.type === "translation"
-            ? "Tu traducción al inglés"
-            : q.type === "correction"
-              ? "Escribe la frase corregida"
-              : "Tu respuesta"}
-          <input
-            value={answer}
-            maxLength={250}
-            lang="en"
-            autoComplete="off"
-            spellCheck={false}
-            autoCorrect="off"
-            onChange={(e) => input(e.target.value, false)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.nativeEvent.isComposing && onCheck) onCheck();
+    <>
+      {q.play && copy && (
+        <div className="grid gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Voice text={q.play.help} copy={copy} />
+            {!q.hasAudio && !studying && (
+              <Voice text={q.prompt.replace(/^\d+ · /, "")} english copy={copy} />
+            )}
+          </div>
+          <p className="text-sm text-muted">{q.play.help}</p>
+          {q.passage && /[A-Za-z]/.test(q.passage) && (
+            <Voice english copy={copy} text={q.passage} />
+          )}
+        </div>
+      )}
+      <fieldset disabled={disabled || !!correction} className="grid min-w-0 gap-3">
+        <legend
+          className="question-prompt h4 mb-4 max-w-full leading-snug"
+          lang={q.replacements ? "es" : promptLang(q)}
+        >
+          {studying ? copy.memory : q.replacements ? "¿Dónde está el error?" : q.prompt}
+        </legend>
+        {memory ? (
+          <Memory
+            {...{ q, answer, input, copy, studying }}
+            review={!!correction}
+            hide={() => {
+              window.speechSynthesis?.cancel();
+              try {
+                sessionStorage.setItem(boardKey, "1");
+              } catch {
+                // The current board still works without browser storage.
+              }
+              start(true);
             }}
           />
-          {q.type === "translation" && !correction && (
-            <span className="font-normal text-muted">
-              Puedes usar contracciones como <span lang="en">I’m</span> o escribir{" "}
-              <span lang="en">I am</span>.
+        ) : q.play && copy && (q.options || q.play.kind === "hunt" || q.type === "speaking") ? (
+          <Activity {...{ q, answer, input, copy, painted }} />
+        ) : q.type === "pairs" ? (
+          <Pairs help={help} q={q} answer={answer} input={input} correction={correction} />
+        ) : q.type === "arrange" || q.type === "dialogue" ? (
+          <Arrange help={help} q={q} answer={answer} input={input} correction={correction} />
+        ) : q.type === "sort" ? (
+          <SortCards help={help} q={q} answer={answer} input={input} correction={correction} />
+        ) : q.replacements ? (
+          <Repair
+            help={help}
+            q={q}
+            answer={answer}
+            input={input}
+            correction={correction}
+            onCheck={onCheck}
+          />
+        ) : q.options ? (
+          q.options.map((o, i) => (
+            <label
+              key={o.id}
+              className="flex min-h-13 cursor-pointer items-center gap-3 rounded-xl border border-line px-4 py-3 font-semibold transition hover:border-secondary has-checked:border-secondary has-checked:bg-tint has-checked:text-secondary"
+            >
+              <input
+                type="radio"
+                name={q.id}
+                value={o.id}
+                checked={answer === o.id}
+                onChange={() => input(o.id, true)}
+              />
+              <span className="text-sm text-muted">{String.fromCharCode(65 + i)}.</span>
+              <span lang="en">{o.text}</span>
+            </label>
+          ))
+        ) : ["writing", "speaking"].includes(q.type) ? (
+          <label className="field">
+            {q.type === "writing" ? "Tu texto" : help}
+            <textarea
+              rows={7}
+              lang="en"
+              value={answer}
+              maxLength={5000}
+              onChange={(e) => input(e.target.value, false)}
+            />
+            <span className="text-muted">
+              {answer.trim() ? answer.trim().split(/\s+/).length : 0} palabras
+              {q.minimum ? " · Objetivo mínimo " + q.minimum : ""}
             </span>
-          )}
-        </label>
-      )}
-    </fieldset>
+          </label>
+        ) : (
+          <label className="field">
+            {q.type === "translation"
+              ? "Tu traducción al inglés"
+              : q.type === "correction"
+                ? "Escribe la frase corregida"
+                : "Tu respuesta"}
+            <input
+              value={answer}
+              maxLength={250}
+              lang="en"
+              autoComplete="off"
+              spellCheck={false}
+              autoCorrect="off"
+              onChange={(e) => input(e.target.value, false)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing && onCheck) onCheck();
+              }}
+            />
+            {q.type === "translation" && !correction && (
+              <span className="font-normal text-muted">
+                Puedes usar contracciones como <span lang="en">I’m</span> o escribir{" "}
+                <span lang="en">I am</span>.
+              </span>
+            )}
+          </label>
+        )}
+      </fieldset>
+    </>
   );
 }

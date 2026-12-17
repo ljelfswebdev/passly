@@ -1,4 +1,5 @@
 "use client";
+import { isJunior, juniorLevels, dinosaurParts } from "@/lib/learning/juniors";
 import { choicesIn } from "@/lib/admin/messages";
 import { useLanguage } from "../ui/Language";
 import { useEffect, useState, useRef } from "react";
@@ -399,6 +400,37 @@ function Questions({ pack, change, bank = "questions", imageReady, onBusy }) {
                 value={q.prompt}
                 onChange={(prompt) => save({ prompt })}
               />
+              {q.play && (
+                <>
+                  <Field
+                    label={english ? "Spanish voice instruction" : "Instrucción de voz en español"}
+                    value={q.play.help}
+                    onChange={(help) => save({ play: { ...q.play, help } })}
+                  />
+                  {q.play.part && (
+                    <Field
+                      label={english ? "Dinosaur part" : "Parte del dinosaurio"}
+                      options={Object.fromEntries(dinosaurParts.map((part) => [part, part]))}
+                      value={q.play.part}
+                      onChange={(part) => save({ play: { ...q.play, part } })}
+                    />
+                  )}
+                  {q.play.grid && (
+                    <Field
+                      long
+                      label={
+                        english
+                          ? "Letter grid · one row per line"
+                          : "Sopa de letras · una fila por línea"
+                      }
+                      value={q.play.grid.join("\n")}
+                      onChange={(text) =>
+                        save({ play: { ...q.play, grid: text.toUpperCase().split("\n") } })
+                      }
+                    />
+                  )}
+                </>
+              )}
               {pack.topic && !q.options && (
                 <Field
                   label={tr("Tipo de ejercicio")}
@@ -660,6 +692,7 @@ export default function Editor({
   const done = useRef(false);
   const t = p.topic,
     key = "politest:draft:" + (initial.topic || initial).id + (duplicate ? ":copy" : "");
+  const paidLabel = (t?.routes ?? [p.route]).some(isJunior) ? "Juniors" : "Plus";
   const [saved, offer] = useState(false);
   const [uploading, setUploading] = useState(false);
   useEffect(() => {
@@ -746,13 +779,14 @@ export default function Editor({
                 <Field
                   label={tr("Acceso")}
                   value={t.access}
-                  options={{ free: tr("Gratis"), plus: "Plus" }}
+                  options={{ free: tr("Gratis"), plus: paidLabel }}
                   onChange={(access) => update({ access })}
                 />
                 <Field
                   label={tr("Dificultad")}
                   options={{
                     Bases: "Bases",
+                    ...juniorLevels,
                     A2: "A2",
                     B1: "B1",
                     B2: "B2",
@@ -815,7 +849,7 @@ export default function Editor({
                   }
                   long={["condition", "description"].includes(k)}
                   value={p[k]}
-                  options={k === "access" ? { free: tr("Gratis"), plus: "Plus" } : null}
+                  options={k === "access" ? { free: tr("Gratis"), plus: paidLabel } : null}
                   onChange={(v) => change({ ...p, [k]: k === "minutes" ? Number(v) : v })}
                 />
               ))}
@@ -823,7 +857,7 @@ export default function Editor({
             <>
               <Field
                 label={tr("Nivel")}
-                options={{ A2: "A2", B1: "B1", B2: "B2", C1: "C1" }}
+                options={{ ...juniorLevels, A2: "A2", B1: "B1", B2: "B2", C1: "C1" }}
                 value={p.level}
                 onChange={(level) => change({ ...p, level })}
               />

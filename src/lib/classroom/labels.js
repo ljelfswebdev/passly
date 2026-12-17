@@ -12,7 +12,23 @@ export const selectionLabels = {
   limitNotice: ["Assignment limit", "Límite de la tarea"],
   previewPrompt: ["Sample question", "Pregunta de ejemplo"],
 };
+export const planningLabels = {
+  memoryGame: ["Memory game", "Juego de memoria"],
+  pictureGame: ["Listen and choose", "Escuchar y elegir"],
+  wordGame: ["Word search", "Sopa de letras"],
+  starterGuide: ["Guidance for Starters", "Orientación para Starters"],
+  moverGuide: ["Guidance for Movers", "Orientación para Movers"],
+  flyerGuide: ["Guidance for Flyers", "Orientación para Flyers"],
+  sequence: ["Build a lesson", "Preparar una clase"],
+  moveUp: ["Move earlier", "Subir actividad"],
+  moveDown: ["Move later", "Bajar actividad"],
+  accessNote: ["Assigned access reminder", "Recordatorio de acceso a la tarea"],
+  oralPack: ["Guided listening lesson", "Clase de escucha guiada"],
+  changeLevel: ["Mixed levels notice", "Aviso de niveles distintos"],
+  menuHelp: ["How to select tasks", "Cómo seleccionar actividades"],
+};
 export const classroomLabels = {
+  ...planningLabels,
   ...selectionLabels,
   teacherPlan: ["Teacher plan", "Passly Teacher"],
   teacherHeading: ["Homepage headline", "Título de portada"],

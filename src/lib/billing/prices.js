@@ -2,7 +2,7 @@ import { cache } from "react";
 import { can } from "../admin/definitions.js";
 import { store } from "../db.js";
 import { RequestError } from "../request-error.js";
-import { fee, teacherFee } from "./access.js";
+import { fee, teacherFee, juniorFee, legacyFee } from "./access.js";
 
 function check(ok, message) {
   if (!ok) throw new RequestError(message, 422);
@@ -16,53 +16,85 @@ function codeName(value) {
   return value.trim().toUpperCase();
 }
 
-export async function priceList() {
-  return (
-    (await store().get("settings", "pricing")) ?? {
-      _id: "pricing",
-      amount: fee,
-      codes: [],
-      history: [],
-      v: 0,
-    }
-  );
+function checkAmount(amount) {
+  check(Number.isSafeInteger(amount) && amount >= 50 && amount <= 999999, "Precio no válido.");
 }
 
-// Never send the list of valid codes or the history to a student.
+export async function priceList() {
+  const saved = await store().get("settings", "pricing");
+  const list = {
+    _id: "pricing",
+    amount: fee,
+    juniors: juniorFee,
+    teacher: teacherFee,
+    codes: [],
+    history: [],
+    v: 0,
+    ...saved,
+  };
+  // Saving a coupon used to persist the old default rate as well.
+  if (!list.membershipPricing && list.amount === legacyFee) list.amount = fee;
+  return list;
+}
+
+// Only amounts and the revision are public. Never expose discount codes or history.
 export const publicPrice = cache(async () => {
-  const { amount, v } = await priceList();
-  return { amount, version: v };
+  const { amount, juniors, teacher, v } = await priceList();
+  return { amount, juniors, teacher, version: v };
 });
+
+export function updateMonthlyPrices(current, prices, actor, created = Date.now()) {
+  if (!can(actor, "settings")) throw new RequestError("Acceso restringido.", 403);
+  for (const plan of ["plus", "juniors", "teacher"]) checkAmount(prices?.[plan]);
+  check(
+    !current.codes.some((row) => row.active && row.amount >= prices.plus),
+    "El precio de Plus debe superar todos los descuentos activos.",
+  );
+  const next = { ...current, membershipPricing: true, history: [...current.history] };
+  for (const plan of ["plus", "juniors", "teacher"]) {
+    const field = plan === "plus" ? "amount" : plan;
+    const previous = current[field] ?? null;
+    const amount = prices[plan];
+    if (!current.membershipPricing || previous !== amount) {
+      next.history.unshift({ plan, amount, previous, created, actor: actor._id });
+    }
+    next[field] = amount;
+  }
+  return next;
+}
 
 export async function savePrice(actor, input) {
   if (!can(actor, "settings")) throw new RequestError("Acceso restringido.", 403);
   const { version, amount } = input;
   check(Number.isSafeInteger(version) && version >= 0, "Versión no válida.");
-  check(Number.isSafeInteger(amount) && amount >= 50 && amount <= 999999, "Precio no válido.");
   const current = await priceList();
-  const created = Date.now();
-  let change;
-  if (input.kind === "base") {
-    check(
-      !current.codes.some((row) => row.active && row.amount >= amount),
-      "El precio debe superar todos los descuentos activos.",
-    );
-    change = { amount, previous: current.v ? current.amount : null };
-    current.amount = amount;
+  let next;
+  if (input.kind === "plans" || input.kind === "base") {
+    const prices =
+      input.kind === "base"
+        ? { plus: amount, juniors: current.juniors, teacher: current.teacher }
+        : input.prices;
+    next = updateMonthlyPrices(current, prices, actor);
   } else {
     check(input.kind === "code" && typeof input.active === "boolean", "Código no válido.");
+    checkAmount(amount);
     const code = codeName(input.code);
     const previous = current.codes.find((item) => item.code === code);
     check(
       !input.active || amount < current.amount,
       "El descuento debe ser inferior al precio normal.",
     );
+    const created = Date.now();
     const rule = { code, active: input.active, amount, updated: created };
-    current.codes = [rule, ...current.codes.filter((item) => item.code !== code)];
-    change = { ...rule, previous: previous?.amount ?? null };
+    const change = { ...rule, previous: previous?.amount ?? null, created, actor: actor._id };
+    next = {
+      ...current,
+      membershipPricing: true,
+      codes: [rule, ...current.codes.filter((item) => item.code !== code)],
+      history: [change, ...current.history],
+    };
   }
-  current.history.unshift({ ...change, created, actor: actor._id });
-  const saved = await store().save("settings", current, version);
+  const saved = await store().save("settings", next, version);
   return { version: saved.v };
 }
 
@@ -76,16 +108,18 @@ export async function quotePrice(code = "") {
 }
 
 export async function confirmPrice(input, teacher = false) {
-  if (teacher) {
-    check(
-      input.plan === "teacher" && input.amount === teacherFee && !input.code,
-      "Precio no válido.",
-    );
-    return { plan: "teacher", amount: teacherFee, code: "" };
+  const plan = input.plan ?? "plus";
+  check(teacher ? plan === "teacher" : plan === "plus" || plan === "juniors", "Precio no válido.");
+  let quote;
+  if (plan === "plus") {
+    quote = await quotePrice(input.code);
+  } else {
+    check(!input.code, "Código no válido.");
+    // Read directly again before Checkout to catch edits during a Stripe request.
+    const list = await priceList();
+    quote = { amount: list[plan], version: list.v, code: "" };
   }
-  check(!input.plan || input.plan === "plus", "Precio no válido.");
-  const quote = await quotePrice(input.code);
   if (quote.version !== input.version || quote.amount !== input.amount)
     throw new RequestError("El precio ha cambiado. Recarga la página y revisa el importe.", 409);
-  return quote;
+  return { ...quote, plan };
 }

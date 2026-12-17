@@ -14,6 +14,7 @@ export default function Listening({
   studio = null,
   onPlaying = undefined,
   waiting = false,
+  junior = undefined,
 }) {
   const audioBase = classCode
     ? "/api/classroom/" + classCode + "/" + attempt
@@ -87,6 +88,7 @@ export default function Listening({
         </>
       ) : (
         <Clip
+          junior={junior}
           key={question}
           cue={cue}
           studio={studio}
@@ -102,7 +104,7 @@ export default function Listening({
   );
 }
 
-function Clip({ audioBase, question, transcript, labels, onPlaying, studio, cue }) {
+function Clip({ junior, audioBase, question, transcript, labels, onPlaying, studio, cue }) {
   const audio = useRef(null);
   const playingCue = useRef(false);
   const [loop, setLoop] = useState(false);
@@ -135,6 +137,13 @@ function Clip({ audioBase, question, transcript, labels, onPlaying, studio, cue 
   const [failed, setFailed] = useState(false);
   const review = !!transcript;
 
+  function playClip(rate) {
+    window.speechSynthesis?.cancel();
+    const player = audio.current;
+    player.currentTime = 0;
+    player.playbackRate = rate;
+    player.play().catch(() => setFailed(true));
+  }
   function finish(event) {
     if (playingCue.current) {
       limit();
@@ -152,6 +161,23 @@ function Clip({ audioBase, question, transcript, labels, onPlaying, studio, cue 
 
   return (
     <>
+      {junior && (
+        <div className="flex flex-wrap gap-2">
+          <button className="btn btn-primary grow" type="button" onClick={() => playClip(1)}>
+            <Icon name="play" /> {junior.voice}
+          </button>
+          {junior.slow && (
+            <button
+              type="button"
+              className="btn btn-primary-outline grow"
+              onClick={() => playClip(0.8)}
+            >
+              <span aria-hidden="true">🐢</span>
+              {junior.slow}
+            </button>
+          )}
+        </div>
+      )}
       <div className="flex items-center gap-2 text-sm font-bold text-secondary" aria-live="polite">
         <Icon name="headphones" />
         {review || plays >= 2
@@ -229,7 +255,7 @@ function Clip({ audioBase, question, transcript, labels, onPlaying, studio, cue 
           </p>
         </details>
       ) : (
-        <p className="text-sm text-muted">{labels.afterReview}</p>
+        !junior && <p className="text-sm text-muted">{labels.afterReview}</p>
       )}
     </>
   );

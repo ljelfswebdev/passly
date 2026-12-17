@@ -1,4 +1,5 @@
 "use client";
+import { juniorLevels } from "@/lib/learning/juniors";
 import StudyLink from "./StudyLink";
 import Link from "@/components/SiteLink";
 import { useRef, useState, useEffect } from "react";
@@ -39,11 +40,12 @@ export function TopicPicker({
   route,
   topics,
   initial,
-  plus,
+  plan,
   initialQuery = "",
   comingSoon,
   initialOnly = false,
 }) {
+  const plus = plan !== "free";
   const [limit, setLimit] = useState(24);
   const [query, search] = useState(initialQuery),
     [only, filter] = useState(initialOnly),
@@ -100,7 +102,7 @@ export function TopicPicker({
             {items.length !== topics.length && " de " + topics.length} temas
           </span>
           <PracticeCheck filter checked={only} onChange={filter}>
-            {plus ? "Solo temas Plus" : "Solo mi plan"}
+            {plan === "juniors" ? "Solo temas Juniors" : plus ? "Solo temas Plus" : "Solo mi plan"}
             {!plus && (
               <span className="plan-name" aria-hidden="true">
                 Gratis
@@ -135,7 +137,12 @@ export function TopicPicker({
             <div className="flex items-center justify-between gap-2">
               <span className="level-icon inline-flex items-center gap-1 rounded-lg px-3 py-1 text-sm font-bold">
                 {t.locked && <Icon name="lock" size={13} />}
-                {t.access === "plus" ? "Plus" : "Gratis"} · {t.level}
+                {t.access === "plus"
+                  ? Object.hasOwn(juniorLevels, t.level)
+                    ? "Juniors"
+                    : "Plus"
+                  : "Gratis"}{" "}
+                · {t.level}
               </span>
               <Icon
                 name={t.locked ? "lock" : "arrow"}

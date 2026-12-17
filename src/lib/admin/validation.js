@@ -1,3 +1,11 @@
+import {
+  inGrid,
+  isJunior,
+  juniorLevels,
+  juniorRoutes,
+  dinosaurParts,
+  palette,
+} from "../learning/juniors.js";
 import { programmeParts } from "../learning/programme.js";
 import { sentence } from "../learning/practice-bank.js";
 import { tilesFor } from "../learning/exercises.js";
@@ -76,12 +84,48 @@ export function parsePack(raw) {
 export function validateQuestion(q, path, topic, paper = false) {
   shape(
     q,
-    "id stage objective prompt feedback type options answer accepted caseSensitive ignorePunctuation pairs groups turns replacements decoys" +
+    "id stage objective prompt feedback play type options answer accepted caseSensitive ignorePunctuation pairs groups turns replacements decoys" +
       (paper
         ? " audio audioFrom transcript passage group image imageAlt imageId minimum model checklist anchor weight credit maxWords cue reasons card proof"
         : ""),
     path,
   );
+  if (q.play !== undefined) {
+    const play = q.play;
+    shape(play, "kind help part grid", path + ".play");
+    value(play.help, path + ".play.help", 450);
+    ensure(
+      ["voice", "picture", "paint", "hunt", "memory"].includes(play.kind),
+      path + ".play.kind",
+    );
+    if (play.kind === "picture" || play.kind === "memory")
+      ensure(q.type === "single", path + ".type");
+    if (play.kind === "paint") {
+      ensure(
+        q.type === "single" &&
+          dinosaurParts.includes(play.part) &&
+          Array.isArray(q.options) &&
+          q.options.every((o) => Object.hasOwn(palette, o?.text)),
+        path + ".play.part",
+      );
+    } else ensure(play.part === undefined, path + ".play.part");
+    if (play.kind === "hunt") {
+      const grid = play.grid;
+      list(grid, path + ".play.grid", 10);
+      ensure(
+        grid.length >= 3 &&
+          grid.every(
+            (row) => typeof row === "string" && /^[A-Z]+$/.test(row) && row.length === grid.length,
+          ) &&
+          q.type === "gap" &&
+          Array.isArray(q.accepted) &&
+          q.accepted.length === 1 &&
+          /^[A-Z]{2,10}$/.test(q.accepted[0]) &&
+          inGrid(grid, q.accepted[0]),
+        path + ".play.grid",
+      );
+    } else ensure(play.grid === undefined, path + ".play.grid");
+  }
   if (paper) {
     if (q.weight !== undefined) ensure(q.weight === 2 && !openTask(q), path + ".weight");
     if (q.maxWords !== undefined)
@@ -354,8 +398,20 @@ export function validateLesson(pack, profiles = []) {
     "topic.routes",
     "Certificado desconocido.",
   );
+  if (t.routes.some(isJunior) || Object.hasOwn(juniorLevels, t.level))
+    ensure(
+      t.routes.length === 1 &&
+        isJunior(t.routes[0]) &&
+        profiles.some((p) => p.id === t.routes[0] && p.level === t.level),
+      "topic.level",
+    );
   if (t.level !== undefined)
-    ensure(["Bases", "A2", "B1", "B2", "C1", "Ampliación"].includes(t.level), "topic.level");
+    ensure(
+      ["Bases", "A2", "B1", "B2", "C1", "Ampliación", ...Object.keys(juniorLevels)].includes(
+        t.level,
+      ),
+      "topic.level",
+    );
   for (const k of ["minutes", "order"])
     if (t[k] !== undefined)
       ensure(Number.isInteger(t[k]) && t[k] >= 0 && t[k] < 10000, "topic." + k);
@@ -569,7 +625,9 @@ export function validateProfile(p) {
   for (const k of ["title", "short", "description", "url", "condition"]) value(p[k], k);
   ensure(/^https:\/\/[a-z0-9.-]+\//.test(p.url), "url");
   list(p.parts, "parts", 20);
-  if (p.level !== undefined) ensure(["A2", "B1", "B2", "C1"].includes(p.level), "level");
+  if (isJunior(p.id))
+    ensure(juniorRoutes[Object.keys(juniorLevels).indexOf(p.level)] === p.id, "level");
+  else if (p.level !== undefined) ensure(["A2", "B1", "B2", "C1"].includes(p.level), "level");
   if (p.samples !== undefined) {
     value(p.samples, "samples");
     ensure(/^https:\/\/[a-z0-9.-]+\//.test(p.samples), "samples");

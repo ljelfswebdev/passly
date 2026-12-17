@@ -3,7 +3,7 @@
 import { useLanguage } from "../ui/Language";
 import { useState } from "react";
 import { request } from "@/lib/client";
-import { formats } from "@/lib/learning/exercises";
+import { teachingFormats, lessonSequence } from "@/lib/classroom/planning";
 import { stages } from "@/lib/learning/constants";
 import Icon from "../ui/Icon";
 
@@ -13,6 +13,7 @@ export function selectionKey(task) {
 
 export default function RoundPicker({ item, room, stage, filter, copy: c, selected, change }) {
   const { t } = useLanguage();
+  const names = teachingFormats(c);
   const [open, setOpen] = useState(false);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -34,10 +35,13 @@ export default function RoundPicker({ item, room, stage, filter, copy: c, select
     }
   }
   const rows = (data?.options[stage] || []).filter((row) => !filter || row.format === filter);
-  const groups = rows.map(({ format, counts, example }) => {
-    const label = (c.formatNames || formats)[format] || c.mixed;
+  const groups = rows.map(({ format, counts, example, previews }) => {
+    const label = names[format] || c.mixed;
     const rounds = counts.map((count, round) => ({
       id: item.id,
+      level: item.level,
+      shortTitle: item.shortTitle,
+      examples: previews?.[round],
       hash: data.hash,
       stage,
       format,
@@ -45,8 +49,8 @@ export default function RoundPicker({ item, room, stage, filter, copy: c, select
       round,
       title: [
         item.shortTitle || item.title,
-        stages[stage],
-        formats[format] || c.sourceMixed || c.mixed,
+        (c.stageNames || stages)[stage],
+        names[format] || c.mixed,
         counts.length > 1 ? (c.sourceSeries || c.series) + " " + (round + 1) : "",
       ]
         .filter(Boolean)
@@ -69,11 +73,14 @@ export default function RoundPicker({ item, room, stage, filter, copy: c, select
     change(remove ? keep : [...keep, ...list.filter((t) => !chosen(t))]);
   }
   const all = groups.filter((g) => g.format).flatMap((g) => g.rounds);
+  const plan = lessonSequence(groups, stage);
   const total = all.reduce((sum, t) => sum + t.count, 0);
   return (
     <div className="grid min-w-0 gap-3 border-t border-line pt-3">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="exam-go shrink-0 text-sm font-bold">{item.level}</span>
+        <span className="shrink-0 rounded-full bg-tint px-3 py-1 text-sm font-bold text-secondary">
+          {item.level}
+        </span>
         <strong className="min-w-0 flex-1 basis-36 wrap-anywhere">{item.title}</strong>
         <button
           type="button"
@@ -102,6 +109,19 @@ export default function RoundPicker({ item, room, stage, filter, copy: c, select
               </button>
             )}
           </div>
+          {plan.length > 0 && c.sequence && (
+            <div className="grid gap-2 rounded-xl bg-tint p-3">
+              <strong>{plan.map((row) => names[row.format]).join(" → ")}</strong>
+              <button
+                type="button"
+                className="btn btn-primary btn-small justify-self-start"
+                onClick={() => pick(plan)}
+              >
+                {plan.every(chosen) ? c.remove : c.sequence} ·{" "}
+                {plan.reduce((n, row) => n + row.count, 0)} {c.questions}
+              </button>
+            </div>
+          )}
           <p className="text-sm text-muted">{c.selectionHelp}</p>
           {groups.map(({ label, format, example, rounds }) => (
             <div key={format} className="grid min-w-0 gap-2 border-t border-line pt-3">
@@ -114,9 +134,28 @@ export default function RoundPicker({ item, room, stage, filter, copy: c, select
                 )}
               </div>
               <p className="text-sm text-muted wrap-anywhere">
-                <span className="sr-only">{c.previewPrompt} </span>
+                <span className="font-semibold">{c.previewPrompt} · </span>
                 {example}
               </p>
+              {rounds.some((row) => row.examples?.length) && (
+                <details className="text-sm">
+                  <summary className="cursor-pointer font-bold text-secondary">
+                    {c.previewPrompt} · {c.series}
+                  </summary>
+                  {rounds.map((row) => (
+                    <div className="mt-2" key={row.round}>
+                      <strong>
+                        {c.series} {row.round + 1}
+                      </strong>
+                      <ol className="list-decimal pl-5">
+                        {row.examples?.map((text, index) => (
+                          <li key={index}>{text}</li>
+                        ))}
+                      </ol>
+                    </div>
+                  ))}
+                </details>
+              )}
               <div role="group" aria-label={label} className="flex flex-wrap gap-2">
                 {rounds.map((t) => (
                   <button

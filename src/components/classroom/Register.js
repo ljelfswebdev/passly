@@ -3,7 +3,7 @@ import Link from "@/components/SiteLink";
 import { register, totals } from "@/lib/classroom/work";
 import { closed, released } from "@/lib/classroom/assignments";
 import { dateTime } from "@/lib/classroom/time";
-import { Command, NameForm, Print, RefreshRegister } from "./TeacherControls";
+import { Command, NameForm, Print } from "./TeacherControls";
 import { Tag } from "../ui/Shared";
 
 function Result({ done, current, c }) {
@@ -58,7 +58,6 @@ export default function Register({ room, assignment: row, works, copy: c }) {
   const base = "/profesores/" + room._id + "?tarea=" + row._id;
   return (
     <>
-      <RefreshRegister />
       <div className="panel grid min-w-0 gap-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="h3 wrap-anywhere">{row.title}</h2>

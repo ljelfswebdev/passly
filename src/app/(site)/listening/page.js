@@ -14,21 +14,23 @@ export async function generateMetadata() {
   return pageMeta("/listening", listening.title, listening.intro);
 }
 
-export default async function ListeningPage() {
-  const [{ profiles, papers, settings }, history, { user }] = await Promise.all([
+export default async function ListeningPage({ searchParams }) {
+  const [{ profiles, papers, settings }, history, { user }, { ruta }] = await Promise.all([
     publicCatalogue(),
     studyHistory(),
     session(),
+    searchParams,
   ]);
+  const selected = profiles.find((profile) => profile.id === ruta);
   const copy = settings.listings.listening;
   if (!copy) notFound();
   return (
     <Section spacing="small">
-      <Head title={copy.title} label={copy.label}>
+      <Head title={selected ? selected.short + " · " + copy.title : copy.title} label={copy.label}>
         {copy.intro}
       </Head>
-      <div className="grid gap-5 md:grid-cols-2">
-        {profiles.map((profile) => {
+      <div className={selected ? "grid gap-5" : "grid gap-5 md:grid-cols-2"}>
+        {(selected ? [selected] : profiles).map((profile) => {
           const tests = papers
             .filter((t) => t.hasAudio && t.routes.includes(profile.id))
             .sort((a, b) => Number(!!b.mock) - Number(!!a.mock));

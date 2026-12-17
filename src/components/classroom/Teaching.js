@@ -2,7 +2,7 @@ import { activityTitle } from "@/lib/classroom/language";
 import Link from "../SiteLink";
 import { needsPractice, reuseTasks, paperFollowUp } from "@/lib/classroom/reinforcement";
 import { exerciseOptions } from "@/lib/classroom/assignments";
-import { formats } from "@/lib/learning/exercises";
+import { teachingFormats } from "@/lib/classroom/planning";
 import { stages } from "@/lib/learning/constants";
 import { summaries } from "@/lib/classroom/work";
 
@@ -42,7 +42,12 @@ export async function recommendations(room, assignment, user, data) {
       round,
       hash,
       count: option.counts[round],
-      title: [lesson.title.en, stages[stage], formats[option.format], round + 1]
+      title: [
+        lesson.title.en,
+        stages[stage],
+        teachingFormats(data.settings.classroom)[option.format],
+        round + 1,
+      ]
         .filter(Boolean)
         .join(" · "),
     });

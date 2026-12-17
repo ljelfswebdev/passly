@@ -1,3 +1,5 @@
+import Dinosaur from "@/components/juniors/Dinosaur";
+import { isJunior, juniorRoutes } from "@/lib/learning/juniors";
 import { publicPosts } from "@/lib/blog/posts";
 import { requestTime } from "@/lib/clock";
 import { pageMeta, breadcrumbs, absolute } from "@/lib/search";
@@ -22,7 +24,7 @@ export async function generateMetadata({ params }) {
   const p = await profile(params);
   const text = (await publicCatalogue()).settings.general.search?.[p.level?.toLowerCase()] || p;
   return pageMeta("/certificados/" + p.id, text.title, text.description, {
-    image: p.level ? "/" + p.level.toLowerCase() + ".webp" : undefined,
+    image: p.level && !isJunior(p.id) ? "/" + p.level.toLowerCase() + ".webp" : undefined,
   });
 }
 
@@ -80,6 +82,11 @@ export default async function Page({ params }) {
           <h1>{text.title}</h1>
           <p className="max-w-prose text-lg">{text.description}</p>
           <div className="mt-5 flex flex-wrap gap-3">
+            {isJunior(p.id) && settings.juniors && (
+              <Action href={"/juniors" + query} variant="gold" icon="star">
+                {settings.juniors.play}
+              </Action>
+            )}
             <Action href="#simulacros" icon="paper">
               {settings.homepage.features?.[2]?.title || mocks.title}
             </Action>
@@ -91,8 +98,12 @@ export default async function Page({ params }) {
             </Action>
           </div>
         </div>
-        {p.level && (
-          <Image alt="" width={230} height={230} src={"/" + p.level.toLowerCase() + ".webp"} />
+        {isJunior(p.id) ? (
+          <Dinosaur variant={juniorRoutes.indexOf(p.id)} />
+        ) : (
+          p.level && (
+            <Image alt="" width={230} height={230} src={"/" + p.level.toLowerCase() + ".webp"} />
+          )
         )}
       </div>
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_1.35fr]">
@@ -179,7 +190,11 @@ export default async function Page({ params }) {
                         {t.title}
                         <small>
                           {t.minutes} min ·{" "}
-                          {t.access === "plus" ? "Plus" : settings.pricing.freeTitle}
+                          {t.access === "plus"
+                            ? isJunior(p.id)
+                              ? "Juniors"
+                              : "Plus"
+                            : settings.pricing.freeTitle}
                         </small>
                       </span>
                       <Icon

@@ -1,3 +1,4 @@
+import { inGrid } from "./juniors.js";
 export const formats = {
   translation: "Traduce al inglés",
   pairs: "Une las parejas",
@@ -8,6 +9,14 @@ export const formats = {
   gap: "Completa el hueco",
   single: "Elige una opción",
 };
+// Picture and memory games also store a single choice. Keep them separate
+// from the grammar picker unless the pupil explicitly chose that activity.
+export function matchesFormat(question, format, activity = undefined) {
+  if (question.type !== format) return false;
+  if (activity) return question.play?.kind === activity;
+  return format !== "single" || !question.play || question.play.kind === "voice";
+}
+
 export const instructionSummary = (text) => text.split(/(?<=[.!?])\s/)[0];
 export const promptLang = (q) =>
   ["translation", "pairs", "arrange", "dialogue", "sort"].includes(q.type) ? "es" : "en";
@@ -20,6 +29,7 @@ export const pairChoices = (q, value) => (value ? value.split("") : Array(q.left
 export const wordChoices = (value) => (value ? value.split(",").map(Number) : []);
 export function validSelection(q, value) {
   if (!value) return true;
+  if (q.play?.kind === "hunt") return /^[A-Z]{1,10}$/.test(value) && inGrid(q.play.grid, value);
   if (q.type === "sort")
     return value.length === q.cards.length && /^[01-]+$/.test(value) && /[01]/.test(value);
   if (q.replacements) {

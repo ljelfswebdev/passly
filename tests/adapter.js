@@ -1,3 +1,4 @@
+import { withQuestionStorage } from "../src/lib/learning/question-storage.js";
 import { testData } from "./fixtures.js";
 import { conflict } from "../src/lib/db.js";
 export function testStore({ empty = false, posts = false, payments = false } = {}) {
@@ -33,15 +34,19 @@ export function testStore({ empty = false, posts = false, payments = false } = {
           : rows.length > 0 === v.$exists;
       }
       const value = k.split(".").reduce((o, p) => o?.[p], doc);
+      if (Array.isArray(v?.$in)) return v.$in.includes(value);
       return v && typeof v === "object" && "$lte" in v ? value <= v.$lte : value === v;
     });
   }
-  return {
+  return withQuestionStorage({
     async insertMissing(name, documents) {
       const c = table(name);
       const previous = c.size;
       for (const doc of documents) if (!c.has(doc._id)) c.set(doc._id, structuredClone(doc));
       return c.size - previous;
+    },
+    async version(name, id) {
+      return table(name).get(id)?.v;
     },
     async get(name, id) {
       return structuredClone(table(name).get(id)) || null;
@@ -82,5 +87,5 @@ export function testStore({ empty = false, posts = false, payments = false } = {
           a.v++;
         }
     },
-  };
+  });
 }

@@ -8,6 +8,7 @@ import { menuEditorData } from "@/lib/admin/structure";
 import Submissions from "./Submissions";
 
 const pages = [
+  ["juniors", "Juniors and memberships", "Juniors y suscripciones", "/juniors", ["juniors"]],
   ["portada", "Homepage", "Portada", "/", ["guest", "member", "homepage", "faq"]],
   ["contacto", "Contact", "Contacto", "/contacto", ["contact"]],
   ["gramatica", "Grammar", "Gramática", "/gramatica", ["listings"], "grammar"],
@@ -111,6 +112,11 @@ export default async function Pages({ base, lang, id, section, query }) {
           <Icon name="back" size={17} />
           {en ? "All pages" : "Todas las páginas"}
         </Link>
+        {["juniors", "precios", "clases"].includes(id) && (
+          <Link className="text-link" href={base + "/precios"}>
+            {en ? "Edit monthly prices" : "Editar precios mensuales"}
+          </Link>
+        )}
         {id === "contacto" && (
           <Link className="text-link" href={base + "/formularios"}>
             {en ? "Edit form and notification email" : "Editar formulario y correo de aviso"}

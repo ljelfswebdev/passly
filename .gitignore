@@ -26,3 +26,16 @@ grammar-bank*.json
 /db-exports/
 Passly-Catalogue*.json
 Cambridge-Catalogue*.json
+
+# Local teaching exports, answer sheets and recovery files
+Cambridge-private/
+Passly-Editorial/
+Passly-*.json
+Juniors.json
+Main-before*.json
+Main-after*.json
+Exercises.csv
+Preview accounts.txt
+*.bson
+*.bson.gz
+Passly-exports*.tar.zst

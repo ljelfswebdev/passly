@@ -31,7 +31,7 @@ export async function recordReceipts(
       live: true,
       currency: "eur",
       amount: invoice.amount_paid,
-      plan: agreement?.plan === "teacher" ? "teacher" : "plus",
+      plan: agreement?.plan ?? "plus",
       discount: agreement?.code || "",
     });
   }

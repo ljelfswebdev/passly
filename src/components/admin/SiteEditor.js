@@ -1,4 +1,5 @@
 "use client";
+import { juniorLabels } from "@/lib/learning/junior-labels";
 import { studioLabels } from "@/lib/learning/studio-labels";
 import { teacherEnglishLabels } from "@/lib/classroom/teacher-labels";
 import { classroomLabels } from "@/lib/classroom/labels";
@@ -14,6 +15,7 @@ import Tabs from "./Tabs";
 import { MenuEditor, FormsEditor } from "./CollectionEditors";
 
 const labels = {
+  juniors: ["Juniors", "Juniors"],
   studio: ["Study tools", "Herramientas de estudio"],
 
   search: ["Search and sharing", "Buscadores y redes sociales"],
@@ -494,10 +496,11 @@ export default function SiteEditor({ initial, version, ready, listing, diagnosti
         className="grid min-w-0 gap-4"
         inert={busy || upload}
       >
-        {["classroom", "studio", "teacherEnglish"].includes(active) ? (
+        {["juniors", "classroom", "studio", "teacherEnglish"].includes(active) ? (
           <div className="grid gap-4 sm:grid-cols-2">
             {Object.entries(
               {
+                juniors: juniorLabels,
                 studio: studioLabels,
                 classroom: classroomLabels,
                 teacherEnglish: teacherEnglishLabels,

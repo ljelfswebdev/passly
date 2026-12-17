@@ -1,4 +1,10 @@
-import { validateTeacherEnglish, validateStudio, searchCopy } from "./structure.js";
+import { readRevision, prepareRevision } from "./revision-storage.js";
+import {
+  validateJuniors,
+  validateTeacherEnglish,
+  validateStudio,
+  searchCopy,
+} from "./structure.js";
 import { validateClassroom, structure, validatePricing, validateSkills } from "./structure.js";
 import { createHash } from "node:crypto";
 import { store } from "../db.js";
@@ -47,7 +53,8 @@ async function* chunks(ids) {
       ids.slice(offset, offset + 8).map(async (id) => {
         const row = await db.get("revisions", id);
         if (!row) throw new RequestError("Revisión no disponible.", 409);
-        const { _id, key, pack } = row;
+        const { _id, key } = row;
+        const pack = await readRevision(row, db);
         return { _id, key, pack };
       }),
     );
@@ -113,6 +120,7 @@ export function validateBackup(data) {
   }
   if (data.fields.forms?.items.some((f) => Object.hasOwn(f, "recipient"))) fail();
   if (data.fields.teacherEnglish !== undefined) validateTeacherEnglish(data.fields.teacherEnglish);
+  if (data.fields.juniors !== undefined) validateJuniors(data.fields.juniors);
   if (data.fields.studio !== undefined) validateStudio(data.fields.studio);
   if (data.fields.classroom !== undefined) validateClassroom(data.fields.classroom);
   if (data.fields.pricing) validatePricing(data.fields.pricing);
@@ -196,11 +204,12 @@ export async function restoreContent(data) {
   const items = validateBackup(data);
   const created = Date.now();
   for (const c of ["media", "posts", "revisions"]) {
-    if (data[c].length)
-      await db.insertMissing(
-        c,
-        data[c].map((r) => ({ created, ...r, v: 1 })),
-      );
+    const documents = [];
+    for (const row of data[c]) {
+      const stored = c === "revisions" ? await prepareRevision(row) : row;
+      documents.push({ created, ...stored, v: 1 });
+    }
+    if (documents.length) await db.insertMissing(c, documents);
   }
   await db.save("site", {
     _id: "main",

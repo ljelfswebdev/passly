@@ -116,8 +116,8 @@ async function visit(url, data, method = data ? "POST" : "GET") {
       "/admin/envios": [null, "form", "status"],
       "/admin/blog": [null, "estado"],
       "/admin/blog/new": [null, null, null, null],
-      "/admin/temario": [null, "estado", "plan"],
-      "/admin/simulacros": [null, "estado", "plan"],
+      "/admin/temario": [null, "estado", "ruta", "plan"],
+      "/admin/simulacros": [null, "estado", "ruta", "plan"],
       "/admin/certificados": [null, "estado"],
       "/admin/importar": [null, null],
     }[url.split("?")[0]];
@@ -243,7 +243,24 @@ try {
   const openPricing = await visit("/precios");
   if (snapshot.fields.pricing.comingSoon)
     assert.ok(openPricing.body.includes(snapshot.fields.pricing.comingSoon));
-  assert.doesNotMatch(openPricing.body, /billing\/checkout|2,99 €/);
+  assert.doesNotMatch(openPricing.body, /billing\/checkout/);
+  assert.match(openPricing.body, /3,99 €/);
+  if (snapshot.fields.juniors) {
+    assert.match(openPricing.body, /2,99 €/);
+    for (const profile of ["starters", "movers", "flyers"]) {
+      const query = "?ruta=cambridge-" + profile;
+      const hub = await visit("/juniors" + query);
+      assert.equal(hub.status, 200);
+      assert.ok(hub.body.includes(snapshot.fields.juniors.paint));
+      assert.ok(hub.body.includes(snapshot.fields.juniors.hunt));
+      const grammar = await visit("/gramatica" + query);
+      assert.ok(
+        grammar.body.includes('name="ruta"') &&
+          grammar.body.includes('value="cambridge-' + profile + '"'),
+      );
+      assert.equal((await visit("/certificados/cambridge-" + profile)).status, 200);
+    }
+  }
   await checkPlusTopic(false);
   if (snapshot.fields.listings.mocks.skillLabel) {
     const filtered = await visit(
@@ -599,6 +616,10 @@ try {
     if (path === "/admin/precios") {
       assert.match(view.body, /Accept payments/);
       assert.match(view.body, /Price history/);
+      assert.match(view.body, /Monthly prices/);
+      for (const plan of ["juniors", "plus", "teacher"]) {
+        assert.ok(view.body.includes('name="' + plan + '"'));
+      }
       assert.match(view.body, /Discount codes/);
       assert.match(view.body, /role="switch"/);
     }
@@ -636,9 +657,30 @@ try {
       assert.match(view.body, /Save access/);
     }
   }
+  const update = await api("admin/prices", {
+    kind: "plans",
+    prices: { juniors: 315, plus: 425, teacher: 950 },
+    version: 0,
+  });
+  const pricing = await visit("/precios");
+  assert.match(pricing.body, /4,25 €/);
+  if (snapshot.fields.classroom) assert.match(pricing.body, /9,50 €/);
+  if (snapshot.fields.juniors) {
+    assert.match(pricing.body, /3,15 €/);
+    const filtered = await visit("/admin/temario?ruta=cambridge-starters&plan=juniors");
+    assert.equal(filtered.status, 200);
+    assert.ok(filtered.body.includes("cambridge-starters"));
+    assert.ok(filtered.body.includes("/temario/jun-0-"));
+    assert.ok(!filtered.body.includes("/temario/jun-1-"));
+  }
+  const restored = await api("admin/prices", {
+    kind: "plans",
+    prices: { juniors: 299, plus: 399, teacher: 899 },
+    version: update.version,
+  });
   await api("admin/prices", {
     kind: "code",
-    version: 0,
+    version: restored.version,
     code: "TRIAL42",
     amount: 199,
     active: true,
@@ -952,7 +994,10 @@ try {
   assert.equal((await visit("/api/" + path)).status, 404);
   console.log("Compiled student routes OK");
 } catch (error) {
-  console.error(error.message.slice(0, 250));
+  console.error(
+    error.message.slice(0, 250),
+    error.stack?.split("\n").find((line) => line.includes("test-routes.mjs:")),
+  );
   process.exitCode = 1;
 } finally {
   await app.close();

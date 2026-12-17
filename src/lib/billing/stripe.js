@@ -7,13 +7,7 @@ import { mail } from "../mail.js";
 import { billingReady, paymentSettings } from "./settings.js";
 import { siteUrl, requireUser } from "../auth.js";
 import { fmt } from "../learning/constants.js";
-import {
-  teacherAccount,
-  paidThrough,
-  hasPaidPlus,
-  tierOverride,
-  hasSubscription,
-} from "./access.js";
+import { membership, paidThrough, hasPaidPlus, tierOverride, hasSubscription } from "./access.js";
 export { billingReady };
 
 const config = process.env;
@@ -75,17 +69,89 @@ async function monthlyPrice(client, amount) {
   return price;
 }
 
+async function selection(user, input) {
+  const teacher = input.plan === "teacher";
+  if (teacher && user.accountType !== "teacher")
+    ensure(input.eligible === "yes", "Confirma los requisitos para el plan Teacher.");
+  const quote = await confirmPrice(input, teacher);
+  if (teacher && user.accountType !== "teacher")
+    return { ...quote, eligibilityConfirmedAt: Date.now() };
+  return quote;
+}
+
+// Replace the existing monthly item without a second checkout. Access follows
+// the paid period. A new invoice must verify the new price before it activates.
+export async function changePlan(user, input, stripe = undefined) {
+  requireUser(user);
+  const settings = await paymentSettings();
+  const b = user.billing;
+  ensure(
+    settings.ready &&
+      settings.enabled &&
+      user.verifiedAt &&
+      tierOverride(user) === "auto" &&
+      hasPaidPlus(user) &&
+      hasSubscription(user) &&
+      !b.pending &&
+      !b.ending &&
+      !b.nextPlan &&
+      b.status === "active" &&
+      input.confirm === "yes",
+  );
+  const quote = await selection(user, input);
+  ensure(quote.plan !== membership(user));
+  const client = stripe || (await stripeClient());
+  customerOk(user, await client.customers.retrieve(b.customer));
+  const sub = await client.subscriptions.retrieve(b.subscription);
+  const item = sub.items.data[0];
+  ensure(
+    sub.customer === b.customer &&
+      sub.metadata?.politestId === user._id &&
+      sub.livemode === live() &&
+      sub.status === "active" &&
+      !sub.cancel_at_period_end &&
+      sub.items.data.length === 1 &&
+      item.quantity === 1 &&
+      item.price.id === b.price &&
+      item.current_period_end * 1000 === b.paidThrough &&
+      b.paidThrough > Date.now(),
+  );
+  const price = await monthlyPrice(client, quote.amount);
+  await selection(user, input);
+  ensure((await paymentSettings()).enabled, "Los pagos aún no están disponibles.");
+  const nextPlan = { ...quote, price: price.id };
+  const saved = await store().save("users", { ...user, billing: { ...b, nextPlan } }, user.v);
+  try {
+    await client.subscriptions.update(
+      sub.id,
+      {
+        items: [{ id: item.id, price: price.id, quantity: 1 }],
+        proration_behavior: "none",
+      },
+      { idempotencyKey: "passly-change-" + sub.id + "-" + saved.v },
+    );
+  } catch (error) {
+    // A transport error may arrive after Stripe has applied the change.
+    const actual = await client.subscriptions.retrieve(sub.id);
+    if (actual.items.data[0].price.id !== price.id) {
+      await store().save("users", user, saved.v);
+      throw error;
+    }
+  }
+  return { next: "/mi-cuenta/suscripcion" };
+}
+
 export async function checkout(user, stripe, input = {}) {
   requireUser(user);
   const settings = await paymentSettings();
   ensure(settings.enabled && settings.ready, "Los pagos aún no están disponibles.");
-  ensure(user.verifiedAt, "Verifica tu correo antes de contratar Plus.");
+  ensure(user.verifiedAt, "Verifica tu correo antes de suscribirte.");
   ensure(
     tierOverride(user) === "auto",
     "El equipo gestiona tu acceso. No necesitas iniciar un pago.",
   );
-  ensure(!hasPaidPlus(user), "Ya tienes Plus.");
-  const quote = await confirmPrice(input, teacherAccount(user));
+  ensure(!hasPaidPlus(user), "Ya tienes una suscripción.");
+  const quote = await selection(user, input);
   const client = stripe || (await stripeClient());
   const p = await monthlyPrice(client, quote.amount);
   const agreement = { ...quote, price: p.id };
@@ -121,7 +187,7 @@ export async function checkout(user, stripe, input = {}) {
       !subs.data.some((s) => !["canceled", "incomplete_expired"].includes(s.status)),
     "Ya tienes una suscripción pendiente o activa.",
   );
-  await confirmPrice(quote, teacherAccount(u));
+  await selection(u, { ...quote, eligible: input.eligible });
   ensure((await paymentSettings()).enabled, "Los pagos aún no están disponibles.");
   const session = await client.checkout.sessions.create(
     {
@@ -213,6 +279,11 @@ export async function reconcile(user, client) {
     status: "paid",
     limit: 5,
   });
+  let nextPlan = completed ? null : b.nextPlan;
+  if (nextPlan && invoices.data.some((i) => paidThrough(i, s, config, nextPlan) > b.paidThrough)) {
+    agreement = nextPlan;
+    nextPlan = null;
+  }
   const through = Math.max(0, ...invoices.data.map((i) => paidThrough(i, s, config, agreement)));
   const verified = through > 0;
   if (verified) await recordReceipts(user, s, invoices.data, agreement, config);
@@ -224,6 +295,7 @@ export async function reconcile(user, client) {
     subscription: s.id,
     status: s.status,
     agreement,
+    nextPlan,
     pendingPlan: pending ? b.pendingPlan : null,
     price: agreement?.price ?? config.STRIPE_PRICE_ID,
     product: config.STRIPE_PRODUCT_ID,
@@ -291,7 +363,7 @@ export async function billingEvent(event, client) {
         if (event.type === "invoice.payment_failed" && !(await db.get("notifications", obj.id))) {
           await mail(
             u.email,
-            "No se pudo renovar Plus",
+            "No se pudo renovar la suscripción",
             "Revisa el método de pago en " +
               url() +
               ". El acceso se mantiene hasta el fin del periodo pagado.",

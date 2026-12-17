@@ -62,7 +62,7 @@ export default async function Page({ params, searchParams }) {
         <Action href={"/intentos/" + pending._id}>Continuar intento guardado</Action>
       )}
       {!pack ? (
-        <Locked title={p.title} pricing={settings.pricing} />
+        <Locked route={p.routes[0]} title={p.title} pricing={settings.pricing} />
       ) : (
         <div className="grid items-start gap-6 md:grid-cols-[1.3fr_1fr]">
           <div className="panel grid gap-5">

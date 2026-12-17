@@ -1,6 +1,6 @@
 # Passly
 
-Preparación independiente de A2 Key, B1 Preliminary, B2 First y C1 Advanced en español e inglés. Consulta las [guías por nivel](http://localhost:3000/requisitos), las [series de Listening](http://localhost:3000/listening) y el [inventario con fuentes oficiales](docs/CONTENIDO.md).
+Preparación independiente de [Juniors](docs/JUNIORS.md) (Pre A1 Starters, A1 Movers y A2 Flyers), A2 Key, B1 Preliminary, B2 First y C1 Advanced en español e inglés. Consulta las [guías por nivel](http://localhost:3000/requisitos), las [series de Listening](http://localhost:3000/listening) y el [inventario con fuentes oficiales](docs/CONTENIDO.md).
 
 ## Arranque
 
@@ -24,7 +24,7 @@ Entra por `/admin` o `/admin/login` con correo y contraseña. Si cambias `ADMIN_
 | [Menus](http://localhost:3000/admin/menus)                                                                      | Crear y ordenar menús y asignarlos a la cabecera, el móvil y el pie                                                                                                         |
 | [Forms](http://localhost:3000/admin/formularios)                                                                | Campos, orden, destinatario privado por formulario, consentimiento y mensaje de confirmación                                                                                |
 | [Submissions](http://localhost:3000/admin/envios)                                                               | Consultas recibidas, estado de lectura y reintento de avisos fallidos                                                                                                       |
-| [Students](http://localhost:3000/admin/alumnos)                                                                 | Acceso manual a Plus o al plan gratuito y vuelta al modo automático                                                                                                         |
+| [Students](http://localhost:3000/admin/alumnos)                                                                 | Acceso manual a Juniors, Plus, Teacher o al plan gratuito y vuelta al modo automático                                                                                       |
 | [Lessons](http://localhost:3000/admin/temario)                                                                  | Explicaciones, bloques, contenidos bilingües, preguntas y banco de práctica                                                                                                 |
 | [Mock exams](http://localhost:3000/admin/simulacros) y [Certificates](http://localhost:3000/admin/certificados) | Prácticas por componente y fichas de los certificados                                                                                                                       |
 | [Blog](http://localhost:3000/admin/blog)                                                                        | Artículos, portadas y fechas de publicación en hora de Madrid                                                                                                               |

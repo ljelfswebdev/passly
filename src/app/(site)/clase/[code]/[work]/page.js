@@ -18,7 +18,7 @@ export default async function Page({ params }) {
     if (error.status === 404) notFound();
     throw error;
   });
-  const { classroom: c, instructions, studio } = await siteFields();
+  const { classroom: c, instructions, studio, juniors } = await siteFields();
   if (!work.submitted) {
     if (closed(assignment)) redirect(back);
     return (
@@ -27,6 +27,7 @@ export default async function Page({ params }) {
         initial={project(work)}
         key={work._id}
         instructions={instructions}
+        juniors={juniors}
         studio={studio}
       />
     );
