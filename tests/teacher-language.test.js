@@ -38,6 +38,7 @@ test("teacher language settings are scoped to the teacher and do not translate c
 test("teacher dashboard translations validate and survive export and restore", async () => {
   for (const patch of [
     { dashboard: "" },
+    { accountBack: "<script>" },
     { messages: "x=y\nx=z" },
     { titles: "wrong" },
     { sheet: "", studio_sheet: "<script>" },

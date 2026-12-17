@@ -232,6 +232,7 @@ export function validateTeacherEnglish(input) {
   ensure(input && typeof input === "object" && !Array.isArray(input), "teacherEnglish");
   const result = {};
   for (const name of Object.keys(teacherEnglishLabels)) {
+    if (name === "accountBack" && input[name] === undefined) continue;
     const path = "teacherEnglish." + name;
     const glossary = name === "messages" || name === "titles";
     const text = plain(input[name], path, glossary ? 12000 : 450);
@@ -252,8 +253,10 @@ export function validateStudio(input) {
 }
 export function validateClassroom(value) {
   const current = Object.keys(selectionLabels).some((key) => Object.hasOwn(value || {}, key));
-  const keys = Object.keys(classroomLabels).filter(
-    (key) => current || !Object.hasOwn(selectionLabels, key),
+  const keys = Object.keys(classroomLabels).filter((key) =>
+    key === "accountBack"
+      ? value?.accountBack !== undefined
+      : current || !Object.hasOwn(selectionLabels, key),
   );
   return record(value, keys.join(" "), "classroom", 450);
 }

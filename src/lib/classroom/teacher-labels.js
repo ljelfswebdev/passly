@@ -5,6 +5,7 @@ import { formats } from "../learning/exercises.js";
 
 export const teacherKeys = [
   "dashboard",
+  "accountBack",
   "newClass",
   "roomName",
   "code",

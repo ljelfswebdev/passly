@@ -781,7 +781,9 @@ try {
     switchSession(staffJar);
     await api("admin/tier", { id: teacher._id, tier: "teacher", version: teacher.v });
     switchSession(teacherJar);
-    assert.ok((await visit("/profesores")).body.includes(copy.newClass));
+    const teacherHome = await visit("/profesores");
+    assert.ok(teacherHome.body.includes(copy.newClass));
+    if (copy.accountBack) assert.ok(teacherHome.body.includes(copy.accountBack));
     assert.equal((await visit("/api/admin/backup")).status, 403);
     assert.equal((await visit("/api/classes/language", { language: "fr" })).status, 422);
     const choices = await api("classes/options", {
@@ -897,6 +899,7 @@ try {
       const englishDashboard = await visit("/profesores");
       assert.ok(englishDashboard.body.includes(en.dashboard));
       assert.ok(englishDashboard.body.includes(en.language));
+      if (en.accountBack) assert.ok(englishDashboard.body.includes(en.accountBack));
       assert.ok((await visit(dashboard)).body.includes(en.register));
       assert.ok((await visit(dashboard + "?nueva=1")).body.includes(en.choose));
       assert.ok((await visit(dashboard + "?alumno=" + studentId)).body.includes(en.response));

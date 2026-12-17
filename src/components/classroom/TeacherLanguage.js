@@ -1,11 +1,20 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { Back } from "../ui/Shared";
+import { usePathname, useRouter } from "next/navigation";
 import { request } from "@/lib/client";
 import { InterfaceLanguage } from "../ui/Language";
 
-export default function TeacherLanguage({ lang, label, messages, retryError, children }) {
+export default function TeacherLanguage({
+  lang,
+  label,
+  accountBack,
+  messages,
+  retryError,
+  children,
+}) {
+  const overview = usePathname() === "/profesores";
   const router = useRouter();
   const [busy, start] = useTransition();
   const [error, fail] = useState("");
@@ -29,7 +38,12 @@ export default function TeacherLanguage({ lang, label, messages, retryError, chi
     <InterfaceLanguage.Provider value={{ lang, t: translate }}>
       <div className="teacher-screen" lang={lang}>
         <div className="container flex flex-wrap items-center justify-end gap-x-3 gap-y-2 pt-5 print:hidden">
-          <span className="text-sm font-semibold text-muted">{label}</span>
+          {overview && accountBack && (
+            <div className="mr-auto text-sm sm:text-base">
+              <Back href="/mi-cuenta">{accountBack}</Back>
+            </div>
+          )}
+          <span className="sr-only text-sm font-semibold text-muted sm:not-sr-only">{label}</span>
           <div
             role="group"
             aria-label={label}
@@ -44,7 +58,7 @@ export default function TeacherLanguage({ lang, label, messages, retryError, chi
                 disabled={busy}
                 aria-pressed={lang === code}
                 onClick={() => choose(code)}
-                className="min-h-11 rounded-xl px-4 text-sm font-bold hover:bg-tint aria-pressed:bg-brand aria-pressed:text-white disabled:cursor-wait"
+                className="min-h-11 rounded-xl px-2 text-sm font-bold sm:px-4 hover:bg-tint aria-pressed:bg-brand aria-pressed:text-white disabled:cursor-wait"
               >
                 {code === "es" ? "Español" : "English"}
               </button>

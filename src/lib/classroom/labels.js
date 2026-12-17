@@ -22,6 +22,7 @@ export const classroomLabels = {
   studentCta: ["Student entry", "Entrar con código"],
   monthly: ["Price period", "al mes"],
   dashboard: ["Teacher dashboard", "Mis clases"],
+  accountBack: ["Back to account link", "Enlace para volver a mi cuenta"],
   newClass: ["Create class", "Crear clase"],
   roomName: ["Class name", "Nombre de la clase"],
   code: ["Class code", "Código de clase"],
