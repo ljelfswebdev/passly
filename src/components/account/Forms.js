@@ -44,6 +44,7 @@ export function Form({
         return;
       }
       if (reload) {
+        if (typeof reload === "string") location.hash = reload;
         location.reload();
         return;
       }

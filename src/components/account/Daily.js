@@ -1,12 +1,18 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "../SiteLink";
 import { Begin } from "../learning/Controls";
 
 export default function Daily({ plans, copy: c, homework, initial }) {
   const [time, choose] = useState(initial);
+  const plan = useRef(null);
+  useEffect(() => {
+    if (location.hash !== "#hoy") return;
+    plan.current?.focus({ preventScroll: true });
+    plan.current?.scrollIntoView({ block: "start", behavior: "instant" });
+  }, []);
   return (
-    <div className="panel grid gap-4 p-5 md:p-6">
+    <div ref={plan} tabIndex={-1} id="hoy" className="panel grid scroll-mt-28 gap-4 p-5 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="h4">{c.daily}</h2>
         <Link className="text-link" href="/vocabulario">
@@ -43,7 +49,7 @@ export default function Daily({ plans, copy: c, homework, initial }) {
               </p>
               <h3 className="mt-1 text-base font-bold">{row.title}</h3>
             </div>
-            <Begin data={row.request} small>
+            <Begin data={row.request} small label={c.practice + " · " + row.title}>
               {c.practice}
             </Begin>
           </div>

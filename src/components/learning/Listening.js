@@ -20,6 +20,7 @@ export default function Listening({
     ? "/api/classroom/" + classCode + "/" + attempt
     : "/api/attempts/" + attempt;
   const [complete, setComplete] = useState(Boolean(playback));
+  const programme = useRef(null);
   const position = useRef(0);
   const [failed, setFailed] = useState(false);
 
@@ -73,6 +74,7 @@ export default function Listening({
         <>
           <audio
             controls
+            ref={programme}
             preload="metadata"
             className="w-full"
             aria-label={playback.continuous}
@@ -99,7 +101,23 @@ export default function Listening({
           onPlaying={onPlaying}
         />
       )}
-      {complete && failed && <p role="alert">{labels.audioError}</p>}
+      {complete && failed && <RetryAudio audio={programme} labels={labels} />}
+    </div>
+  );
+}
+
+function RetryAudio({ audio, labels }) {
+  return (
+    <div className="grid justify-items-start gap-2">
+      <p role="alert">{labels.audioError}</p>
+      <button
+        type="button"
+        className="btn btn-primary-outline btn-small"
+        onClick={() => audio.current?.load()}
+      >
+        <Icon name="repeat" />
+        {labels.replay}
+      </button>
     </div>
   );
 }
@@ -200,7 +218,7 @@ function Clip({ junior, audioBase, question, transcript, labels, onPlaying, stud
         onError={() => setFailed(true)}
         onCanPlay={() => setFailed(false)}
       />
-      {failed && <p role="alert">{labels.audioError}</p>}
+      {failed && <RetryAudio audio={audio} labels={labels} />}
       {studio && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-bold">{studio.speed}</span>

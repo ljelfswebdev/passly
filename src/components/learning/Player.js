@@ -204,6 +204,14 @@ export default function Player({ initial, logged, instructions, juniors, classCo
     clearTimeout(delay.current);
     return Object.keys(patch).length ? save(patch) : queue.current;
   }
+  const previousIndex = useRef(index);
+  useEffect(() => {
+    if (previousIndex.current === index) return;
+    previousIndex.current = index;
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [index]);
+
   async function move(target, check = false) {
     wait(true);
     const ok = await flush({
@@ -212,8 +220,6 @@ export default function Player({ initial, logged, instructions, juniors, classCo
     });
     if (ok && target !== index) {
       select(target);
-      heading.current?.focus();
-      window.scrollTo({ top: 0 });
     }
     wait(false);
   }

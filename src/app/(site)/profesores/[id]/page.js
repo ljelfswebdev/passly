@@ -281,7 +281,14 @@ export default async function Classroom({ params, searchParams }) {
           {current ? (
             <>
               {studio && (
-                <Teaching room={room} assignment={current} works={works} data={data} base={base} />
+                <Teaching
+                  user={user}
+                  room={room}
+                  assignment={current}
+                  works={works}
+                  data={data}
+                  base={base}
+                />
               )}
               <Register room={room} assignment={current} works={works} copy={c} />
             </>

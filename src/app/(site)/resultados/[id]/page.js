@@ -33,6 +33,7 @@ export default async function Page({ params, searchParams }) {
   const access = permitted(a, user);
   const {
     settings: { instructions, listings, studio, juniors },
+    lessons,
     papers,
     profiles,
   } = await publicCatalogue();
@@ -50,6 +51,15 @@ export default async function Page({ params, searchParams }) {
       source,
       papers.filter((p) => permitted(p, user)),
     );
+  const diagnostic = ["diagnostic", "review"].includes(a.mode);
+  const firstMiss = diagnostic && a.questions.find((q) => !correction(q, a.answers[q.id]).correct);
+  const lessonFor = (q) => lessons.find((lesson) => lesson.id === q.topicId);
+  function retry(q, short = false) {
+    const topic = lessonFor(q);
+    if (diagnostic) return { mode: "review", attempt: id, question: q.id };
+    if (!permitted(topic, user)) return null;
+    return { mode: "retry", topic: q.topicId, objective: q.objective, short };
+  }
   const s = a.score;
   const focus = a.mode === "focus" && a.topic && a.format;
   const nextLevel = focus && { easy: "medium", medium: "hard" }[a.stage];
@@ -74,6 +84,22 @@ export default async function Page({ params, searchParams }) {
   return (
     <Section layout="mx-auto grid max-w-[970px] gap-6">
       <Head label="Resultados" title={a.title} />
+      {access && firstMiss && (
+        <div className="panel grid gap-3 border-l-4 border-secondary p-5">
+          <h2 className="h4">
+            {studio?.due || "Repaso"} · {lessonFor(firstMiss)?.title.en || a.title}
+          </h2>
+          <p lang={promptLang(firstMiss)} className="font-bold">
+            {firstMiss.prompt}
+          </p>
+          <Feedback review c={correction(firstMiss, a.answers[firstMiss.id])} />
+          <div className="justify-self-start">
+            <Begin data={retry(firstMiss)} gold>
+              {studio?.practice || "Practicar de nuevo"} · {Math.min(3, a.questions.length)}
+            </Begin>
+          </div>
+        </div>
+      )}
       {alternative && (
         <div className="panel flex flex-wrap items-center justify-between gap-3 p-4">
           <div>
@@ -121,7 +147,8 @@ export default async function Page({ params, searchParams }) {
           </div>
         </div>
         <p className="body-small text-cloud">
-          {a.pendingAudioSeconds ? 0 : Math.ceil((a.submitted - a.started) / 60000)} min ·{" "}
+          {a.mode !== "offline" &&
+            (a.pendingAudioSeconds ? 0 : Math.ceil((a.submitted - a.started) / 60000)) + " min · "}
           {a.timed ? "Con cronómetro" : "Sin cronómetro"}
           {a.usedHints ? " · Con pistas" : ""}
           {a.repeat ? " · Con repeticiones" : ""}
@@ -215,28 +242,39 @@ export default async function Page({ params, searchParams }) {
               const qs = a.questions.filter((q) => (q.group || q.slug) === g);
               const totals = marks(qs, a.answers);
               const first = qs.find((q) => !correction(q, a.answers[q.id]).correct) || qs[0];
+              const lesson = lessonFor(first);
+              const title = lesson?.title.en || g?.replaceAll("-", " ");
+              const request = retry(first);
               return (
                 <div className="panel grid gap-3 p-5" key={g}>
-                  <h3 className="h5 capitalize">{g?.replaceAll("-", " ")}</h3>
+                  <h3 className="h5">{title}</h3>
                   <p>
                     {totals.total
-                      ? "Has acertado " + totals.correct + " de " + totals.total + " preguntas."
+                      ? totals.correct +
+                        " de " +
+                        totals.total +
+                        " " +
+                        (totals.total === 1 ? "pregunta" : "preguntas")
                       : "Autoevaluación guiada"}
                   </p>
-                  {first.slug && (
+                  {(first.slug || request) && (
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Link
-                        className="text-link"
-                        href={"/gramatica/" + first.slug + "#" + first.block}
-                      >
-                        Repasar la regla
-                      </Link>
-                      <Begin
-                        small
-                        data={{ mode: "retry", topic: first.topicId, objective: first.objective }}
-                      >
-                        Practicar de nuevo
-                      </Begin>
+                      {first.slug && (
+                        <Link
+                          className="text-link"
+                          href={"/gramatica/" + first.slug + "#" + first.block}
+                        >
+                          Repasar la regla
+                          {lesson &&
+                            !permitted(lesson, user) &&
+                            (isJunior(lesson.routes[0]) ? " · Juniors" : " · Plus")}
+                        </Link>
+                      )}
+                      {request && (
+                        <Begin small data={request} label={"Practicar de nuevo · " + title}>
+                          Practicar de nuevo{diagnostic && " · 3"}
+                        </Begin>
+                      )}
                     </div>
                   )}
                 </div>
@@ -316,17 +354,9 @@ export default async function Page({ params, searchParams }) {
                   </div>
                 )}
                 <Feedback review c={c} />
-                {studio && c.correct === false && q.topicId && q.objective && (
+                {studio && c.correct === false && q.topicId && q.objective && retry(q, true) && (
                   <div className="justify-self-start">
-                    <Begin
-                      small
-                      data={{
-                        mode: "retry",
-                        topic: q.topicId,
-                        objective: q.objective,
-                        short: true,
-                      }}
-                    >
+                    <Begin small data={retry(q, true)}>
                       {studio.improve} · 3
                     </Begin>
                   </div>
@@ -343,6 +373,9 @@ export default async function Page({ params, searchParams }) {
                   {q.slug && (
                     <Link href={"/gramatica/" + q.slug + "#" + q.block} className="text-link">
                       Ver explicación
+                      {lessonFor(q) &&
+                        !permitted(lessonFor(q), user) &&
+                        (isJunior(lessonFor(q).routes[0]) ? " · Juniors" : " · Plus")}
                     </Link>
                   )}
                   <Report

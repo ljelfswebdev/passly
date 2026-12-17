@@ -4,7 +4,7 @@ import { RequestError } from "./request-error.js";
 import { siteDocument } from "./admin/site.js";
 import { can } from "./admin/definitions.js";
 import { validInbox } from "./admin/structure.js";
-import { deliver } from "./mail.js";
+import { deliver, deliverContact } from "./mail.js";
 import { getAdminPath } from "./admin-path.js";
 
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
@@ -44,7 +44,8 @@ export function validateAnswers(form, values) {
     return { id, label, type, value };
   });
 }
-async function notify(row, site, send) {
+async function notify(row, site, customSend) {
+  const send = customSend ?? (row.formId === site.fields.forms.contact ? deliverContact : deliver);
   const recipient =
     site.formRecipients?.[row.formId] ||
     process.env.FORM_NOTIFICATION_EMAIL ||
@@ -79,7 +80,7 @@ export function canRetryNotification(row) {
     (row.delivery === "pending" && Date.now() - row.notificationStarted > 120000)
   );
 }
-export async function submitForm(body, send = deliver) {
+export async function submitForm(body, send) {
   const site = await siteDocument();
   const form = site.fields.forms?.items.find((f) => f.id === body.form && f.active);
   if (!form) throw new RequestError("Formulario no disponible.", 404);
@@ -120,7 +121,7 @@ export async function submitForm(body, send = deliver) {
   await notify(row, site, send).catch(() => false);
   return { ok: true };
 }
-export async function manageSubmission(user, { id, action, version }, send = deliver) {
+export async function manageSubmission(user, { id, action, version }, send) {
   if (!can(user, "settings")) throw new RequestError("Acceso restringido.", 403);
   if (typeof id !== "string" || !uuid.test(id))
     throw new RequestError("Registro desconocido.", 404);

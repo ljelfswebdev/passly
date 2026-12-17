@@ -132,6 +132,58 @@ export async function start(input, owner, user) {
       slug: lessons.find((t) => t.id === q.topicId)?.slug,
       block: linkedBlock(q),
     }));
+  } else if (mode === "offline") {
+    if (!user || owner !== user._id) fail("Inicia sesión para continuar.", 401);
+    const lesson = lessons.find((t) => t.id === input.topic && t.access === "free");
+    if (!lesson) fail();
+    const pack = await revision(lesson.hash);
+    const choices = pack.questions.filter(
+      (q) =>
+        q.type === "single" &&
+        q.options?.length &&
+        q.stage !== "selfTest" &&
+        !q.audio &&
+        !q.audioFrom &&
+        !q.image &&
+        !q.passage &&
+        (!q.play || q.play.kind === "voice"),
+    );
+    if (!choices.length) fail();
+    questions = shuffle(choices)
+      .slice(0, 7)
+      .map((q) => ({
+        ...q,
+        topicId: lesson.id,
+        slug: lesson.slug,
+        block: linkedBlock(q),
+      }));
+    title = lesson.title.en;
+    source = lesson.id;
+    hash = lesson.hash;
+    if (!lesson.routes.includes(route)) route = lesson.routes[0];
+  } else if (mode === "review") {
+    // Only reissue the learner's own already-visible diagnostic questions.
+    // No request parameters can select questions from a restricted lesson.
+    if (typeof input.attempt !== "string") fail();
+    const prior = await owned(input.attempt, owner, user);
+    if (
+      !prior.submitted ||
+      !["diagnostic", "review"].includes(prior.mode) ||
+      prior.access !== "free"
+    )
+      fail();
+    const first = prior.questions.find((q) => q.id === input.question);
+    if (!first) fail();
+    const missed = new Set(prior.results.filter((r) => r.correct === false).map((r) => r.id));
+    const rank = (q) => Number(q.topicId !== first.topicId) * 2 + Number(!missed.has(q.id));
+    const others = prior.questions
+      .filter((q) => q.id !== first.id)
+      .sort((a, b) => rank(a) - rank(b));
+    questions = [first, ...others.slice(0, 2)];
+    route = prior.route;
+    title = settings.diagnosticPage.label + " · " + (settings.studio?.due || "Repaso");
+    source = "review";
+    hash = prior.revision;
   } else if (mode === "paper") {
     const p = papers.find((p) => p.slug === input.slug);
     if (!p) fail();
@@ -446,16 +498,42 @@ export async function saveAnswer(id, owner, user, input) {
   a.lastActive = Date.now();
   return project(await store().saveProgress("attempts", a));
 }
+export async function importWorksheet(user, input) {
+  if (!user || typeof input?.id !== "string" || !Array.isArray(input.answers)) fail();
+  const a = await owned(input.id, user._id, user);
+  if (a.mode !== "offline" || a.access !== "free") fail();
+  if (a.submitted) return { id: a._id };
+  if (a.v !== input.version) conflict();
+  if (
+    input.answers.length !== a.questions.length ||
+    !input.answers.every(
+      (value, i) => typeof value === "string" && a.questions[i].options.some((o) => o.id === value),
+    )
+  ) {
+    fail("Revisa las respuestas.", 422);
+  }
+  const answers = Object.fromEntries(a.questions.map((q, i) => [q.id, input.answers[i]]));
+  await finishAttempt(a._id, user._id, user, a.v, answers);
+  return { id: a._id };
+}
+
 export async function submit(id, owner, user, expected) {
+  return finishAttempt(id, owner, user, expected);
+}
+
+async function finishAttempt(id, owner, user, expected, worksheetAnswers) {
   return update("attempts", id, (a) => {
     if (!owner || a.owner !== owner) fail();
     if (a.submitted) return null;
     if (!a.deadline && !permitted(a, user)) fail("Acceso restringido.", 403);
     const now = Date.now();
     if (expected !== undefined && expected !== a.v && (!a.deadline || a.deadline > now)) conflict();
+    if (worksheetAnswers) a.answers = worksheetAnswers;
     a.submitted = Math.min(now, a.deadline || now);
     a.localDay = dayKey(a.submitted, user?.zone);
     a.score = marks(a.questions, a.answers);
+    if (a.score.review)
+      a.openAnswered = a.questions.some((q) => openTask(q) && a.answers[q.id]?.trim());
     a.results = a.questions.map((q, index) => ({
       key: a.deck ? a.deck + "/" + index : (q.topicId || a.source) + "/" + (q.objective || q.group),
       ...(a.deck && { deck: a.deck, source: a.source }),

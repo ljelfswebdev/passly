@@ -1,4 +1,6 @@
-import { permitted } from "../billing/access.js";
+import { priorities } from "./insights.js";
+import { isJunior } from "./juniors.js";
+import { permitted, membership } from "../billing/access.js";
 import { reviewQueue, dayKey } from "./progress.js";
 import { paperSkills } from "./mocks.js";
 
@@ -30,12 +32,48 @@ export function nextSeries(source, papers, seen = new Set()) {
 }
 export function studyPlan(data, user, history, now, budget) {
   const c = data.settings.studio;
-  const route =
-    data.profiles.find((p) => p.id === user.route) ||
-    data.profiles.find(
-      (p) => p.id === history.find((a) => a.route && a.route !== "unknown")?.route,
+  const route = data.profiles.find((p) => p.id === user.route);
+  const targets = priorities(data, history, user, now);
+  if (!route) {
+    const junior = membership(user) === "juniors";
+    const available = data.lessons.filter(
+      (lesson) => permitted(lesson, user) && isJunior(lesson.routes[0]) === junior,
     );
-  if (!route) return [];
+    const tasks = [];
+    for (const item of targets) {
+      if (tasks.length >= Math.floor(budget / 5)) break;
+      if (tasks.some((task) => task.source === item.topic)) continue;
+      tasks.push({
+        source: item.topic,
+        title: item.title,
+        reason: item.count > 1 ? c.weak : c.due,
+        minutes: 5,
+        request: item.request,
+      });
+    }
+    if (available.length && tasks.length * 5 + 5 <= budget) {
+      tasks.push({
+        source: "quick",
+        title: data.settings.listings.practice.title,
+        reason: c.practice,
+        minutes: 5,
+        request: { mode: "quick" },
+      });
+    }
+    const rotation = Math.floor(now / 86400000);
+    for (let i = 0; i < available.length && tasks.length * 5 + 5 <= budget; i++) {
+      const topic = available[(rotation + i) % available.length];
+      if (tasks.some((t) => t.source === topic.id)) continue;
+      tasks.push({
+        source: topic.id,
+        title: topic.title.en,
+        minutes: 5,
+        reason: c.fresh,
+        request: { mode: "retry", topic: topic.id },
+      });
+    }
+    return tasks;
+  }
   const allowed = (item) => item.routes.includes(route.id) && permitted(item, user);
   const papers = data.papers.filter(allowed);
   const lessons = data.lessons.filter(allowed);
@@ -56,6 +94,8 @@ export function studyPlan(data, user, history, now, budget) {
     if (!paper) return;
     add(paper.id, paper.title, reason, paper.minutes, { mode: "paper", slug: paper.slug });
   }
+  const target = targets[0];
+  if (target) add(target.topic, target.title, target.count > 1 ? c.weak : c.due, 5, target.request);
   const pending = reviewQueue(history).filter((r) => r.due <= now);
   const card = pending.find((r) => r.deck && papers.some((p) => p.deck === r.deck));
   if (card)
@@ -65,15 +105,6 @@ export function studyPlan(data, user, history, now, budget) {
         .sort((a, b) => Number(seen.has(a.id)) - Number(seen.has(b.id)))[0],
       c.due,
     );
-  const due = pending.find((r) => lessons.some((l) => l.id === r.topic));
-  const topic = lessons.find((l) => l.id === due?.topic);
-  if (topic)
-    add(topic.id, topic.title.en, c.due, 5, {
-      mode: "retry",
-      topic: topic.id,
-      objective: due.objective,
-      route: route.id,
-    });
   const errors = done
     .slice(0, 12)
     .filter((a) => a.mode === "paper" && a.score?.incorrect + a.score?.blank > 0)

@@ -177,12 +177,17 @@
     opacity 0.18s,
     visibility 0s linear 0.22s;
 }
-html:has(.study-dock) {
-  scroll-padding-bottom: 5rem;
+.study-dock[data-inline] {
+  position: relative;
+  inset: auto;
+  width: fit-content;
+  margin: 1rem 1rem 1rem auto;
 }
-body:has(.study-dock) footer {
-  padding-bottom: 5.5rem;
-}
-body:has(.study-dock) > main {
-  padding-bottom: 5.5rem;
+@media (max-width: 1480px) {
+  .study-dock {
+    position: relative;
+    inset: auto;
+    width: fit-content;
+    margin: 1rem 1rem 1rem auto;
+  }
 }

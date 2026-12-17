@@ -90,6 +90,8 @@ async function visit(url, data, method = data ? "POST" : "GET") {
     );
     assert.doesNotMatch(body, /<(?:select|option|optgroup|datalist)\b/i, url);
     const expectedControls = {
+      "/diagnostico": [null],
+      "/mi-cuenta": snapshot.fields.studio ? ["route", "studyMinutes", "topic"] : [],
       "/gramatica": ["ruta", "nivel", "acceso", "estado"],
       "/simulacros": [
         "ruta",
@@ -471,6 +473,23 @@ try {
   assert.match(panel.body, /Tu semana/);
   assert.match(panel.body, /Ajustar duración/);
   assert.match(panel.body, /Progreso por tema/);
+  if (snapshot.fields.studio) {
+    assert.match(panel.body, /Informe semanal/);
+    assert.match(panel.body, /Práctica sin conexión/);
+    const plan = { route: "cambridge-a2-key", studyMinutes: "5", examDate: "" };
+    assert.equal((await visit("/api/auth/study-plan", { ...plan, studyMinutes: "4" })).status, 400);
+    assert.equal((await api("auth/study-plan", plan)).ok, true);
+    const refreshed = await visit("/mi-cuenta");
+    assert.match(refreshed.body, /aria-pressed="true"[^>]*>5(?:<!-- -->)? min/);
+    const sheet = await api("attempts", { mode: "offline", topic: "g01" });
+    const saved = await api("progress/offline", {
+      id: sheet.id,
+      version: sheet.v,
+      answers: sheet.questions.map((q) => q.options[0].id),
+    });
+    assert.equal(saved.id, sheet.id);
+    assert.equal((await visit("/resultados/" + sheet.id)).status, 200);
+  }
   await checkPlusTopic(false);
   const topicPage = await visit("/practicar/present-perfect?tipo=translation&nivel=medium");
   assert.match(topicPage.body, /10 preguntas/);

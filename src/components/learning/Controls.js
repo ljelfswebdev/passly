@@ -2,8 +2,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { request } from "@/lib/client";
+import SelectField from "@/components/ui/SelectField";
 import Icon from "../ui/Icon";
-export function Begin({ data, children = "Empezar", gold = false, small = false }) {
+export function Begin({ data, children = "Empezar", gold = false, small = false, label }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -23,6 +24,7 @@ export function Begin({ data, children = "Empezar", gold = false, small = false 
       <button
         type="button"
         disabled={busy}
+        aria-label={label}
         aria-busy={busy}
         className={"btn " + (gold ? "btn-tertiary" : "btn-primary") + (small ? " btn-small" : "")}
         onClick={begin}
@@ -61,46 +63,24 @@ export function SaveTopic({ id, initial }) {
     </div>
   );
 }
-export function Diagnostic({ profiles, initial, date }) {
-  const [route, choose] = useState(initial || "unknown"),
-    [examDate, change] = useState(date || "");
+export function Diagnostic({ profiles, initial, date, level, general, startTest }) {
+  const [route, choose] = useState(initial || "unknown");
+  const selected = profiles.find((profile) => profile.id === route);
   return (
-    <div className="panel grid gap-7">
-      <fieldset className="grid gap-3">
-        <legend className="h4 mb-4">¿Qué certificado te interesa?</legend>
-        {[
-          ...profiles,
-          {
-            id: "unknown",
-            title: "Aún no lo sé",
-            description: "Empieza con el diagnóstico general de inglés.",
-          },
-        ].map((r) => (
-          <label
-            key={r.id}
-            className="flex cursor-pointer items-center gap-4 rounded-xl border border-line p-4 transition hover:bg-background has-checked:border-secondary has-checked:bg-tint"
-          >
-            <input
-              type="radio"
-              name="route"
-              value={r.id}
-              checked={route === r.id}
-              onChange={() => choose(r.id)}
-            />
-            <span className="grid gap-1">
-              <strong>{r.title}</strong>
-              <span className="body-small text-muted">{r.description}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
-      <label className="field">
-        Fecha del examen de inglés (opcional)
-        <input type="date" value={examDate} onChange={(e) => change(e.target.value)} />
-      </label>
-      <Begin data={{ mode: "diagnostic", route, date: examDate }} gold>
-        Empezar test
+    <div className="panel grid gap-4">
+      <SelectField
+        label={level || "¿Qué certificado te interesa?"}
+        value={route}
+        onChange={choose}
+        choices={{
+          unknown: general,
+          ...Object.fromEntries(profiles.map((profile) => [profile.id, profile.short])),
+        }}
+      />
+      <Begin data={{ mode: "diagnostic", route, date }} gold>
+        {startTest}
       </Begin>
+      {selected && <p className="body-small text-muted">{selected.description}</p>}
     </div>
   );
 }

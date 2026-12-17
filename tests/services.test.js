@@ -1,7 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { deliver, mailProvider, mailReady, supportAvailable } from "../src/lib/mail.js";
+import {
+  deliver,
+  deliverContact,
+  mailProvider,
+  mailReady,
+  supportAvailable,
+} from "../src/lib/mail.js";
 import {
   cloudReady,
   getCover,
@@ -35,6 +41,9 @@ test("Resend test sender enables owner notifications only", () => {
   assert.equal(mailReady(sandbox), false);
   assert.equal(mailReady({ ...email, RESEND_FROM_EMAIL: "onboarding@resend.dev" }), false);
   assert.equal(mailReady(email), true);
+  const placeholder = { ...email, RESEND_FROM_EMAIL: "Passly <sender@your-domain.es>" };
+  assert.equal(mailReady(placeholder), false);
+  assert.equal(mailProvider(placeholder), null);
 });
 test("Resend request uses the configured sender with a private key, SMTP still available", async () => {
   assert.equal(mailProvider(email), "Resend");
@@ -67,6 +76,44 @@ test("Resend request uses the configured sender with a private key, SMTP still a
     { status: 502 },
   );
 });
+test("local contact opt-in only sends to the configured sandbox inbox on loopback", async () => {
+  const env = {
+    ...email,
+    ...cloud,
+    RESEND_FROM_EMAIL: "Passly <onboarding@resend.dev>",
+    NEXT_PUBLIC_SITE_URL: "http://localhost:3000",
+    FORM_NOTIFICATION_EMAIL: sample.to,
+    POLITEST_DISABLE_EXTERNAL: "1",
+    PASSLY_LOCAL_CONTACT: "1",
+  };
+  const blocked = () => assert.fail("Unexpected external request");
+  assert.equal(await deliver(sample, env, blocked), false);
+  assert.equal(cloudReady(env), false);
+  assert.equal(
+    await deliverContact({ ...sample, to: email.CONTACT_RECIPIENT_EMAIL }, env, blocked),
+    false,
+  );
+  for (const patch of [
+    { POLITEST_DEMO: "1" },
+    { PASSLY_LOCAL_CONTACT: "0" },
+    { NEXT_PUBLIC_SITE_URL: "https://example.test" },
+    { VERCEL_ENV: "preview" },
+    { RESEND_FROM_EMAIL: email.RESEND_FROM_EMAIL },
+    { RESEND_API_KEY: "", SMTP_URL: "smtp://example.test", SMTP_FROM: sample.to },
+  ]) {
+    assert.equal(await deliverContact(sample, { ...env, ...patch }, blocked), false);
+  }
+  let recipient;
+  assert.equal(
+    await deliverContact(sample, env, async (url, options) => {
+      recipient = JSON.parse(options.body).to;
+      return Response.json({ id: "sent" });
+    }),
+    true,
+  );
+  assert.deepEqual(recipient, [sample.to]);
+});
+
 test("demo and isolated QA never transmit mail or media", async () => {
   for (const key of ["POLITEST_DISABLE_EXTERNAL", "POLITEST_DEMO"]) {
     const cfg = { ...email, ...cloud, [key]: "1" };

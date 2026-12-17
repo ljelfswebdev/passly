@@ -1,7 +1,7 @@
 import { restoreContent } from "../src/lib/admin/backup.js";
 import { readFileSync } from "node:fs";
 import { cloudReady } from "../src/lib/admin/media.js";
-import { mailProvider } from "../src/lib/mail.js";
+import { mailProvider, mailReady } from "../src/lib/mail.js";
 import dotenv from "dotenv";
 import mongoose from "mongoose";
 import { databaseName, dbConnect, store } from "../src/lib/db.js";
@@ -32,6 +32,7 @@ async function run() {
     ]);
     console.log("Pagos", enabled ? "activados" : "desactivados");
     if (enabled && (!ready || !e.CRON_SECRET)) blockers.push("Revisar cobros y conciliación");
+    if (!mailReady()) blockers.push("Remitente de correo de producción");
     if (!(e.FORM_NOTIFICATION_EMAIL || e.CONTACT_RECIPIENT_EMAIL) || !mailProvider())
       blockers.push("Avisos al equipo");
     if (!e.NEXT_PUBLIC_SITE_URL?.startsWith("https://")) blockers.push("Origen HTTPS");

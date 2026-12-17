@@ -1,3 +1,4 @@
+import { examProgress } from "@/lib/learning/mocks";
 import SearchForm from "next/form";
 import { requestTime } from "@/lib/clock";
 import Link from "@/components/SiteLink";
@@ -161,7 +162,13 @@ export function Errors({ history, data, user, compact = false }) {
                 </Link>
               )}
             </div>
-            {sibling ? (
+            {["diagnostic", "review"].includes(
+              history.find((a) => a._id === item.attempt)?.mode,
+            ) ? (
+              <Begin small data={{ mode: "review", attempt: item.attempt, question: item.id }}>
+                Practicar de nuevo · 3
+              </Begin>
+            ) : sibling ? (
               <Begin small data={{ mode: "paper", slug: sibling.slug }}>
                 {data.settings.studio?.improve || sibling.title}
               </Begin>
@@ -298,9 +305,10 @@ export function Dashboard({ history, data, user, details = false, params }) {
 }
 export function History({ history, section, params, data, user }) {
   const mock = section === "simulacros";
+  const exams = examProgress(data, history);
   const rows = history.filter(
     (a) =>
-      (a.mode === "paper") === mock &&
+      (a.mode === "paper" && exams.parts.has(a.source)) === mock &&
       (!params.ruta || a.route === params.ruta) &&
       (!params.estado || !!a.submitted === (params.estado === "done")),
   );
@@ -309,6 +317,24 @@ export function History({ history, section, params, data, user }) {
   const url = (i) => sectionLink(section) + "?" + new URLSearchParams({ ...params, p: String(i) });
   return (
     <>
+      {mock &&
+        !params.estado &&
+        exams.partial
+          .filter((exam) => !params.ruta || exam.profile.id === params.ruta)
+          .map((exam) => (
+            <Link
+              key={exam.next.id}
+              className="panel flex flex-wrap justify-between gap-3 p-4 font-bold"
+              href={"/simulacros?ruta=" + exam.profile.id + "#" + exam.parts[0].id}
+            >
+              <span>
+                {exam.profile.short} · {exam.title}
+              </span>
+              <span>
+                {exam.completed}/{exam.parts.length} · {data.settings.listings.mocks.nextPaper}
+              </span>
+            </Link>
+          ))}
       <SearchForm
         action={sectionLink(section)}
         key={url(1)}
@@ -350,8 +376,9 @@ export function History({ history, section, params, data, user }) {
               </p>
               {a.submitted && (
                 <p className="body-small">
-                  <strong>{score(a.score)}</strong> · {Math.ceil((a.submitted - a.started) / 60000)}{" "}
-                  min · {a.score.blank} en blanco
+                  <strong>{score(a.score)}</strong> ·{" "}
+                  {a.mode !== "offline" && Math.ceil((a.submitted - a.started) / 60000) + " min · "}
+                  {a.score.blank} en blanco
                 </p>
               )}
             </div>

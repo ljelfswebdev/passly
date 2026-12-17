@@ -1,7 +1,7 @@
 import CookiePreferences from "@/components/CookiePreferences";
 import { publicMenus } from "@/lib/admin/structure";
 import { siteFields } from "@/lib/admin/site";
-import { TimerProvider } from "@/components/account/StudyTimer";
+import { TimerProvider, StudyDock } from "@/components/account/StudyTimer";
 import Header from "@/components/Header";
 import Link, { NavigationProvider } from "@/components/SiteLink";
 import { Brand } from "@/components/ui/Shared";
@@ -32,6 +32,7 @@ export default async function Site({ children }) {
           <main id="contenido" className="grow">
             {children}
           </main>
+          <StudyDock />
           <footer className="bg-night py-12 text-white">
             <div className="container">
               <div className="grid gap-8">

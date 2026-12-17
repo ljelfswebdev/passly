@@ -300,6 +300,30 @@ export async function authenticate(action, input, current) {
     return { next: "/mi-cuenta" };
   }
   const user = requireUser(current);
+  if (action === "study-plan") {
+    const { route, examDate = "" } = input;
+    const studyMinutes = Number(input.studyMinutes);
+    const { profiles } = await publicCatalogue();
+    if (
+      (route !== "unknown" && !profiles.some((p) => p.id === route)) ||
+      ![5, 15, 30].includes(studyMinutes) ||
+      typeof examDate !== "string" ||
+      (examDate &&
+        (!/^\d{4}-\d{2}-\d{2}$/.test(examDate) ||
+          !Number.isFinite(Date.parse(examDate)) ||
+          new Date(examDate).toISOString().slice(0, 10) !== examDate))
+    ) {
+      throw new RequestError("Revisa los datos del perfil.");
+    }
+    await update("users", user._id, (row) => ({
+      ...row,
+      route,
+      examDate,
+      studyMinutes,
+      planConfigured: true,
+    }));
+    return { ok: true };
+  }
   if (action === "password") {
     const { currentPassword, password } = input;
     if (

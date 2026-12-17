@@ -1,5 +1,6 @@
 "use client";
 import { juniorLabels } from "@/lib/learning/junior-labels";
+import { coachLabels, coachControls } from "@/lib/learning/coach-labels";
 import { studioLabels } from "@/lib/learning/studio-labels";
 import { teacherEnglishLabels } from "@/lib/classroom/teacher-labels";
 import { classroomLabels } from "@/lib/classroom/labels";
@@ -433,7 +434,11 @@ export default function SiteEditor({ initial, version, ready, listing, diagnosti
   const { lang, t } = useLanguage(),
     en = lang === "en",
     router = useRouter();
-  const [state, set] = useState(initial),
+  const [state, set] = useState(() =>
+      initial.studio
+        ? { ...initial, studio: { ...initial.studio, ...coachControls(initial.studio) } }
+        : initial,
+    ),
     [active, select] = useState(Object.keys(initial)[0]),
     [dirty, mark] = useState([]),
     [busy, wait] = useState(false),
@@ -501,7 +506,7 @@ export default function SiteEditor({ initial, version, ready, listing, diagnosti
             {Object.entries(
               {
                 juniors: juniorLabels,
-                studio: studioLabels,
+                studio: { ...studioLabels, ...coachLabels },
                 classroom: classroomLabels,
                 teacherEnglish: teacherEnglishLabels,
               }[active],

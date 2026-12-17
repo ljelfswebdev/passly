@@ -42,6 +42,9 @@ function PaperList({ parts, profile, user, recent, comingSoon }) {
 }
 
 export default function MockExams({ profiles, papers, history, user, copy, comingSoon }) {
+  const finished = new Set(
+    history.filter((a) => a.mode === "paper" && a.submitted).map((a) => a.source),
+  );
   const groups = Map.groupBy(mockExams(profiles, papers), (exam) => exam.profile);
   const recent = new Map();
   for (const attempt of history) {
@@ -91,7 +94,7 @@ export default function MockExams({ profiles, papers, history, user, copy, comin
                       </span>
                     </StudyLink>
                   );
-                const completed = parts.filter((paper) => recent.get(paper.id)?.submitted).length;
+                const completed = parts.filter((paper) => finished.has(paper.id)).length;
                 return (
                   <details
                     key={parts[0].id}
@@ -108,10 +111,7 @@ export default function MockExams({ profiles, papers, history, user, copy, comin
                       </span>
                       <span className="ml-auto flex gap-1" aria-hidden="true">
                         {parts.map((paper) => (
-                          <i
-                            key={paper.id}
-                            data-complete={recent.get(paper.id)?.submitted || undefined}
-                          />
+                          <i key={paper.id} data-complete={finished.has(paper.id) || undefined} />
                         ))}
                       </span>
                       <Icon name="down" size={19} />

@@ -6,7 +6,6 @@ const timerKey = "politest:study-timer";
 import { initialTimer, restoreTimer, remaining, setMinutes, time } from "@/lib/learning/timer";
 const TimerState = createContext(null);
 export function TimerProvider({ children }) {
-  const path = usePathname();
   const [t, set] = useState(initialTimer);
   useEffect(() => {
     try {
@@ -35,14 +34,16 @@ export function TimerProvider({ children }) {
   function reset(minutes, mode = t.mode) {
     update(setMinutes(t, minutes, mode));
   }
+  return <TimerState.Provider value={{ t, update, reset }}>{children}</TimerState.Provider>;
+}
+export function StudyDock() {
+  const path = usePathname();
   return (
-    <TimerState.Provider value={{ t, update, reset }}>
-      {children}
-      <TimerDock key={path} />
-    </TimerState.Provider>
+    <TimerDock key={path} inline={/^\/(diagnostico|intentos|resultados|clase)(\/|$)/.test(path)} />
   );
 }
-function TimerDock() {
+
+function TimerDock({ inline }) {
   const { t } = useContext(TimerState);
   const [open, show] = useState(false);
   const [mounted, mount] = useState(false);
@@ -70,7 +71,7 @@ function TimerDock() {
     };
   }, [open]);
   return (
-    <div ref={root} className="study-dock">
+    <div ref={root} className="study-dock" data-inline={inline || undefined}>
       <button
         ref={trigger}
         type="button"

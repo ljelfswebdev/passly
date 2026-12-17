@@ -8,6 +8,7 @@ import { studioLabels } from "../src/lib/learning/studio-labels.js";
 import { saveSite, siteDocument } from "../src/lib/admin/site.js";
 import { exportContent, restoreContent } from "../src/lib/admin/backup.js";
 import { needsPractice } from "../src/lib/classroom/reinforcement.js";
+import { coachLabels } from "../src/lib/learning/coach-labels.js";
 import { studyPlan, nextSeries } from "../src/lib/learning/study.js";
 
 const transformation = {
@@ -144,10 +145,12 @@ test("class review counts latest completed work once per student", () => {
 test("studio copy survives admin export and restore", async () => {
   globalThis.__politestTestAdapter = testStore({ posts: true });
   const actor = { _id: "test", role: "admin" };
-  const studio = Object.fromEntries(Object.keys(studioLabels).map((k) => [k, "Label " + k]));
+  const studio = Object.fromEntries(
+    Object.keys({ ...studioLabels, ...coachLabels }).map((k) => [k, "Label " + k]),
+  );
   const { v } = await siteDocument();
   await assert.rejects(
-    saveSite(actor, { version: v, changes: { studio: { ...studio, title: "<bad>" } } }),
+    saveSite(actor, { version: v, changes: { studio: { ...studio, readiness: "<bad>" } } }),
     { status: 422 },
   );
   await saveSite(actor, { version: v, changes: { studio } });

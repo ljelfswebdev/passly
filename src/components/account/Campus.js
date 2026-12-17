@@ -1,3 +1,7 @@
+import { examProgress } from "@/lib/learning/mocks";
+import Offline from "./Offline";
+import { coachControls } from "@/lib/learning/coach-labels";
+import Insights, { Setup } from "./Insights";
 import Daily from "./Daily";
 import { studyPlan } from "@/lib/learning/study";
 import { upcoming } from "@/lib/classroom/homework";
@@ -16,9 +20,13 @@ import { Planner } from "./Planner";
 export default async function Campus({ history, user, data }) {
   const now = requestTime();
   const week = studyWeek(history, user, now);
+  const plans =
+    data.settings.studio &&
+    Object.fromEntries(
+      [5, 15, 30].map((minutes) => [minutes, studyPlan(data, user, history, now, minutes)]),
+    );
   const plan = nextTask(history, data.lessons, user, data.settings);
-  const done = history.filter((a) => a.submitted);
-  const mocks = done.filter((a) => a.mode === "paper").length;
+  const exams = examProgress(data, history);
   const remain = user.examDate
     ? Math.round((Date.parse(user.examDate) - Date.parse(week.today)) / 86400000)
     : null;
@@ -91,20 +99,19 @@ export default async function Campus({ history, user, data }) {
           </Action>
         </div>
       </div>
+      {data.settings.studio && <Setup data={data} user={user} />}
       {data.settings.studio && (
         <Daily
           initial={user.studyMinutes || 15}
           copy={data.settings.studio}
           homework={await upcoming(user)}
-          plans={Object.fromEntries(
-            [5, 15, 30].map((minutes) => [minutes, studyPlan(data, user, history, now, minutes)]),
-          )}
+          plans={plans}
         />
       )}
       <nav className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4" aria-label="Accesos rápidos">
         {[
-          ["ejercicios", "pencil", "Ejercicios terminados", done.length - mocks],
-          ["simulacros", "paper", "Simulacros terminados", mocks],
+          ["ejercicios", "pencil", "Ejercicios terminados", exams.activities],
+          ["simulacros", "paper", "Simulacros terminados", exams.complete.length],
           ["errores", "repeat", "Errores pendientes", reviewQueue(history).length],
           ["guardados", "bookmark", "Temas guardados", user.bookmarks.length],
         ].map(([id, icon, title, n]) => (
@@ -124,6 +131,27 @@ export default async function Campus({ history, user, data }) {
           </Link>
         ))}
       </nav>
+      {data.settings.studio && (
+        <Insights
+          {...{ data, user, history, now, week, topics, exams }}
+          next={plans[user.studyMinutes || 15][0]}
+        />
+      )}
+      {data.settings.studio && (
+        <Offline
+          copy={coachControls(data.settings.studio)}
+          choices={Object.fromEntries(
+            data.lessons
+              .filter(
+                (t) =>
+                  t.access === "free" &&
+                  (!profile || t.routes.includes(profile.id)) &&
+                  t.formats?.includes("single"),
+              )
+              .map((t) => [t.id, t.title.en + " · " + (t.level || t.module)]),
+          )}
+        />
+      )}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-[1.25fr_1fr_.85fr]">
         <Planner week={week} goal={user.goal} />
         <div className="panel grid content-start gap-4 p-5 xl:p-6">

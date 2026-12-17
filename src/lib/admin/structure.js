@@ -1,5 +1,6 @@
 import { juniorLabels, libraryLabels } from "../learning/junior-labels.js";
 import { teacherEnglishLabels } from "../classroom/teacher-labels.js";
+import { coachLabels } from "../learning/coach-labels.js";
 import { studioLabels } from "../learning/studio-labels.js";
 import { classroomLabels, selectionLabels, planningLabels } from "../classroom/labels.js";
 import { RequestError } from "../request-error.js";
@@ -259,7 +260,8 @@ export function validateJuniors(input) {
   return record(input, keys.join(" "), "juniors", 450);
 }
 export function validateStudio(input) {
-  return record(input, Object.keys(studioLabels).join(" "), "studio", 450);
+  const controls = Object.keys(coachLabels).filter((key) => Object.hasOwn(input || {}, key));
+  return record(input, [...Object.keys(studioLabels), ...controls].join(" "), "studio", 450);
 }
 export function validateClassroom(value) {
   const current = Object.keys(selectionLabels).some((key) => Object.hasOwn(value || {}, key));

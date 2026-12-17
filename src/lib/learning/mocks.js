@@ -42,3 +42,22 @@ export function paperSkills(paper, profile) {
     return ["use-of-english"];
   return skills;
 }
+
+export function examProgress(data, history) {
+  const exams = mockExams(data.profiles, data.papers);
+  const parts = new Set(data.papers.filter((paper) => paper.mock).map((paper) => paper.id));
+  const submitted = history.filter((a) => a.submitted);
+  const finished = new Set(submitted.filter((a) => a.mode === "paper").map((a) => a.source));
+  const attempts = exams.map((exam) => ({
+    ...exam,
+    completed: exam.parts.filter((p) => finished.has(p.id)).length,
+    next: exam.parts.find((p) => !finished.has(p.id)),
+  }));
+  return {
+    parts,
+    finished,
+    activities: submitted.filter((a) => a.mode !== "paper" || !parts.has(a.source)).length,
+    complete: attempts.filter((exam) => !exam.next),
+    partial: attempts.filter((exam) => exam.completed && exam.next),
+  };
+}
