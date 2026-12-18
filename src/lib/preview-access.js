@@ -35,6 +35,9 @@ export async function validSiteAuthorization(authorization, expectedDigest) {
 }
 
 export function isServiceRequest(request) {
+  if (request.method === "GET" && request.nextUrl.pathname === "/api/marketing/daily") {
+    return /^Bearer \S+$/.test(request.headers.get("authorization") || "");
+  }
   if (request.method !== "POST") return false;
   // The exact route verifies its signature or bearer token before any DB mutation.
   return (

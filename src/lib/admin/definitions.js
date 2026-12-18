@@ -62,6 +62,7 @@ export const adminMenu = {
   informes: "Avisos",
   alumnos: "Alumnos",
   ingresos: "Alumnos e ingresos",
+  marketing: "Marketing",
   precios: "Precios",
   ajustes: "Ajustes",
   estilos: "Guía visual",

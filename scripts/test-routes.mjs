@@ -7,6 +7,7 @@ import { testData } from "../tests/fixtures.js";
 import { testStore } from "../tests/adapter.js";
 import next from "next";
 import fs from "node:fs";
+import sharp from "sharp";
 import assert from "node:assert/strict";
 import { formRevision } from "../src/lib/forms.js";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -36,12 +37,13 @@ const jar = new Map();
 const visual = process.argv.includes("--visual"),
   pages = {};
 let state = "Público";
-async function visit(url, data, method = data ? "POST" : "GET") {
+async function visit(url, data, method = data ? "POST" : "GET", range = "") {
   const chunks = [];
   const req = new IncomingMessage(new Socket());
   req.url = url;
   req.method = method;
   req.headers = {
+    ...(range ? { range } : {}),
     host: "localhost:3000",
     origin: "http://localhost:3000",
     "content-type": "application/json",
@@ -66,6 +68,18 @@ async function visit(url, data, method = data ? "POST" : "GET") {
     const [k, v] = header.split(";")[0].split("=");
     if (v) jar.set(k, v);
     else jar.delete(k);
+  }
+  if (res.getHeader("content-type") === "video/mp4") {
+    assert.equal(res.getHeader("cache-control"), "private, no-store");
+    assert.equal(res.getHeader("accept-ranges"), "bytes");
+    return { status: res.statusCode, body: Buffer.concat(chunks) };
+  }
+  if (res.getHeader("content-type") === "image/jpeg") {
+    assert.equal(res.getHeader("cache-control"), "private, no-store");
+    const bytes = Buffer.concat(chunks);
+    const { width, height, format } = await sharp(bytes).metadata();
+    assert.deepEqual([width, height, format], [1080, 1350, "jpeg"]);
+    return { status: res.statusCode, body: bytes };
   }
   const body = Buffer.concat(chunks).toString();
   console.log(method, url, res.statusCode, body.length);
@@ -110,6 +124,7 @@ async function visit(url, data, method = data ? "POST" : "GET") {
       ],
       "/blog": ["tema", "examen", "orden"],
       "/admin": [null],
+      "/admin/marketing": [null],
       "/admin/ingresos": [null, "period", "filter"],
       "/admin/login": [null],
       "/admin/paginas/portada": [null, null, null],
@@ -525,6 +540,11 @@ try {
     403,
   );
   assert.equal((await visit("/api/admin/payments", { enabled: true })).status, 403);
+  assert.equal(
+    (await visit("/api/admin/marketing", { action: "toggle", enabled: true })).status,
+    403,
+  );
+  assert.equal((await visit("/api/marketing/daily")).status, 403);
   assert.equal((await visit("/api/admin/prices", { amount: 199 })).status, 403);
   assert.equal((await visit("/api/admin/blog", { action: "publish" })).status, 403);
   assert.equal((await visit("/api/admin/export")).status, 403);
@@ -603,8 +623,83 @@ try {
   const signedIn = await visit("/admin/login");
   assert.ok([200, 307].includes(signedIn.status));
   assert.equal(signedIn.location, "/admin");
+  assert.equal(
+    (await visit("/api/admin/marketing", { action: "toggle", enabled: true, revision: 0 })).status,
+    409,
+  );
+  await api("admin/marketing", {
+    action: "lead",
+    name: "Synthetic Academy",
+    url: "https://centre.example",
+    stage: "research",
+    city: "Madrid",
+    version: 0,
+  });
+  const reel = await api("admin/marketing", {
+    action: "draft",
+    kind: "social",
+    design: "reel",
+    version: 0,
+    title: "Test",
+    card: "Test ___",
+    a: "Example A",
+    b: "Example B",
+    c: "Example C",
+    answer: "Example B",
+    explanation: "Explicación de prueba",
+    body: "Synthetic caption",
+  });
+  const videoUrl = "/api/marketing/reels/" + reel.id;
+  assert.equal((await visit(videoUrl + "?ticket=fake")).status, 404);
+  assert.equal((await visit(videoUrl + "?v=2")).status, 404);
+  assert.equal((await visit("/api/marketing/instagram/" + reel.id)).status, 404);
+  const video = await visit(videoUrl + "?v=1");
+  assert.equal(video.status, 200);
+  assert.ok(video.body.length < 4500000);
+  assert.equal(video.body.subarray(4, 8).toString(), "ftyp");
+  assert.ok(video.body.includes("avc1"));
+  assert.ok(video.body.indexOf("moov") < video.body.indexOf("mdat"));
+  const portion = await visit(videoUrl, null, "GET", "bytes=0-127");
+  assert.equal(portion.status, 206);
+  assert.deepEqual(portion.body, video.body.subarray(0, 128));
+  assert.equal((await visit(videoUrl, null, "GET", "bytes=9000000-")).status, 416);
+  switchSession(studentJar);
+  assert.equal((await visit(videoUrl)).status, 404);
+  switchSession(staffJar);
+  for (const design of ["quiz", "fix", "rocket", "robot", "moon", ""]) {
+    const { id } = await api("admin/marketing", {
+      action: "draft",
+      kind: "social",
+      design,
+      version: 0,
+      title: "Reto de prueba",
+      card: "Example ___",
+      a: "A",
+      b: "B",
+      c: "C",
+      answer: "B",
+      explanation: "Explicación de prueba",
+      body: "Pie de foto",
+    });
+    const url = "/api/marketing/instagram/" + id;
+    const front = await visit(url);
+    assert.equal(front.status, 200);
+    assert.ok(Buffer.isBuffer(front.body));
+    const back = await visit(url + "?slide=2");
+    assert.equal(back.status, design ? 200 : 404);
+    if (design) {
+      assert.ok(Buffer.isBuffer(back.body));
+      assert.ok(!front.body.equals(back.body));
+    }
+    assert.equal((await visit(url + "?slide=3")).status, 404);
+    switchSession(studentJar);
+    assert.equal((await visit(url)).status, 404);
+    assert.equal((await visit(url + "?slide=2")).status, 404);
+    switchSession(staffJar);
+  }
   for (const path of [
     "/admin",
+    "/admin/marketing",
     "/admin/blog",
     "/admin/blog/new",
     "/admin/blog/plan-ingles-a2-cuatro-semanas",
@@ -632,6 +727,14 @@ try {
     const view = await visit(path);
     assert.equal(view.status, 200);
     assert.ok(view.body.includes("Administration"));
+    if (path === "/admin/marketing") {
+      assert.match(view.body, /Marketing is off/);
+      assert.match(view.body, /All Spain/);
+      assert.match(view.body, /All levels/);
+      assert.match(view.body, /role="switch" aria-checked="false"/);
+      assert.match(view.body, /Sandbox/);
+      assert.doesNotMatch(view.body, /PASSLY_MARKETING_OPENAI_KEY|CRON_SECRET/);
+    }
     if (path === "/admin/precios") {
       assert.match(view.body, /Accept payments/);
       assert.match(view.body, /Price history/);

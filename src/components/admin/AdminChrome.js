@@ -7,6 +7,7 @@ import { Brand, Section, Tag } from "../ui/Shared";
 import { adminMenu, can } from "@/lib/admin/definitions";
 import { Form } from "../account/Forms";
 export function allowedMenu(user, key) {
+  if (key === "marketing") return can(user, "settings");
   if (key === "ingresos") return can(user, "billing");
   if (key === "alumnos") return can(user, "support") || can(user, "billing");
   if (key === "informes") return can(user, "support") || can(user, "review");
@@ -32,6 +33,7 @@ export default function AdminChrome({ base, section, user, children, title, lang
     informes: "flag",
     alumnos: "user",
     ingresos: "chart",
+    marketing: "star",
     precios: "card",
     ajustes: "building",
     estilos: "star",

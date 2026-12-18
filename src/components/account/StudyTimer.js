@@ -38,12 +38,10 @@ export function TimerProvider({ children }) {
 }
 export function StudyDock() {
   const path = usePathname();
-  return (
-    <TimerDock key={path} inline={/^\/(diagnostico|intentos|resultados|clase)(\/|$)/.test(path)} />
-  );
+  return <TimerDock key={path} />;
 }
 
-function TimerDock({ inline }) {
+function TimerDock() {
   const { t } = useContext(TimerState);
   const [open, show] = useState(false);
   const [mounted, mount] = useState(false);
@@ -71,7 +69,7 @@ function TimerDock({ inline }) {
     };
   }, [open]);
   return (
-    <div ref={root} className="study-dock" data-inline={inline || undefined}>
+    <div ref={root} className="study-dock">
       <button
         ref={trigger}
         type="button"

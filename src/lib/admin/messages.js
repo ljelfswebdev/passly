@@ -1,5 +1,31 @@
 // Only translate interface strings. Stored fields and editorial previews keep their own languages.
 const english = {
+  Activo: "Active",
+  "En pausa": "Paused",
+  "Instagram no está conectado.": "Instagram is disconnected.",
+  "Instagram no pudo preparar la imagen.": "Instagram could not prepare the image.",
+  "Instagram no pudo confirmar la publicación.": "Instagram could not confirm publication.",
+  "Error de marketing.": "Marketing error.",
+  "Revisa los datos de marketing.": "Check the marketing fields and limits.",
+  "Recarga el panel de marketing.": "Refresh the marketing dashboard.",
+  "Falta la conexión de producción.": "Production connections are missing.",
+  "Marketing en pausa.": "Marketing is paused.",
+  "IA en pausa o sin conectar.": "AI is paused or disconnected.",
+  "Presupuesto insuficiente para reservar esta solicitud.":
+    "Insufficient budget to reserve this request.",
+  "Límite semanal de artículos alcanzado.": "Weekly article limit reached.",
+  "Límite diario de centros alcanzado.": "Daily prospect limit reached.",
+  "El dominio del centro no puede cambiar.": "The organisation domain cannot change.",
+  "Añade el correo autorizado.": "Enter the authorised email address.",
+  "Actualiza el permiso al cambiar de dirección.":
+    "Update permission when changing the email address.",
+  "Falta el permiso de contacto.": "Contact permission required.",
+  "Falta un remitente de producción.": "A production sender is required.",
+  "Dirección bloqueada.": "This address is blocked.",
+  "Comprueba el envío en el proveedor.": "Check delivery with the provider.",
+  "Consumo sin confirmar.": "Usage could not be confirmed.",
+  "Respuesta incompleta de OpenAI.": "Incomplete response from OpenAI.",
+  "No se pudo completar la solicitud de marketing.": "The marketing request failed.",
   "Alumnos e ingresos": "Students and income",
   "Teacher · Profesor": "Teacher · Classroom access",
   "Acceso a Plus y a sus propias clases. Sin permisos de administración.":

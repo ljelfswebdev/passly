@@ -1,0 +1,31 @@
+# Upload application sources and public assets only.
+.env*
+.git/
+.github/
+.next/
+.ruff_cache/
+node_modules/
+coverage/
+db-exports/
+reports/
+generated_images/
+tmp/
+output/
+.politest*/
+Cambridge-private/
+Passly-Editorial/
+Passly-*.json
+Politest-Catalogue*.json
+grammar-bank*.json
+Main-before*.json
+Main-after*.json
+Cambridge-Catalogue*.json
+Juniors.json
+Exercises.csv
+Preview accounts.txt
+*.bson
+*.bson.gz
+*.tar.zst
+*.log
+*.zip
+.DS_Store

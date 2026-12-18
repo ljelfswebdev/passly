@@ -1,5 +1,8 @@
 import { isJunior } from "@/lib/learning/juniors";
 import IncomeReport from "@/components/admin/IncomeReport";
+import Marketing from "@/components/admin/marketing/Marketing";
+import { dashboard } from "@/lib/marketing/service";
+import { control } from "@/lib/marketing/control";
 import { euros } from "@/lib/billing/money";
 import Prices from "@/components/admin/Prices";
 import { priceList } from "@/lib/billing/prices";
@@ -159,6 +162,10 @@ async function Overview({ tr, base, items, doc, user }) {
     ["informes", tr("Avisos pendientes"), issues.length],
     ["alumnos", tr("Fallos de pago"), attention.length],
   ];
+  if (can(user, "settings")) {
+    const marketing = await control();
+    links.push(["marketing", "Marketing", marketing.enabled ? tr("Activo") : tr("En pausa")]);
+  }
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -474,6 +481,14 @@ async function Screen({ params, searchParams, lang }) {
     slug.length > 2
   )
     notFound();
+  if (section === "marketing") {
+    if (id) notFound();
+    return (
+      <AdminChrome lang={lang} base={base} section={section} user={{ role: user.role }}>
+        <Marketing base={base} data={await dashboard(user)} />
+      </AdminChrome>
+    );
+  }
   if (section === "ingresos") {
     if (id) notFound();
     return (

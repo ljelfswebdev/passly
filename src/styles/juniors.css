@@ -240,14 +240,6 @@
   }
 }
 
-/* Keep the study timer accessible below Juniors without covering the controls. */
-body:has([data-junior], .junior-world) .study-dock {
-  position: relative;
-  right: auto;
-  bottom: auto;
-  width: fit-content;
-  margin: 1rem 1rem 1rem auto;
-}
 [data-junior] .answer-feedback {
   font-size: 1.06rem;
 }
