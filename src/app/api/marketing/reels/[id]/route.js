@@ -1,6 +1,7 @@
 import { session } from "@/lib/auth";
 import { can } from "@/lib/admin/definitions";
 import { collection } from "@/lib/marketing/control";
+import { originalFile } from "@/lib/marketing/originals";
 import { shareable } from "@/lib/marketing/instagram";
 import { store } from "@/lib/db";
 import { renderReel } from "@/lib/marketing/reel-video";
@@ -38,7 +39,8 @@ export async function GET(request, { params }) {
   if (doc?.kind !== "social" || doc.design !== "reel") return missing();
   if (ticket && !shareable(doc, ticket, Date.now())) return missing();
   if (query.has("v") && query.get("v") !== String(doc.v)) return missing();
-  const bytes = await video(doc);
+  const bytes = doc.originals ? await originalFile(doc, 0) : await video(doc);
+  if (!bytes) return missing();
   const total = bytes.length;
   const range = request.headers.get("range");
   let start = 0;

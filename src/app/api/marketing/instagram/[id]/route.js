@@ -6,6 +6,7 @@ import sharp from "sharp";
 import { session } from "@/lib/auth";
 import { can } from "@/lib/admin/definitions";
 import { collection } from "@/lib/marketing/control";
+import { originalFile } from "@/lib/marketing/originals";
 import { shareable } from "@/lib/marketing/instagram";
 import { store } from "@/lib/db";
 
@@ -147,6 +148,12 @@ export async function GET(request, { params }) {
   )
     return missing();
   if (slide !== "1" && !(slide === "2" && doc.design)) return missing();
+  const respond = (jpeg) =>
+    new Response(jpeg, { headers: { ...headers, "Content-Type": "image/jpeg" } });
+  if (doc.originals) {
+    const file = await originalFile(doc, Number(slide) - 1);
+    return file ? respond(file) : missing();
+  }
   const size = { width: 1080, height: 1350 };
   const image = doc.design
     ? new ImageResponse(
@@ -160,5 +167,5 @@ export async function GET(request, { params }) {
   const jpeg = await sharp(Buffer.from(await image.arrayBuffer()))
     .jpeg({ quality: 92 })
     .toBuffer();
-  return new Response(jpeg, { headers: { ...headers, "Content-Type": "image/jpeg" } });
+  return respond(jpeg);
 }

@@ -214,7 +214,11 @@ function Draft({ doc, data, base, send, edit, reuse }) {
     <article className={panel}>
       <p className="body-small font-bold text-secondary">
         {doc.design === "reel" ? "Instagram Reel" : kinds(t)[doc.kind]} · {state[doc.state]} ·{" "}
-        {doc.source === "OpenAI" ? "OpenAI" : t("Manual", "Manual")}
+        {doc.originals
+          ? t("Original guardado", "Saved original")
+          : doc.source === "OpenAI"
+            ? "OpenAI"
+            : t("Manual", "Manual")}
         {doc.focus && " · " + doc.focus}
       </p>
       {doc.scheduled && (

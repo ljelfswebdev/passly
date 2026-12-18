@@ -10,7 +10,7 @@ import fs from "node:fs";
 import sharp from "sharp";
 import assert from "node:assert/strict";
 import { formRevision } from "../src/lib/forms.js";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 process.env.NODE_ENV = "production";
 process.env.RATE_LIMIT_STORE = "memory";
 process.env.AUTH_SECRET = randomBytes(40).toString("hex");
@@ -638,6 +638,17 @@ try {
     city: "Madrid",
     version: 0,
   });
+  async function attachOriginals(id, files) {
+    const originals = [];
+    for (const data of files) {
+      const digest = createHash("sha256").update(data).digest("hex");
+      await db.insertMissing("marketing_sandbox_originals", [{ _id: digest, data, v: 1 }]);
+      originals.push(digest);
+    }
+    const doc = await db.get("marketing_sandbox_drafts", id);
+    await db.save("marketing_sandbox_drafts", { ...doc, originals }, doc.v);
+    return originals;
+  }
   const reel = await api("admin/marketing", {
     action: "draft",
     kind: "social",
@@ -666,6 +677,10 @@ try {
   assert.equal(portion.status, 206);
   assert.deepEqual(portion.body, video.body.subarray(0, 128));
   assert.equal((await visit(videoUrl, null, "GET", "bytes=9000000-")).status, 416);
+  const archivedVideo = Buffer.concat([video.body, Buffer.from("test")]);
+  await attachOriginals(reel.id, [archivedVideo]);
+  assert.deepEqual((await visit(videoUrl + "?v=2")).body, archivedVideo);
+  assert.deepEqual((await visit(videoUrl, null, "GET", "bytes=-4")).body, Buffer.from("test"));
   switchSession(studentJar);
   assert.equal((await visit(videoUrl)).status, 404);
   switchSession(staffJar);
@@ -693,6 +708,13 @@ try {
     if (design) {
       assert.ok(Buffer.isBuffer(back.body));
       assert.ok(!front.body.equals(back.body));
+    }
+    if (design === "quiz") {
+      const [digest] = await attachOriginals(id, [back.body, front.body]);
+      assert.deepEqual((await visit(url)).body, back.body);
+      assert.deepEqual((await visit(url + "?slide=2")).body, front.body);
+      await db.save("marketing_sandbox_originals", { _id: digest, data: front.body }, 1);
+      assert.equal((await visit(url)).status, 404);
     }
     assert.equal((await visit(url + "?slide=3")).status, 404);
     switchSession(studentJar);

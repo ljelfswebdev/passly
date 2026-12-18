@@ -170,9 +170,23 @@ export async function runDaily(env = process.env, now = Date.now(), fetcher = fe
         result = await prepareReply(env, now, fetcher);
       } else if (kind === "email") {
         result = await followUp(env, now, fetcher);
+      } else if (kind === "social") {
+        const [prepared] = await store().list(
+          collection("drafts", env),
+          {
+            kind,
+            "scheduled.day": day,
+            state: { $in: ["draft", "approved", "posting", "posted", "uncertain"] },
+          },
+          "created",
+          1,
+          { _id: 1 },
+        );
+        result = prepared
+          ? { id: prepared._id, existing: true }
+          : await generate({ kind, brief: day }, env, now, fetcher, slot(current, now));
       } else {
-        const plan = kind === "social" ? slot(current, now) : null;
-        result = await generate({ kind, brief: day }, env, now, fetcher, plan);
+        result = await generate({ kind, brief: day }, env, now, fetcher);
       }
       row.tasks.push({ kind, ...result });
     } catch (error) {

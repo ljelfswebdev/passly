@@ -4,6 +4,7 @@ import { savePost } from "../blog/posts.js";
 import { slugify } from "../blog/shared.js";
 import { deliver } from "../mail.js";
 import { priceList } from "../billing/prices.js";
+import { sameArtwork } from "./originals.js";
 import { blogExam, scenes } from "./targeting.js";
 import {
   assertActive,
@@ -173,6 +174,10 @@ export async function saveDraft(input, env, now) {
     scheduled: old?.scheduled || (input.origin === "OpenAI" ? input.scheduled : null) || null,
   };
   if (draft.kind === "social") {
+    if (old?.originals && sameArtwork(old, draft)) {
+      draft.originals = old.originals;
+      if (old.body === draft.body) draft.summary = old.summary;
+    }
     check(
       (draft.body.match(/#[\p{L}\p{N}_]+/gu) || []).length <= 5,
       "Instagram admite hasta cinco hashtags.",

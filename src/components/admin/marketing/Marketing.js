@@ -143,32 +143,34 @@ function Schedule({ data, send, ai }) {
               <p key={task.kind} className="body-small">
                 {tasks[task.kind]} ·{" "}
                 {translate(task.error) ||
-                  (task.skipped
-                    ? t("Sin pendientes", "Nothing due")
-                    : task.kind === "insights"
-                      ? [
-                          task.refreshed + " " + t("publicaciones", "posts"),
-                          task.received + " " + t("comentarios", "comments"),
-                          task.failures + " " + t("errores", "errors"),
-                        ].join(" · ")
-                      : task.kind === "report"
+                  (task.existing
+                    ? t("Ya preparado para este día", "Already prepared for this day")
+                    : task.skipped
+                      ? t("Sin pendientes", "Nothing due")
+                      : task.kind === "insights"
                         ? [
-                            ...(task.added !== undefined
-                              ? [
-                                  task.added +
-                                    " " +
-                                    t("centros nuevos en 7 días", "new organisations in 7 days"),
-                                  task.prepared +
-                                    " " +
-                                    t("borradores en 7 días", "drafts in 7 days"),
-                                ]
-                              : []),
-                            euros(task.gross) + " " + t("este mes", "this month"),
-                            task.buyers + " " + t("compradores del mes", "payers this month"),
-                            task.won + " " + t("centros clientes", "won organisations"),
-                            task.due + " " + t("pendientes", "due"),
+                            task.refreshed + " " + t("publicaciones", "posts"),
+                            task.received + " " + t("comentarios", "comments"),
+                            task.failures + " " + t("errores", "errors"),
                           ].join(" · ")
-                        : (task.found ?? t("Borrador creado", "Draft saved")))}
+                        : task.kind === "report"
+                          ? [
+                              ...(task.added !== undefined
+                                ? [
+                                    task.added +
+                                      " " +
+                                      t("centros nuevos en 7 días", "new organisations in 7 days"),
+                                    task.prepared +
+                                      " " +
+                                      t("borradores en 7 días", "drafts in 7 days"),
+                                  ]
+                                : []),
+                              euros(task.gross) + " " + t("este mes", "this month"),
+                              task.buyers + " " + t("compradores del mes", "payers this month"),
+                              task.won + " " + t("centros clientes", "won organisations"),
+                              task.due + " " + t("pendientes", "due"),
+                            ].join(" · ")
+                          : (task.found ?? t("Borrador creado", "Draft saved")))}
               </p>
             ))}
           </div>

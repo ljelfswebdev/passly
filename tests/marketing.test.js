@@ -848,3 +848,41 @@ test("Instagram read sync, private replies, attribution and future briefs use on
   assert.equal(await visitLink(id, connected), false);
   await assert.rejects(syncInstagram(connected, now, api), fail(409));
 });
+
+test("a prefilled social date keeps its draft, does not reserve AI spend and still runs other tasks", async () => {
+  const db = setup();
+  const planned = now + 4 * day;
+  const docs = collection("drafts", env);
+  const scheduled = slot({}, planned);
+  const input = { ...challenge, kind: "social", design: "quiz", action: "draft", version: 0 };
+  const { id } = await call({ ...input, originals: ["untrusted"], scheduled });
+  const draft = await db.get(docs, id);
+  assert.equal(draft.originals, undefined);
+  assert.equal(draft.scheduled, null);
+  const originals = ["a".repeat(64), "b".repeat(64)];
+  await db.save(docs, { ...draft, originals, summary: "English", scheduled }, 1);
+  await call({ action: "preferences", ...(await control(env)), prospects: 0, articles: 0 });
+  await call({ action: "toggle", enabled: true, revision: 1 });
+  let calls = 0;
+  const run = await runDaily(env, planned, async () => {
+    calls++;
+    throw Error("Unexpected request");
+  });
+  assert.equal(run.state, "done");
+  const { tasks } = await db.get(collection("runs", env), scheduled.day);
+  assert.deepEqual(tasks[0], { kind: "social", id, existing: true });
+  assert.equal(tasks[1].kind, "report");
+  assert.equal(calls, 0);
+  assert.equal((await db.list(docs)).length, 1);
+  assert.equal((await db.get(docs, id)).state, "draft");
+  await call({ action: "approve", id, version: 2 });
+  assert.deepEqual((await db.get(docs, id)).originals, originals);
+  await call({ ...input, id, version: 3, body: "New caption" });
+  const edited = await db.get(docs, id);
+  assert.equal(edited.state, "draft");
+  assert.equal(edited.summary, "");
+  assert.deepEqual(edited.originals, originals);
+  assert.deepEqual(edited.scheduled, scheduled);
+  await call({ ...input, id, version: 4, title: "Changed quiz" });
+  assert.equal((await db.get(docs, id)).originals, undefined);
+});
