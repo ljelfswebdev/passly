@@ -9,6 +9,12 @@ const english = {
   "Revisa los datos de marketing.": "Check the marketing fields and limits.",
   "Recarga el panel de marketing.": "Refresh the marketing dashboard.",
   "Falta la conexión de producción.": "Production connections are missing.",
+  "Revisa el perfil público de Instagram.": "Enter a public Instagram profile URL.",
+  "Retira los datos personales de la consulta.":
+    "Remove personal information before drafting a reply.",
+  "Instagram no está en los dominios autorizados.":
+    "Allowed domains must include instagram.com for discovery.",
+  "Instagram no devolvió el número de seguidores.": "Instagram did not return a follower count.",
   "Marketing en pausa.": "Marketing is paused.",
   "IA en pausa o sin conectar.": "AI is paused or disconnected.",
   "Presupuesto insuficiente para reservar esta solicitud.":

@@ -2,6 +2,9 @@ import { authorize } from "../admin/catalogue.js";
 import { store } from "../db.js";
 import { priceList } from "../billing/prices.js";
 import { generate } from "./assistant.js";
+import { calendar, slot } from "./calendar.js";
+import { manageProfile, reviewGrowth } from "./growth.js";
+import { performance, syncInstagram } from "./insights.js";
 import { instagram } from "./instagram.js";
 import {
   assertActive,
@@ -15,12 +18,16 @@ import {
 } from "./control.js";
 import { canContact, results, review, saveDraft, saveLead, savePartner } from "./records.js";
 
-export function schedule(settings, now) {
+export function schedule(settings, now, connected = false) {
   const { day, weekday } = periods(now);
   const firstDay = day === periods(settings.started).day;
   if (settings.paused) return ["report"];
-  const work = [];
-  if (settings.prospects && (weekday === 1 || firstDay || (settings.expansion && weekday === 4)))
+  const work = ["social"];
+  if (settings.prospects && weekday === 2) work.push("profiles");
+  else if (
+    settings.prospects &&
+    (weekday === 1 || firstDay || (settings.expansion && weekday === 4))
+  )
     work.push("research");
   if (weekday === 1 || weekday === 4) work.push("email");
   if (
@@ -28,34 +35,42 @@ export function schedule(settings, now) {
     counters(settings, now).articles < settings.articles
   )
     work.push("article");
-  if (firstDay || weekday === 3 || (settings.expansion && weekday === 2)) work.push("social");
+  if (connected) work.push("insights", "engagement");
   if (weekday === 5) work.push("report");
   return work;
 }
 
 export async function dashboard(user, env = process.env, now = Date.now()) {
   authorize(user, "settings");
-  const [settings, leads, drafts, runs, stats, pricing] = await Promise.all([
-    control(env),
-    store().list(collection("leads", env), {}, "updated", 0),
-    store().list(
-      collection("drafts", env),
-      {
-        state: {
-          $in: ["draft", "approved", "sending", "uncertain", "blog", "sent", "posting", "posted"],
+  const [settings, leads, drafts, runs, stats, pricing, profiles, comments, growth] =
+    await Promise.all([
+      control(env),
+      store().list(collection("leads", env), {}, "updated", 0),
+      store().list(
+        collection("drafts", env),
+        {
+          state: {
+            $in: ["draft", "approved", "sending", "uncertain", "blog", "sent", "posting", "posted"],
+          },
         },
-      },
-      "updated",
-      0,
-      { ticket: 0, expires: 0 },
-    ),
-    store().list(collection("runs", env), {}, "created", 14),
-    results(env, now),
-    priceList(),
-  ]);
+        "updated",
+        0,
+        { ticket: 0, expires: 0 },
+      ),
+      store().list(collection("runs", env), {}, "created", 14),
+      results(env, now),
+      priceList(),
+      store().list(collection("profiles", env), {}, "updated", 250),
+      store().list(collection("comments", env), { closed: false }, "updated", 75),
+      performance(env),
+    ]);
   const { actor, holds, ...config } = settings;
   return {
     config,
+    profiles,
+    comments,
+    growth,
+    week: calendar(settings, now),
     leads,
     drafts,
     runs,
@@ -100,6 +115,26 @@ async function followUp(env, now, fetcher) {
   return { skipped: true };
 }
 
+// Never forward raw inbound comments automatically. Only a recognised intent
+// or a single answer choice is sent with the exercise, at most once a day.
+async function prepareReply(env, now, fetcher) {
+  const pending = await store().list(collection("comments", env), { closed: false }, "updated", 75);
+  for (const row of pending) {
+    if (!row.post || row.body) continue;
+    const question = row.question.trim().toLowerCase();
+    let brief;
+    if (/^[abc][.!]?$/i.test(question))
+      brief =
+        "La respuesta elegida es " + question[0].toUpperCase() + ". Explica la opción correcta.";
+    else if (/^(¿)?(por qué|por que|why)\??$/i.test(question))
+      brief = "Explica el motivo de la respuesta correcta.";
+    else if (/^(¿)?(es gratis|is it free)\??$/i.test(question))
+      brief = "Pregunta si se puede practicar gratis. No prometas acceso completo.";
+    if (brief) return generate({ kind: "reply", comment: row._id, brief }, env, now, fetcher);
+  }
+  return { skipped: true };
+}
+
 export async function runDaily(env = process.env, now = Date.now(), fetcher = fetch) {
   if (!connections(env).live) return { state: "off" };
   const settings = await control(env);
@@ -108,7 +143,7 @@ export async function runDaily(env = process.env, now = Date.now(), fetcher = fe
   const day = periods(now).day;
   const row = { _id: day, created: now, state: "running", tasks: [], v: 1 };
   if (!(await store().insertMissing(runs, [row]))) return { state: "duplicate" };
-  for (const kind of schedule(settings, now)) {
+  for (const kind of schedule(settings, now, connections(env).instagram)) {
     const current = await control(env);
     if (!current.enabled) break;
     if (kind !== "report" && current.paused) continue;
@@ -129,10 +164,15 @@ export async function runDaily(env = process.env, now = Date.now(), fetcher = fe
           won: leads.filter((l) => l.stage === "won").length,
           due: leads.filter((l) => l.next && l.next <= day && canContact(l)).length,
         };
+      } else if (kind === "insights") {
+        result = await syncInstagram(env, now, fetcher);
+      } else if (kind === "engagement") {
+        result = await prepareReply(env, now, fetcher);
       } else if (kind === "email") {
         result = await followUp(env, now, fetcher);
       } else {
-        result = await generate({ kind, brief: day }, env, now, fetcher);
+        const plan = kind === "social" ? slot(current, now) : null;
+        result = await generate({ kind, brief: day }, env, now, fetcher, plan);
       }
       row.tasks.push({ kind, ...result });
     } catch (error) {
@@ -142,7 +182,7 @@ export async function runDaily(env = process.env, now = Date.now(), fetcher = fe
       });
     }
   }
-  row.state = row.tasks.some((t) => t.error) ? "attention" : "done";
+  row.state = row.tasks.some((t) => t.error || t.failures) ? "attention" : "done";
   await store().save(runs, row, 1);
   return { state: row.state };
 }
@@ -155,6 +195,12 @@ export async function command(user, input, env = process.env, now = Date.now()) 
     case "pause":
       await configure(user, input, env, now);
       return { ok: true };
+    case "profile":
+      return manageProfile(input, env, now);
+    case "reviewGrowth":
+      return reviewGrowth(input, env, now);
+    case "syncInstagram":
+      return syncInstagram(env, now);
     case "lead":
       return saveLead(input, env, now);
     case "partner":

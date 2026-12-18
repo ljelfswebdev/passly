@@ -151,7 +151,8 @@ export function assertActive(settings, env, ai = false) {
 // A lost response or process crash keeps its reservation until the period expires.
 export async function reserve(kind, env, now) {
   const token = randomUUID();
-  const cost = kind === "research" ? 330000 : 20000;
+  const search = kind === "research" || kind === "profiles";
+  const cost = search ? 330000 : 20000;
   const saved = await update("settings", id(env), (current) => {
     assertActive(current, env, true);
     const usage = counters(current, now);
@@ -165,8 +166,8 @@ export async function reserve(kind, env, now) {
       check(usage.articles < current.articles, "Límite semanal de artículos alcanzado.", 409);
       usage.articles++;
     }
-    if (kind === "research") {
-      count = current.prospects - usage.prospects;
+    if (search) {
+      count = Math.min(kind === "profiles" ? 3 : 10, current.prospects - usage.prospects);
       check(count > 0, "Límite diario de centros alcanzado.", 409);
       usage.prospects += count;
     }
@@ -175,7 +176,8 @@ export async function reserve(kind, env, now) {
     const holds = (current.holds || []).filter((h) => h.month === usage.month);
     const positions = { ...current.positions };
     const position = positions[kind] ?? 0;
-    if (["article", "social", "research"].includes(kind)) positions[kind] = position + 1;
+    if (["article", "social", "research", "profiles"].includes(kind))
+      positions[kind] = position + 1;
     holds.push({ token, cost, count, day: usage.day, month: usage.month, kind, position });
     return { ...current, usage, holds, positions };
   });

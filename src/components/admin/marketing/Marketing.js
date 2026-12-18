@@ -6,6 +6,7 @@ import { request } from "@/lib/client";
 import { euros } from "@/lib/billing/money";
 import { useLanguage } from "../../ui/Language";
 import { Label } from "../../ui/Shared";
+import Growth, { WeeklyPlan } from "./Growth";
 import Pipeline from "./Pipeline";
 import Studio from "./Studio";
 import { Preferences, Referrals } from "./Settings";
@@ -29,18 +30,11 @@ function Schedule({ data, send, ai }) {
   const tasks = {
     ...kinds(t),
     report: t("Informe semanal", "Weekly report"),
+    profiles: t("Perfiles de Instagram", "Instagram profiles"),
+    insights: t("Estadísticas", "Insights"),
+    engagement: t("Respuestas", "Replies"),
     research: t("Nuevos centros", "New organisations"),
   };
-  const days = [
-    [t("Lunes", "Monday"), [config.prospects && tasks.research, tasks.email]],
-    [t("Martes", "Tuesday"), [config.expansion && tasks.social]],
-    [t("Miércoles", "Wednesday"), [config.articles && tasks.article, tasks.social]],
-    [
-      t("Jueves", "Thursday"),
-      [config.expansion && config.prospects && tasks.research, tasks.email],
-    ],
-    [t("Viernes", "Friday"), [config.articles > 1 && tasks.article, tasks.report]],
-  ];
   const labels = stages(t);
   const due = data.leads.filter(
     (l) => l.next && l.next <= today && !["closed", "blocked", "won"].includes(l.stage),
@@ -49,22 +43,7 @@ function Schedule({ data, send, ai }) {
     <>
       <div className={grid}>
         <div className={panel}>
-          <h2 className="h4">{t("Esta semana", "This week")}</h2>
-          <p className="body-small text-muted">
-            {t(
-              "07:00 UTC · Instagram alterna carruseles y reels con cinco hashtags. Al activar, se prepara un borrador y se inicia la búsqueda si está habilitada.",
-              "07:00 UTC · Instagram alternates carousels and Reels with five hashtags. Launch prepares a draft and runs research if enabled.",
-            )}
-          </p>
-          {days.map(([day, items]) => (
-            <div
-              key={day}
-              className="flex flex-wrap justify-between gap-1 border-t border-line pt-2 text-sm"
-            >
-              <strong>{day}</strong>
-              <span className="text-muted">{items.filter(Boolean).join(" · ") || "—"}</span>
-            </div>
-          ))}
+          <WeeklyPlan data={data} />
           <p className="body-small">
             {t(
               "Solo se prepara un correo de seguimiento por turno con permiso y fecha vencida. Si pausas la IA, solo se preparan informes.",
@@ -166,22 +145,30 @@ function Schedule({ data, send, ai }) {
                 {translate(task.error) ||
                   (task.skipped
                     ? t("Sin pendientes", "Nothing due")
-                    : task.kind === "report"
+                    : task.kind === "insights"
                       ? [
-                          ...(task.added !== undefined
-                            ? [
-                                task.added +
-                                  " " +
-                                  t("centros nuevos en 7 días", "new organisations in 7 days"),
-                                task.prepared + " " + t("borradores en 7 días", "drafts in 7 days"),
-                              ]
-                            : []),
-                          euros(task.gross) + " " + t("este mes", "this month"),
-                          task.buyers + " " + t("compradores del mes", "payers this month"),
-                          task.won + " " + t("centros clientes", "won organisations"),
-                          task.due + " " + t("pendientes", "due"),
+                          task.refreshed + " " + t("publicaciones", "posts"),
+                          task.received + " " + t("comentarios", "comments"),
+                          task.failures + " " + t("errores", "errors"),
                         ].join(" · ")
-                      : (task.found ?? t("Borrador creado", "Draft saved")))}
+                      : task.kind === "report"
+                        ? [
+                            ...(task.added !== undefined
+                              ? [
+                                  task.added +
+                                    " " +
+                                    t("centros nuevos en 7 días", "new organisations in 7 days"),
+                                  task.prepared +
+                                    " " +
+                                    t("borradores en 7 días", "drafts in 7 days"),
+                                ]
+                              : []),
+                            euros(task.gross) + " " + t("este mes", "this month"),
+                            task.buyers + " " + t("compradores del mes", "payers this month"),
+                            task.won + " " + t("centros clientes", "won organisations"),
+                            task.due + " " + t("pendientes", "due"),
+                          ].join(" · ")
+                        : (task.found ?? t("Borrador creado", "Draft saved")))}
               </p>
             ))}
           </div>
@@ -217,6 +204,7 @@ export default function Marketing({ base, data }) {
   const ai = config.enabled && !config.paused && ready.ai;
   const tabs = {
     overview: t("Resumen", "Overview"),
+    growth: t("Crecimiento en Instagram", "Instagram Growth"),
     leads: t("Centros", "Organisations"),
     drafts: t("Campañas", "Campaigns"),
     assistant: t("Asistente IA", "AI assistant"),
@@ -284,9 +272,21 @@ export default function Marketing({ base, data }) {
               "Marketing is on. Check today’s run in automation history.",
             );
         }
+        if (result.refreshed !== undefined) {
+          message = result.failures
+            ? t(
+                "Actualización parcial. Revisa los permisos de Instagram.",
+                "Partial refresh. Check Instagram permissions.",
+              )
+            : t("Estadísticas actualizadas.", "Insights refreshed.");
+        }
         if (result.found !== undefined)
           message =
-            t("Nuevos centros con fuente", "New sourced organisations") + " · " + result.found;
+            (body.kind === "profiles"
+              ? t("Perfiles con fuente", "Sourced profiles")
+              : t("Nuevos centros con fuente", "New sourced organisations")) +
+            " · " +
+            result.found;
         if (body.action === "generate" && result.id) {
           setTab("drafts");
           message = t("Borrador preparado para revisar.", "Draft ready for review.");
@@ -418,6 +418,7 @@ export default function Marketing({ base, data }) {
         )}
         <fieldset disabled={busy} className="grid min-w-0 gap-5">
           {tab === "overview" && <Schedule {...props} />}
+          {tab === "growth" && <Growth {...props} campaigns={() => show("drafts")} />}
           {tab === "leads" && <Pipeline {...props} />}
           {tab === "drafts" && <Studio {...props} />}
           {tab === "settings" && <Preferences {...props} />}

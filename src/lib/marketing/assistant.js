@@ -13,6 +13,9 @@ import {
 import { canContact, kinds, leadKey, record, saveDraft, website } from "./records.js";
 import { target, scenes, socialDesign } from "./targeting.js";
 
+import { collectProfiles, growthContext, saveGrowthCopy } from "./growth.js";
+import { performance } from "./insights.js";
+
 const model = "gpt-5.4-mini-2026-03-17";
 const instructions = [
   "Ayudas al equipo de Passly, una plataforma independiente de preparación de inglés en España.",
@@ -33,6 +36,15 @@ const tasks = {
     "Redacta una invitación breve y profesional a una demostración de 12 minutos para un centro que solicitó información. Muestra cómo asignar una tarea y revisar los errores del grupo. Usa title como asunto de hasta 100 caracteres. Firma como equipo de Passly. Sin campos por rellenar.",
   assistant:
     "Give a short, practical answer in English. Include any requested customer copy in Spanish and explain its meaning in English.",
+  profiles: [
+    "Busca perfiles públicos profesionales de Instagram en España de academias de inglés, docentes adultos o creadores educativos. Alterna ciudades y prioriza priorityRegions. Omite particulares, menores, nombres personales y perfiles de excludeHandles.",
+    "Solo perfiles citados directamente en los resultados web, nunca infieras un usuario. Hasta limit filas sin encabezado. Separa los campos por |.",
+    "Cada fila contiene URL de perfil https://www.instagram.com/usuario/ | municipio | categoría academy, teacher o creator | motivo breve en inglés | propuesta de colaboración en español para crear un quiz compartido, máximo 55 palabras | resumen en inglés de la propuesta. Sin @, enlaces adicionales, ofertas de pago ni datos de contacto.",
+  ].join(" "),
+  pitch:
+    "Propón a este profesional de la enseñanza una colaboración voluntaria para cocrear un reto de inglés en Instagram. En body escribe en español de España hasta 70 palabras. Sin pagos, promesas ni nombres. En summary resume la propuesta en inglés.",
+  reply:
+    "Prepara una respuesta breve en español de España a la consulta de un adulto en Instagram. Usa el ejercicio si está disponible. No inventes políticas ni precios. Sin datos personales, sin peticiones de datos ni enlaces. En body hasta 65 palabras. En summary explica en inglés tanto la pregunta como la respuesta.",
   research:
     "Busca academias, colegios y centros de idiomas del área indicada en España. Usa una búsqueda en páginas oficiales de los centros. Diversifica municipios y niveles, incluidos Juniors. Prioriza las regiones indicadas sin excluir el resto del área. Excluye los dominios ya conocidos. Devuelve solo centros con fuente verificable, hasta limit filas, sin cabecera. Formato por fila: nombre | URL completa de la fuente | municipio | niveles y oferta resumidos en inglés. Omite correos, teléfonos y datos personales.",
 };
@@ -52,7 +64,7 @@ function challenge(design) {
 }
 
 function payload(kind, context, settings) {
-  const search = kind === "research";
+  const search = kind === "research" || kind === "profiles";
   const request = {
     model,
     store: false,
@@ -62,13 +74,17 @@ function payload(kind, context, settings) {
     input: JSON.stringify(context),
   };
   if (kind === "social") {
+    if (context.schedule)
+      request.instructions +=
+        " Respeta el tema y el examen del calendario. Usa la ciudad como inspiración local sin excluir al resto de España. Si hay una referencia de alto rendimiento, adapta su enfoque sin copiar el reto ni cambiar de nivel.";
     request.instructions +=
       context.design === "reel"
         ? " Es un reel animado con cinco segundos para elegir. En body invita a ver el final sin revelar la respuesta ni pedir que deslicen. Usa un solo hueco ___ en card. Hasta 100 caracteres en explanation. El título no debe mencionar otra duración."
         : " Es un carrusel. Invita a deslizar e incluye la solución razonada al final del pie.";
   }
-  if (kinds.includes(kind)) {
-    const fields = ["summary", "title", "body"];
+  const message = kind === "pitch" || kind === "reply";
+  if (kinds.includes(kind) || message) {
+    const fields = message ? ["summary", "body"] : ["summary", "title", "body"];
     if (kind === "social") {
       fields.push("card", "answer", "explanation");
       if (context.design === "quiz" || context.design === "reel") fields.push("a", "b", "c");
@@ -207,13 +223,32 @@ function caption(draft, focus) {
   return copy + "\n\n" + tags.join(" ");
 }
 
-export async function generate(input, env, now, fetcher = fetch) {
+export async function generate(input, env, now, fetcher = fetch, scheduled = null) {
   const kind = input.kind;
-  check([...kinds, "assistant", "research"].includes(kind) && Object.hasOwn(tasks, kind));
+  check(typeof kind === "string" && Object.hasOwn(tasks, kind));
   const settings = await control(env);
   assertActive(settings, env, true);
   const context = { brief: line(input.brief, 450) };
-  if (kind === "email") {
+  const search = kind === "research" || kind === "profiles";
+  let message;
+  if (kind === "pitch" || kind === "reply") {
+    message = await growthContext(input, env);
+    Object.assign(context, message.context);
+    delete context.brief;
+  } else if (kind === "profiles") {
+    check(
+      !settings.domains ||
+        settings.domains
+          .split(",")
+          .some((domain) => ["instagram.com", "www.instagram.com"].includes(domain)),
+      "Instagram no está en los dominios autorizados.",
+      409,
+    );
+    const existing = await store().list(collection("profiles", env), {}, "updated", 25, {
+      handle: 1,
+    });
+    context.excludeHandles = existing.map((entry) => entry.handle);
+  } else if (kind === "email") {
     const lead = await record("leads", input.lead, env);
     check(canContact(lead), "Falta el permiso de contacto.", 409);
     context.centre = lead.name;
@@ -254,10 +289,16 @@ export async function generate(input, env, now, fetcher = fetch) {
   let found = 0;
   try {
     assertActive(await control(env), env, true);
-    const audience = target(settings, kind, hold.position);
-    if (kind === "research") context.limit = hold.count;
+    const audience = target(settings, kind, hold.position, scheduled?.focus);
+    if (search) context.limit = hold.count;
+    if (scheduled) {
+      context.schedule = { topic: scheduled.es, city: scheduled.city, region: scheduled.region };
+      const { best } = await performance(env);
+      if (best) context.referenciaDeAltoRendimiento = best;
+    }
     if (kind === "social")
-      context.design = input.design === "reel" ? "reel" : socialDesign(hold.position);
+      context.design =
+        scheduled?.design || (input.design === "reel" ? "reel" : socialDesign(hold.position));
     const body = payload(kind, { ...context, ...audience }, settings);
     amount = hold.cost;
     const response = await fetcher("https://api.openai.com/v1/responses", {
@@ -276,22 +317,28 @@ export async function generate(input, env, now, fetcher = fetch) {
       throw new RequestError("OpenAI · HTTP " + response.status, 502);
     }
     const data = await response.json();
-    const decoded = decode(data, kind === "research");
+    const decoded = decode(data, search);
     amount = decoded.amount;
     check(data.status === "completed" && decoded.answer, "Respuesta incompleta de OpenAI.", 502);
     assertActive(await control(env), env, true);
+    if (kind === "profiles") {
+      found = await collectProfiles(decoded.answer, decoded.sources, env, now, hold.count);
+      return { found };
+    }
     if (kind === "research") {
       found = await discover(decoded.answer, decoded.sources, settings, hold.count, env, now);
       return { found };
     }
     if (kind === "assistant") return { answer: decoded.answer };
     const draft = JSON.parse(decoded.answer);
+    if (message) return await saveGrowthCopy(message, draft, env, now);
     return await saveDraft(
       {
         title: draft.title,
         body: kind === "social" ? caption(draft, audience.focus) : draft.body,
         summary: line(draft.summary, 1000, true),
         design: context.design,
+        scheduled,
         card: draft.card,
         answer: draft.answer,
         explanation: draft.explanation,

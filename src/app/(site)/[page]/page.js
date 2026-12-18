@@ -77,6 +77,9 @@ export default async function Page({ params, searchParams }) {
           copy={copy}
           next={safeNext(query.next)}
           token={query.token}
+          instagram={
+            page === "registro" && typeof query.ig === "string" ? query.ig.slice(0, 36) : undefined
+          }
           resetDone={query.restablecida === "1"}
           mailReady={mailReady()}
         />

@@ -92,7 +92,10 @@ export function Preferences({ data, send }) {
           maxLength={120}
         />
         <Field
-          label={t("Centros al día · máximo 10", "Daily prospects · maximum 10")}
+          label={t(
+            "Centros y perfiles al día · máximo 10",
+            "Daily organisations and profiles · maximum 10",
+          )}
           name="prospects"
           type="number"
           min="0"
@@ -124,8 +127,8 @@ export function Preferences({ data, send }) {
       <label className="flex items-start gap-2">
         <input name="expansion" type="checkbox" defaultChecked={c.expansion} />
         {t(
-          "Añadir una búsqueda los jueves y un borrador social los martes dentro del mismo presupuesto.",
-          "Add Thursday research and a Tuesday social draft within the same budget.",
+          "Añadir una búsqueda de centros los jueves dentro del mismo presupuesto.",
+          "Add Thursday organisation research within the same budget.",
         )}
       </label>
       <Field

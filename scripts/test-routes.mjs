@@ -545,6 +545,9 @@ try {
     403,
   );
   assert.equal((await visit("/api/marketing/daily")).status, 403);
+  const profileLink = await visit("/ig/bio");
+  assert.equal(profileLink.status, 302);
+  assert.equal(profileLink.location, "/registro");
   assert.equal((await visit("/api/admin/prices", { amount: 199 })).status, 403);
   assert.equal((await visit("/api/admin/blog", { action: "publish" })).status, 403);
   assert.equal((await visit("/api/admin/export")).status, 403);
@@ -729,6 +732,9 @@ try {
     assert.ok(view.body.includes("Administration"));
     if (path === "/admin/marketing") {
       assert.match(view.body, /Marketing is off/);
+      assert.match(view.body, /Instagram Growth/);
+      assert.match(view.body, /Sunday/);
+      assert.match(view.body, /Saturday/);
       assert.match(view.body, /All Spain/);
       assert.match(view.body, /All levels/);
       assert.match(view.body, /role="switch" aria-checked="false"/);

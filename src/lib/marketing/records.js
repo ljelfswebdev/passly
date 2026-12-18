@@ -170,6 +170,7 @@ export async function saveDraft(input, env, now) {
     source: old?.source || input.origin || "manual",
     focus: old?.focus || (input.origin === "OpenAI" ? line(input.focus, 120) : ""),
     ...(input.kind === "social" ? socialFields(input, old) : {}),
+    scheduled: old?.scheduled || (input.origin === "OpenAI" ? input.scheduled : null) || null,
   };
   if (draft.kind === "social") {
     check(

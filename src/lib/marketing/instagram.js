@@ -5,7 +5,7 @@ import { record } from "./records.js";
 
 const graph = "https://graph.instagram.com/v27.0";
 
-async function meta(path, env, fetcher, deadline, body = undefined) {
+export async function meta(path, env, fetcher, deadline, body = undefined) {
   const remaining = deadline - Date.now();
   check(remaining > 0, "Instagram tardó demasiado en responder.", 502);
   const res = await fetcher(graph + "/" + path, {

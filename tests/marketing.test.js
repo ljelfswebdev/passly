@@ -13,6 +13,10 @@ import {
 } from "../src/lib/marketing/control.js";
 import { generate } from "../src/lib/marketing/assistant.js";
 import { exams, target } from "../src/lib/marketing/targeting.js";
+import { slot, calendar } from "../src/lib/marketing/calendar.js";
+import { visitLink, registration } from "../src/lib/marketing/attribution.js";
+import { profileHandle } from "../src/lib/marketing/growth.js";
+import { syncInstagram, performance } from "../src/lib/marketing/insights.js";
 import { instagram, shareable } from "../src/lib/marketing/instagram.js";
 import { review } from "../src/lib/marketing/records.js";
 import { publicPosts } from "../src/lib/blog/posts.js";
@@ -161,7 +165,7 @@ test("one scheduled run per day with verified web sources, no personal data and 
   assert.deepEqual(run.map((r) => r.state).sort(), ["done", "duplicate"]);
   const view = await dashboard(admin, env, now);
   assert.equal(view.drafts[0].state, "draft");
-  assert.equal(view.drafts[0].kind, "email");
+  assert.ok(view.drafts.some((doc) => doc.kind === "email"));
   assert.equal(view.usage.prospects, 1);
   assert.equal(view.usage.spent, 13600);
   assert.equal(view.drafts.find((d) => d.kind === "social").summary, "Private summary");
@@ -169,17 +173,23 @@ test("one scheduled run per day with verified web sources, no personal data and 
   assert.equal(view.leads.find((l) => l.source === "web").permission, "");
   assert.equal(view.leads.find((l) => l.source === "web").city, "Bilbao");
   assert.equal(requests, 3);
-  assert.deepEqual(schedule(view.config, now + 2 * day), ["article", "social"]);
+  assert.deepEqual(schedule(view.config, now + 2 * day), ["social", "article"]);
   assert.deepEqual(schedule({ ...view.config, expansion: true }, now + 3 * day), [
+    "social",
     "research",
     "email",
   ]);
   await runDaily(env, now + 3 * day, mock);
-  assert.equal(requests, 3);
+  assert.equal(requests, 4);
   await runDaily(env, now + 4 * day, mock);
-  assert.equal((await db.list(collection("drafts", env))).length, 3);
+  assert.equal((await db.list(collection("drafts", env))).length, 5);
   assert.deepEqual(await db.list("posts"), []);
-  assert.equal((await dashboard(admin, env, now + 4 * day)).runs[0].tasks[1].gross, 0);
+  assert.equal(
+    (await dashboard(admin, env, now + 4 * day)).runs[0].tasks.find(
+      (task) => task.kind === "report",
+    ).gross,
+    0,
+  );
 });
 
 test("failed responses do not disclose provider details and unknown usage keeps its reservation", async () => {
@@ -629,4 +639,212 @@ test("an Instagram Reel needs approval and explicit confirmation before sharing 
   const posted = await db.get(collection("drafts", env), id);
   assert.equal(posted.state, "posted");
   assert.equal(shareable(posted, ticket, now), false);
+});
+
+test("Madrid calendar drives seven daily drafts, all levels, all regions and both time changes", async () => {
+  setup();
+  await launch();
+  const settings = await control(env);
+  const slots = Array.from({ length: 21 }, (_, i) => slot(settings, now + i * day));
+  assert.deepEqual(new Set(slots.map((s) => s.focus)), new Set(exams));
+  assert.equal(new Set(slots.map((s) => s.region)).size, 19);
+  assert.deepEqual(calendar(settings, now), slots.slice(0, 7));
+  assert.deepEqual(
+    slots.slice(0, 7).map((s) => s.design),
+    ["quiz", slots[1].design, "reel", "fix", "quiz", "reel", "quiz"],
+  );
+  assert.match(slots[1].design, /^(moon|robot|rocket)$/);
+  assert.equal(slots[0].focus, "B1 Preliminary");
+  assert.equal(slots[2].focus, "B2 First");
+  assert.equal(slots[4].focus, "C1 Advanced");
+  assert.equal(slots[5].focus, "A2 Key");
+  for (const date of ["2027-03-28", "2027-10-31"]) {
+    const week = calendar(settings, Date.parse(date + "T02:00:00Z"));
+    assert.equal(week[6].day, date);
+    assert.equal(new Set(week.map((s) => s.day)).size, 7);
+  }
+  const copy = [];
+  for (let i = 0; i < 7; i++) {
+    const run = await runDaily(env, now + i * day, async (url, opts) => {
+      assert.equal(url, "https://api.openai.com/v1/responses");
+      const payload = JSON.parse(opts.body);
+      const request = JSON.parse(payload.input);
+      if (request.schedule) copy.push(request);
+      if (payload.tools) {
+        return response("Academia | https://centre.example/ | Madrid | English", [
+          { type: "web_search_call", action: { sources: [{ url: "https://centre.example/" }] } },
+        ]);
+      }
+      return response(JSON.stringify(challenge));
+    });
+    assert.equal(run.state, "done", JSON.stringify(run.tasks));
+  }
+  assert.equal(copy.length, 7);
+  const view = await dashboard(admin, env, now + 6 * day);
+  const drafts = view.drafts.filter((doc) => doc.kind === "social");
+  assert.equal(drafts.length, 7);
+  for (const [index, request] of copy.entries()) {
+    const item = slots[index];
+    assert.equal(request.design, item.design);
+    assert.equal(request.focus, item.focus);
+    assert.equal(request.schedule.city, item.city);
+    const doc = drafts.find((d) => d.scheduled.day === item.day);
+    assert.equal(doc.state, "draft");
+    assert.equal(doc.summary, challenge.summary);
+    assert.equal(doc.body.match(/#/g).length, 5);
+  }
+});
+
+test("discovery keeps only cited profile links and collaboration approval unlocks no delivery", async () => {
+  const db = setup();
+  const link = "https://www.instagram.com/test_teacher.granada/";
+  assert.equal(profileHandle(link), "test_teacher.granada");
+  for (const invalid of [
+    "https://instagram.com/p/test/",
+    "https://instagram.com.evil.test/bad",
+    "https://instagram.com/explore/",
+    "http://instagram.com/fake/",
+  ])
+    assert.equal(profileHandle(invalid), "");
+  await assert.rejects(generate({ kind: "profiles" }, env, now), fail(409));
+  await launch();
+  const fetcher = async (url, opts) => {
+    const input = JSON.parse(JSON.parse(opts.body).input);
+    assert.equal(input.limit, 3);
+    assert.ok(input.priorityRegions);
+    const line = " | Granada | teacher | Local teacher | Idea de colaboración | Quiz proposal";
+    return response(link + line + "\nhttps://instagram.com/other/" + line, [
+      { type: "web_search_call", action: { sources: [{ url: link }] } },
+    ]);
+  };
+  const discovered = await generate({ kind: "profiles" }, env, now, fetcher);
+  assert.equal(discovered.found, 1);
+  assert.equal((await generate({ kind: "profiles" }, env, now, fetcher)).found, 0);
+  const [item] = await db.list(collection("profiles", env));
+  assert.equal(item.url, link);
+  assert.equal(item.approved, false);
+  assert.equal((await control(env)).usage.prospects, 1);
+  const command = {
+    action: "reviewGrowth",
+    id: item._id,
+    group: "profiles",
+    decision: "approve",
+    version: 1,
+  };
+  await call(command);
+  await assert.rejects(call(command), fail(409));
+  await call({ ...command, decision: "edit", body: "Texto nuevo", version: 2 });
+  const saved = await db.get(collection("profiles", env), item._id);
+  assert.equal(saved.approved, false);
+  assert.equal(saved.summary, "");
+  await call({ action: "profile", id: item._id, version: 3, stage: "followed" });
+  await assert.rejects(call({ ...command, group: "drafts" }), fail(422));
+  await assert.rejects(
+    call({ action: "send", id: item._id, confirmed: true, version: 1 }),
+    fail(404),
+  );
+  assert.equal((await db.list(collection("leads", env))).length, 0);
+});
+
+test("Instagram read sync, private replies, attribution and future briefs use only reviewed media and aggregate results", async () => {
+  const db = setup();
+  const connected = {
+    ...env,
+    AUTH_SECRET: "x".repeat(44),
+    PASSLY_INSTAGRAM_USER_ID: "12345",
+    PASSLY_INSTAGRAM_TOKEN: "fixture",
+    NEXT_PUBLIC_SITE_URL: "https://example.test",
+  };
+  await assert.rejects(syncInstagram(connected, now), fail(409));
+  assert.equal(await visitLink("bio", connected), false);
+  await launch();
+  const id = "54f56cc7-8556-4e4b-8143-13ab88033afe";
+  await db.save(collection("drafts", connected), {
+    _id: id,
+    ...challenge,
+    kind: "social",
+    design: "quiz",
+    focus: "B1 Preliminary",
+    state: "posted",
+    publishedId: "56789",
+    updated: now,
+    created: now,
+  });
+  const person = "registration-owner";
+  await visitLink(id, connected);
+  await visitLink(id, connected);
+  await registration(id, person, connected);
+  await registration("bio", person, connected);
+  for (const n of [1, 2])
+    await db.save("receipts", {
+      _id: String(n),
+      amount: 500,
+      live: true,
+      currency: "eur",
+      owner: person,
+      created: now,
+    });
+  const requests = [];
+  let followers = 71;
+  const api = async (url, opts) => {
+    if (url.startsWith("https://api.openai.com/")) {
+      const input = JSON.parse(JSON.parse(opts.body).input);
+      assert.doesNotMatch(opts.body, /private@|555444333|registration-owner|fixture/);
+      requests.push(input);
+      return response(JSON.stringify(challenge));
+    }
+    assert.equal(opts.method, "GET");
+    assert.equal(new URL(url).host, "graph.instagram.com");
+    if (url.includes("followers_count")) return Response.json({ followers_count: followers });
+    if (url.includes("/comments?"))
+      return Response.json({
+        data: [
+          { id: "12", text: "B" },
+          { id: "13", text: "private@example.test 555444333" },
+          { id: "14", text: "B", from: { id: "12345" } },
+        ],
+      });
+    assert.match(url, /56789\/insights/);
+    return Response.json({
+      data: ["views", "reach", "saved", "shares"].map((name, i) => ({
+        name,
+        values: [{ value: [320, 120, 7, 5][i] }],
+      })),
+    });
+  };
+  const synced = await syncInstagram(connected, now, api);
+  assert.deepEqual(synced, { refreshed: 1, received: 2, failures: 0 });
+  followers = 74;
+  const run = await runDaily(connected, now + 6 * day, api);
+  assert.equal(run.state, "done", JSON.stringify(run.tasks));
+  assert.equal(requests[0].referenciaDeAltoRendimiento.title, challenge.title);
+  assert.equal(requests[1].exercise.answer, "one");
+  const view = await dashboard(admin, connected, now + 6 * day);
+  assert.equal(view.comments.length, 2);
+  assert.ok(view.comments.find((item) => item._id === "12").body);
+  assert.doesNotMatch(JSON.stringify(view.comments), /private@|555444333/);
+  assert.equal(view.growth.change, 3);
+  assert.equal(view.growth.followers, 74);
+  assert.equal(view.growth.ranked[0].rate, 0.1);
+  assert.equal(view.growth.ranked[0].hits, 2);
+  assert.equal(view.growth.ranked[0].buyers, 1);
+  assert.equal(view.growth.ranked[0].signups, 1);
+  assert.doesNotMatch(JSON.stringify(view.growth), /registration-owner|private@/);
+  await call({
+    action: "reviewGrowth",
+    group: "comments",
+    decision: "close",
+    id: "12",
+    version: 2,
+  });
+  await syncInstagram(connected, now + 6 * day, api);
+  assert.equal((await dashboard(admin, connected, now)).comments.length, 1);
+  assert.equal((await performance(connected)).best.focus, "B1 Preliminary");
+  await assert.rejects(
+    generate({ kind: "reply", brief: "private@example.test" }, connected, now, api),
+    fail(422),
+  );
+  await call({ action: "toggle", enabled: false, revision: 1 });
+  assert.equal(await visitLink(id, connected), false);
+  await assert.rejects(syncInstagram(connected, now, api), fail(409));
 });

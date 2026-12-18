@@ -1,3 +1,4 @@
+import { registration } from "./marketing/attribution.js";
 import { siteDocument } from "./admin/site.js";
 import { cleanMemberships, studentName, assertNoClassRecords } from "./classroom/identity.js";
 import { mail, mailReady } from "./mail.js";
@@ -244,6 +245,7 @@ export async function authenticate(action, input, current) {
       },
     );
     await login(u, input.claim === "yes");
+    if (input.instagram) await registration(input.instagram, u._id).catch(() => undefined);
     await sendLink(u, "verify").catch(() => false);
     return { next };
   }

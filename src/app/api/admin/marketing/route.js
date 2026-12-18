@@ -2,7 +2,7 @@ import { endpoint } from "@/lib/api";
 import { after } from "next/server";
 import { command, runDaily } from "@/lib/marketing/service";
 
-export const maxDuration = 120;
+export const maxDuration = 200;
 export const POST = endpoint(
   async ({ user, body }) => {
     const result = await command(user, body);

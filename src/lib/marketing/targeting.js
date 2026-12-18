@@ -34,18 +34,18 @@ const regions = [
   ["Extremadura", "Cantabria", "La Rioja", "Melilla"],
 ];
 
-export function target(settings, kind, position = 0) {
+export function target(settings, kind, position = 0, plannedFocus = "") {
   const context = {
     country: "España",
     area: settings.city || "Toda España",
     exams: settings.focus ? [settings.focus] : exams,
   };
-  if (kind === "research" && !settings.city) {
+  if ((kind === "research" || kind === "profiles") && !settings.city) {
     context.priorityRegions = regions[position % regions.length];
   }
   if (kind === "article" || kind === "social") {
     const offset = kind === "social" ? 3 : 0;
-    const focus = settings.focus || exams[(position + offset) % exams.length];
+    const focus = settings.focus || plannedFocus || exams[(position + offset) % exams.length];
     context.focus = focus;
     context.audience = Object.values(juniorLevels).includes(focus)
       ? "Familias y docentes de inglés infantil"

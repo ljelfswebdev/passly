@@ -2,7 +2,7 @@ import { constantMatch } from "@/lib/auth";
 import { json } from "@/lib/api";
 import { runDaily } from "@/lib/marketing/service";
 
-export const maxDuration = 120;
+export const maxDuration = 200;
 export const dynamic = "force-dynamic";
 
 export async function GET(request) {

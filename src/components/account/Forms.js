@@ -158,7 +158,16 @@ export function ChangePassword({ email }) {
   );
 }
 
-export function Access({ action, next, token, staff = false, mailReady, copy, resetDone = false }) {
+export function Access({
+  action,
+  next,
+  token,
+  instagram = undefined,
+  staff = false,
+  mailReady,
+  copy,
+  resetDone = false,
+}) {
   const { t } = useLanguage();
   const signIn = action === "login",
     register = action === "register";
@@ -187,7 +196,7 @@ export function Access({ action, next, token, staff = false, mailReady, copy, re
         <Form
           path={"auth/" + action}
           label={staff ? t("Iniciar sesión") : copy.button}
-          data={{ next, token, staff, teacher: register && next === "/profesores" }}
+          data={{ next, token, instagram, staff, teacher: register && next === "/profesores" }}
           variant="gold"
         >
           {register && (

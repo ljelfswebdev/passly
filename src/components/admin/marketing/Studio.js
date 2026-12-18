@@ -217,6 +217,11 @@ function Draft({ doc, data, base, send, edit, reuse }) {
         {doc.source === "OpenAI" ? "OpenAI" : t("Manual", "Manual")}
         {doc.focus && " · " + doc.focus}
       </p>
+      {doc.scheduled && (
+        <p className="body-small">
+          {doc.scheduled.day} · {t(doc.scheduled.es, doc.scheduled.en)} · {doc.scheduled.city}
+        </p>
+      )}
       <h3 className="h5 wrap-anywhere">{doc.title}</h3>
       {doc.summary && (
         <div lang="en" className="grid gap-1 rounded-xl bg-tint p-4">
