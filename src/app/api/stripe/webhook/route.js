@@ -1,11 +1,16 @@
+import { securityAlert } from "@/lib/security-alerts";
+import { readLimitedText, RequestError } from "@/lib/request-security";
 import { json } from "@/lib/api";
 import { billingEvent, stripeClient } from "@/lib/billing/stripe";
 export async function POST(request) {
   const sig = request.headers.get("stripe-signature");
-  if (!sig || Number(request.headers.get("content-length")) > 1000000)
-    return json({ ok: false }, 400);
-  const raw = await request.text();
-  if (Buffer.byteLength(raw) > 1000000) return json({ ok: false }, 413);
+  if (!sig) return json({ ok: false }, 400);
+  let raw;
+  try {
+    raw = await readLimitedText(request, 1000000);
+  } catch (error) {
+    return json({ ok: false }, error instanceof RequestError ? error.status : 400);
+  }
   let stripe, event;
   try {
     stripe = await stripeClient();
@@ -17,6 +22,8 @@ export async function POST(request) {
     await billingEvent(event, stripe);
     return json({ ok: true });
   } catch {
+    console.error("Passly · stripe_event_failed");
+    await securityAlert("stripe.webhook");
     return json({ ok: false }, 503);
   }
 }

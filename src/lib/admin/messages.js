@@ -1,5 +1,12 @@
 // Only translate interface strings. Stored fields and editorial previews keep their own languages.
 const english = {
+  "Elige una contraseña menos común que no hayas usado antes.":
+    "Choose a less common password you have never used before.",
+  Cancelar: "Cancel",
+  "Confirma tu contraseña para continuar.": "Confirm your password to continue.",
+  "Cerrar todas las sesiones": "Sign out of all devices",
+  "Este dispositivo": "This device",
+  "Sesiones activas": "Active sessions",
   Activo: "Active",
   "En pausa": "Paused",
   "Instagram no está conectado.": "Instagram is disconnected.",
@@ -98,7 +105,7 @@ const english = {
   "He olvidado mi contraseña": "Forgot your password?",
   "Cambiar contraseña": "Change password",
   "Contraseña actual": "Current password",
-  "Nueva contraseña (mínimo 10 caracteres)": "New password (at least 10 characters)",
+  "Nueva contraseña (mínimo 15 caracteres)": "New password (at least 15 characters)",
   "Confirma la nueva contraseña": "Confirm new password",
   "Al cambiarla, se cerrará la sesión en tus otros dispositivos.":
     "Changing your password signs you out on your other devices.",
@@ -107,8 +114,8 @@ const english = {
   "Las contraseñas nuevas no coinciden.": "The new passwords do not match.",
   "Elige una contraseña distinta de la actual.":
     "Choose a different password from your current one.",
-  "Escribe una contraseña de 10 a 72 caracteres.":
-    "Enter a password with at least 10 characters and no more than 72 bytes.",
+  "Escribe una contraseña de 15 a 128 caracteres.":
+    "Enter a password with at least 15 characters and no more than 128 characters.",
   "Contraseña actualizada. Se han cerrado las demás sesiones.":
     "Password updated. You have been signed out on your other devices.",
   "Contraseña actualizada. Inicia sesión con tu nueva contraseña.":

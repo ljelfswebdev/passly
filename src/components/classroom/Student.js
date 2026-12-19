@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { request } from "@/lib/client";
+import { clearPrivateState, request } from "@/lib/client";
 import Link from "@/components/SiteLink";
 import Icon from "../ui/Icon";
 
@@ -154,7 +154,10 @@ export function StudentAction({ code, assignment, task, retry = false, children 
         retry,
       });
       if (result.id) router.push("/clase/" + code + "/" + result.id);
-      else window.location.replace("/clase");
+      else {
+        clearPrivateState();
+        window.location.replace("/clase");
+      }
     } catch (e) {
       setError(e.message);
       setBusy(false);

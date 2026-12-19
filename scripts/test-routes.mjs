@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import { formRevision } from "../src/lib/forms.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 process.env.NODE_ENV = "production";
+process.env.CRON_SECRET = randomBytes(32).toString("hex");
 process.env.RATE_LIMIT_STORE = "memory";
 process.env.AUTH_SECRET = randomBytes(40).toString("hex");
 process.env.MONGODB_URI = "";
@@ -34,6 +35,7 @@ const app = next({ dev: false, dir: process.cwd(), hostname: "localhost", port: 
 await app.prepare();
 const handle = app.getRequestHandler();
 const jar = new Map();
+const nonces = new Set();
 const visual = process.argv.includes("--visual"),
   pages = {};
 let state = "Público";
@@ -96,6 +98,14 @@ async function visit(url, data, method = data ? "POST" : "GET", range = "") {
   if (body.includes("NEXT_HTTP_ERROR_FALLBACK;404") && url === "/blog/qa-temp")
     return { status: res.statusCode, body };
   if (!url.startsWith("/api/") && res.statusCode === 200 && body.includes("<html")) {
+    const policy = res.getHeader("content-security-policy") || "";
+    const nonce = policy.match(/script-src 'self' 'nonce-([^']+)'/)?.[1];
+    assert.ok(nonce && !nonces.has(nonce), "Missing or reused CSP nonce on " + url);
+    nonces.add(nonce);
+    for (const [tag] of body.matchAll(/<script\b[^>]*>/gi)) {
+      if (tag.includes("application/ld+json") || tag.includes(" src=")) continue;
+      assert.ok(tag.includes('nonce="' + nonce + '"'), "Missing inline script nonce on " + url);
+    }
     assert.equal(body.match(/<h1[ >]/g)?.length, 1, url);
     assert.equal(
       body.match(/<section[ >]/g)?.length || 0,
@@ -261,9 +271,30 @@ try {
   if (snapshot.fields.pricing.comingSoon)
     assert.ok(openPricing.body.includes(snapshot.fields.pricing.comingSoon));
   assert.doesNotMatch(openPricing.body, /billing\/checkout/);
-  assert.match(openPricing.body, /3,99 €/);
+  assert.match(openPricing.body, /5,99 €/);
+  if (snapshot.fields.pricing.termLabel) {
+    assert.match(openPricing.body, /14,99 €/);
+    assert.match(openPricing.body, /49,99 €/);
+    if (snapshot.fields.pricing.bestValue) {
+      const markup = openPricing.body.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+      const expected = 1 + Number(!!snapshot.fields.juniors) + Number(!!snapshot.fields.classroom);
+      assert.equal(markup.split(snapshot.fields.pricing.bestValue).length - 1, expected);
+    }
+    if (snapshot.fields.pricing.savingsLabel) {
+      for (const value of ["2,98 €", "16,6 %", "5,00 €", "21,89 €", "30,5 %", "4,17 €"]) {
+        assert.ok(openPricing.body.includes(value), value);
+      }
+    }
+    if (snapshot.fields.juniors) {
+      assert.match(openPricing.body, /9,99 €/);
+      assert.match(openPricing.body, /34,99 €/);
+    }
+    if (snapshot.fields.classroom) assert.match(openPricing.body, /119,99 €/);
+  }
+  assert.equal(openPricing.body.match(/<table\b/g)?.length, snapshot.fields.juniors ? 2 : 1);
+  if (snapshot.fields.classroom) assert.match(openPricing.body, /12,99 €/);
   if (snapshot.fields.juniors) {
-    assert.match(openPricing.body, /2,99 €/);
+    assert.match(openPricing.body, /3,99 €/);
     for (const profile of ["starters", "movers", "flyers"]) {
       const query = "?ruta=cambridge-" + profile;
       const hub = await visit("/juniors" + query);
@@ -414,6 +445,20 @@ try {
     claim: "yes",
     password: original,
   });
+  const disclosure = await visit("/.well-known/security.txt");
+  assert.equal(disclosure.status, 200);
+  assert.match(disclosure.body, /^Contact: https?:.*\/contacto\nExpires: /);
+  const listSessions = await api("auth/sessions", {});
+  assert.equal(listSessions.devices.length, 1);
+  assert.equal(listSessions.devices[0].current, true);
+  assert.deepEqual(Object.keys(listSessions.devices[0]).sort(), [
+    "created",
+    "current",
+    "expires",
+    "id",
+  ]);
+  assert.equal((await visit("/api/billing/reconcile")).status, 403);
+  assert.equal((await visit("/api/billing/reconcile", {})).status, 403);
   const firstSession = jar.get("politest_session");
   await api("auth/login", { email, password: original });
   const previousSession = jar.get("politest_session");
@@ -607,6 +652,16 @@ try {
   u = await db.save("users", { ...u, role: "admin" }, u.v);
   assert.equal((await visit("/api/auth/login", { ...details, password: "wrong" })).status, 401);
   assert.equal((await api("auth/login", details)).next, "/admin");
+  const [staffSession] = (await db.list("sessions", { owner: u._id })).filter(
+    (row) => row.version === u.version,
+  );
+  await db.save("sessions", { ...staffSession, created: Date.now() - 11 * 60000 }, staffSession.v);
+  assert.equal((await visit("/api/admin/backup")).status, 428);
+  assert.equal((await visit("/api/admin/confirm", {})).status, 428);
+  assert.equal((await visit("/api/auth/reauth", { password: "incorrect" })).status, 403);
+  await api("auth/reauth", { password });
+  assert.equal(await db.get("sessions", staffSession._id), null);
+  await api("admin/confirm", {});
   const staffJar = new Map(jar);
   jar.clear();
   await api("auth/register", {
@@ -768,7 +823,9 @@ try {
       assert.match(view.body, /Price history/);
       assert.match(view.body, /Monthly prices/);
       for (const plan of ["juniors", "plus", "teacher"]) {
-        assert.ok(view.body.includes('name="' + plan + '"'));
+        for (const prefix of ["", "quarterly-", "annual-"]) {
+          assert.ok(view.body.includes('name="' + prefix + plan + '"'));
+        }
       }
       assert.match(view.body, /Discount codes/);
       assert.match(view.body, /role="switch"/);
@@ -825,7 +882,7 @@ try {
   }
   const restored = await api("admin/prices", {
     kind: "plans",
-    prices: { juniors: 299, plus: 399, teacher: 899 },
+    prices: { juniors: 399, plus: 599, teacher: 1299 },
     version: update.version,
   });
   await api("admin/prices", {
@@ -870,7 +927,7 @@ try {
   assert.match(benefit.body, /Plus de cortesía/);
   assert.doesNotMatch(
     benefit.body,
-    /Periodo pagado|Acceso hasta el|2,99|tierChange|billing\/checkout/,
+    /Periodo pagado|Acceso hasta el|5,99|tierChange|billing\/checkout/,
   );
   assert.doesNotMatch((await visit("/precios")).body, /billing\/checkout/);
   assert.match((await visit("/practicar")).body, /Solo temas Plus/);
@@ -969,7 +1026,7 @@ try {
     assert.equal((await visit("/api/classes/language", { language: "en" })).status, 403);
     const [teacher] = await db.list("users", { email: "teacher@example.test" });
     assert.equal((await visit("/api/classes/create", { name: "Test" })).status, 403);
-    assert.ok((await visit("/precios")).body.includes("8,99"));
+    assert.ok((await visit("/precios")).body.includes("12,99"));
     switchSession(staffJar);
     await api("admin/tier", { id: teacher._id, tier: "teacher", version: teacher.v });
     switchSession(teacherJar);
@@ -1135,7 +1192,10 @@ try {
   const memberPage = await visit("/?qa-temp=member");
   assert.match(memberPage.body, /Sample member banner/);
   assert.doesNotMatch(memberPage.body, /Sample guest banner/);
-  await api("auth/logout", {});
+  await api("auth/logout-all", {});
+  switchSession(staffJar);
+  assert.equal((await visit("/api/progress")).status, 401);
+  jar.clear();
   const guestPage = await visit("/?qa-temp=guest");
   assert.match(guestPage.body, /Sample guest banner/);
   assert.doesNotMatch(guestPage.body, /Sample member banner/);

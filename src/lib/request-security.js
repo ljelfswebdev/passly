@@ -8,20 +8,16 @@ export const JSON_LIMITS = Object.freeze({
 
 import { RequestError } from "./request-error.js";
 export { RequestError };
-export async function readLimitedJson(request, maxBytes = JSON_LIMITS.admin) {
+export async function readLimitedText(request, maxBytes) {
   const declared = Number(request.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > maxBytes) {
     throw new RequestError("La solicitud supera el límite de tamaño.", 413);
-  }
-  const contentType = request.headers.get("content-type") || "";
-  if (contentType && !/^application\/(?:[\w.+-]*\+)?json\b/i.test(contentType)) {
-    throw new RequestError("Envía la solicitud en formato JSON.", 415);
   }
   let raw = "";
   try {
     if (!request.body) throw new Error("Falta el contenido de la solicitud");
     const reader = request.body.getReader();
-    const decoder = new TextDecoder();
+    const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
     let received = 0;
     while (true) {
       const { done, value: chunk } = await reader.read();
@@ -38,9 +34,22 @@ export async function readLimitedJson(request, maxBytes = JSON_LIMITS.admin) {
     if (error instanceof RequestError) throw error;
     throw new RequestError("El formato JSON no es válido.", 400);
   }
+  return raw;
+}
+
+export async function readLimitedJson(request, maxBytes = JSON_LIMITS.admin) {
+  const contentType = request.headers.get("content-type") || "";
+  if (!/^application\/(?:[\w.+-]*\+)?json(?:\s*;|$)/i.test(contentType)) {
+    throw new RequestError("Envía la solicitud en formato JSON.", 415);
+  }
+  const raw = await readLimitedText(request, maxBytes);
   let value;
   try {
-    value = JSON.parse(raw);
+    value = JSON.parse(raw, (key, item) => {
+      if (key.startsWith("$") || ["__proto__", "constructor", "prototype"].includes(key))
+        throw new Error("Invalid key");
+      return item;
+    });
   } catch {
     throw new RequestError("El formato JSON no es válido.", 400);
   }
@@ -67,6 +76,11 @@ export function assertTrustedMutation(request) {
   } catch {
     throw new RequestError("El origen de la solicitud no es válido.", 403);
   }
+  if (
+    process.env.VERCEL_ENV === "production" &&
+    originUrl.origin !== new URL(process.env.NEXT_PUBLIC_SITE_URL).origin
+  )
+    throw new RequestError("Solicitud de otro origen bloqueada.", 403);
   if (originUrl.host !== host || originUrl.protocol !== `${expectedProtocol}:`) {
     throw new RequestError("Solicitud de otro origen bloqueada.", 403);
   }

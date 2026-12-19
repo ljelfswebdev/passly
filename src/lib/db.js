@@ -12,7 +12,17 @@ export async function dbConnect() {
   if (!process.env.MONGODB_URI) throw Error("MONGODB_URI missing");
   if (!state.pending) {
     state.pending = mongoose
-      .connect(process.env.MONGODB_URI, { dbName: databaseName(), serverSelectionTimeoutMS: 4000 })
+      .connect(process.env.MONGODB_URI, {
+        dbName: databaseName(),
+        serverSelectionTimeoutMS: 4000,
+        ...(process.env.VERCEL_ENV === "production"
+          ? {
+              tls: true,
+              tlsAllowInvalidCertificates: false,
+              tlsAllowInvalidHostnames: false,
+            }
+          : {}),
+      })
       .then(async (m) => {
         const db = m.connection.db;
         await Promise.all([
@@ -37,6 +47,8 @@ export async function dbConnect() {
           db.collection("attempts").createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }),
           db.collection("sessions").createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }),
           db.collection("sessions").createIndex({ owner: 1 }),
+          db.collection("securityEvents").createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }),
+          db.collection("securityEvents").createIndex({ created: -1 }),
           db.collection("reports").createIndex({ status: 1, created: -1 }),
           db.collection("submissions").createIndex({ created: -1, _id: -1 }),
           db.collection("submissions").createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }),
@@ -80,6 +92,9 @@ export const mongoStore = withQuestionStorage({
   },
   async get(name, id) {
     return (await collection(name)).findOne({ _id: id });
+  },
+  async touchSession(id, now) {
+    await (await collection("sessions")).updateOne({ _id: id }, { $max: { lastActive: now } });
   },
   async sessionWithUser(id) {
     // Fetch current access and version on every request in a single round trip.

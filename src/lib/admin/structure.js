@@ -2,7 +2,12 @@ import { juniorLabels, libraryLabels } from "../learning/junior-labels.js";
 import { teacherEnglishLabels } from "../classroom/teacher-labels.js";
 import { coachLabels } from "../learning/coach-labels.js";
 import { studioLabels } from "../learning/studio-labels.js";
-import { classroomLabels, selectionLabels, planningLabels } from "../classroom/labels.js";
+import {
+  classroomLabels,
+  securityLabels,
+  selectionLabels,
+  planningLabels,
+} from "../classroom/labels.js";
 import { RequestError } from "../request-error.js";
 import { safeNext } from "../learning/constants.js";
 
@@ -53,8 +58,24 @@ export const pricingFields = [
   "checkoutButton",
 ];
 
+export const termFields = ["termLabel", "monthlyTerm", "quarterlyTerm", "annualTerm"];
+
+export const savingsFields = ["savingsLabel", "equivalentLabel", "savingsBasis"];
+
 export function validatePricing(pricing) {
   ensure(pricing && typeof pricing === "object" && !Array.isArray(pricing), "pricing");
+  if (termFields.some((key) => Object.hasOwn(pricing, key))) {
+    for (const key of termFields) plain(pricing[key], "pricing." + key, 50);
+  }
+  if (Object.hasOwn(pricing, "bestValue")) plain(pricing.bestValue, "pricing.bestValue", 32);
+  if (savingsFields.some((key) => Object.hasOwn(pricing, key))) {
+    for (const key of savingsFields) plain(pricing[key], "pricing." + key, 100);
+    for (const key of ["savingsLabel", "equivalentLabel"]) {
+      const tokens = pricing[key].match(/\{[^}]*\}/g) || [];
+      const expected = key === "savingsLabel" ? ["{amount}", "{percent}"] : ["{amount}"];
+      ensure(tokens.sort().join() === expected.join(), "pricing." + key);
+    }
+  }
   if (!pricingFields.some((key) => Object.hasOwn(pricing, key))) return;
   for (const key of pricingFields) plain(pricing[key], "pricing." + key, 350);
 }
@@ -236,7 +257,11 @@ export function validateTeacherEnglish(input) {
   const hasPlanning = Object.keys(planningLabels).some((key) => Object.hasOwn(input, key));
   for (const name of Object.keys(teacherEnglishLabels)) {
     if (!hasPlanning && Object.hasOwn(planningLabels, name)) continue;
-    if (name === "accountBack" && input[name] === undefined) continue;
+    if (
+      (name === "accountBack" || Object.hasOwn(securityLabels, name)) &&
+      input[name] === undefined
+    )
+      continue;
     const path = "teacherEnglish." + name;
     const glossary = name === "messages" || name === "titles";
     const text = plain(input[name], path, glossary ? 12000 : 450);
@@ -269,8 +294,8 @@ export function validateClassroom(value) {
   const keys = Object.keys(classroomLabels).filter((key) =>
     Object.hasOwn(planningLabels, key)
       ? hasPlanning
-      : key === "accountBack"
-        ? value?.accountBack !== undefined
+      : key === "accountBack" || Object.hasOwn(securityLabels, key)
+        ? value?.[key] !== undefined
         : current || !Object.hasOwn(selectionLabels, key),
   );
   return record(value, keys.join(" "), "classroom", 450);

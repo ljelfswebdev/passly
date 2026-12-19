@@ -1,4 +1,5 @@
 import Checkout from "./Checkout";
+import { termLabel } from "@/lib/billing/terms";
 import { euros } from "@/lib/billing/money";
 import { fmt } from "@/lib/learning/constants";
 import {
@@ -82,13 +83,14 @@ export default function Billing({ user, pricing, salesOpen, price, copy }) {
           {euros(
             b.pendingPlan?.amount ?? b.agreement?.amount ?? (teacher ? price.teacher : legacyFee),
           )}{" "}
-          al mes. {b.ending ? "La renovación está cancelada." : !teacher && pricing.plusDetails}
+          · {termLabel(pricing, b.pendingPlan?.term ?? b.agreement?.term)}.{" "}
+          {b.ending ? "La renovación está cancelada." : !teacher && pricing.plusDetails}
         </p>
       )}
       {copy && b.nextPlan && !b.ending && (
         <p className="font-bold">
           {copy.scheduled} · {planName(b.nextPlan.plan)} · {euros(b.nextPlan.amount)} ·{" "}
-          {fmt(b.paidThrough, user.zone)}
+          {termLabel(pricing, b.nextPlan.term)} · {fmt(b.paidThrough, user.zone)}
         </p>
       )}
       {paid && (

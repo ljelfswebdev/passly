@@ -1,3 +1,4 @@
+import { securityLabels } from "@/lib/classroom/labels";
 import { progressToken } from "@/lib/classroom/progress";
 import { teacherSettings, activityTitle } from "@/lib/classroom/language";
 import { Teaching, Prepared, templates, recommendations } from "@/components/classroom/Teaching";
@@ -242,6 +243,15 @@ export default async function Classroom({ params, searchParams }) {
                 key={s.id}
               >
                 <Link href={base + "?alumno=" + s.id}>{s.name}</Link>
+                {!s.account && (
+                  <Command
+                    plain
+                    endpoint="manage"
+                    values={{ room: id, action: "revoke", student: s.id }}
+                  >
+                    {c.endGuest || securityLabels.endGuest[c.lang === "en" ? 0 : 1]}
+                  </Command>
+                )}
                 <Command
                   plain
                   endpoint="manage"
@@ -259,6 +269,25 @@ export default async function Classroom({ params, searchParams }) {
               <NameForm room={id} initial={room.name} copy={c} />
             </div>
           </details>
+          {!room.archived && (
+            <>
+              <Command
+                endpoint="manage"
+                values={{ room: id, action: room.locked ? "unlock" : "lock" }}
+              >
+                {room.locked
+                  ? c.unlockRoom || securityLabels.unlockRoom[c.lang === "en" ? 0 : 1]
+                  : c.lockRoom || securityLabels.lockRoom[c.lang === "en" ? 0 : 1]}
+              </Command>
+              <Command
+                endpoint="manage"
+                values={{ room: id, action: "revoke-all" }}
+                confirmText={c.endGuests || securityLabels.endGuests[c.lang === "en" ? 0 : 1]}
+              >
+                {c.endGuests || securityLabels.endGuests[c.lang === "en" ? 0 : 1]}
+              </Command>
+            </>
+          )}
           {!room.archived && (
             <Command
               endpoint="manage"

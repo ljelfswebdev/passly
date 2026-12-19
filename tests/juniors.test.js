@@ -106,9 +106,9 @@ test("junior levels are separate from adult A2 even when a learner changes their
     assert.equal(permitted(item, teacher), true);
     assert.equal(permitted({ ...item, access: "free" }, null), true);
   }
-  assert.equal((await confirmPrice({ plan: "juniors", version: 0, amount: 299 })).plan, "juniors");
+  assert.equal((await confirmPrice({ plan: "juniors", version: 0, amount: 399 })).plan, "juniors");
   await assert.rejects(confirmPrice({ plan: "juniors", version: 0, amount: 99 }));
-  await assert.rejects(confirmPrice({ plan: "juniors", version: 0, amount: 299, code: "test" }));
+  await assert.rejects(confirmPrice({ plan: "juniors", version: 0, amount: 399, code: "test" }));
 });
 test("word paths use complete lines and authoring rejects missing words or unknown paint targets", () => {
   assert.deepEqual(wordPath(3, 6, 2), [6, 4, 2]);

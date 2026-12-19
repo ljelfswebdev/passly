@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { request } from "@/lib/client";
+import { termLabel } from "@/lib/billing/terms";
 import { euros } from "@/lib/billing/money";
 
 export default function Checkout({ initial, copy }) {
@@ -59,7 +60,9 @@ export default function Checkout({ initial, copy }) {
             <s>{euros(initial.amount)}</s>
           </>
         )}
-        <strong>{euros(quote.amount)} / mes</strong>
+        <strong>
+          {euros(quote.amount)} · {termLabel(copy)}
+        </strong>
       </p>
       {error && (
         <p className="text-error" role="alert">
@@ -67,7 +70,9 @@ export default function Checkout({ initial, copy }) {
         </p>
       )}
       <button className="btn btn-tertiary" disabled={busy}>
-        {changed ? copy.applyCode : copy.checkoutButton + " · " + euros(quote.amount) + "/mes"}
+        {changed
+          ? copy.applyCode
+          : copy.checkoutButton + " · " + euros(quote.amount) + " · " + termLabel(copy)}
       </button>
     </form>
   );

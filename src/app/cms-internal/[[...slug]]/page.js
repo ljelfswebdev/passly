@@ -1,3 +1,4 @@
+import SecurityLog from "@/components/admin/SecurityLog";
 import { isJunior } from "@/lib/learning/juniors";
 import IncomeReport from "@/components/admin/IncomeReport";
 import Marketing from "@/components/admin/marketing/Marketing";
@@ -641,6 +642,7 @@ async function Screen({ params, searchParams, lang }) {
         </div>
       )}
       {section === "ajustes" && <ChangePassword email={user.email} />}
+      {section === "ajustes" && <SecurityLog user={user} lang={lang} />}
       {section === "estilos" && (
         <div className="panel grid justify-items-start gap-5">
           <Brand />

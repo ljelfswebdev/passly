@@ -74,7 +74,21 @@ export async function createRoom(user, name) {
 export async function manageRoom(user, input) {
   const room = await teacherRoom(user, input.room);
   switch (input.action) {
+    case "lock":
+    case "unlock":
+      room.locked = input.action === "lock";
+      break;
+    case "revoke-all":
+      room.deviceVersion = randomUUID();
+      break;
+    case "revoke": {
+      const student = room.students.find((s) => !s.account && s.id === input.student);
+      if (!student) throw new RequestError("Alumno no encontrado.", 404);
+      student.deviceVersion = randomUUID();
+      break;
+    }
     case "archive":
+      room.deviceVersion = randomUUID();
       delete room.activeSlot;
       room.archived = true;
       break;
@@ -108,12 +122,42 @@ export async function roomByCode(code) {
 }
 
 const pinKey = (room, id, pin) => sign(["class-pin", room._id, id, pin].join(":"));
-export const studentToken = (room, id) => sign(["class-device", room._id, id].join(":"));
-export function member(room, token) {
-  if (!room || !token) return null;
-  return room.students.find(
-    (student) => !student.account && studentToken(room, student.id) === token,
+export const deviceSeconds = 2 * 60 * 60;
+
+export function studentToken(room, id, expires = Date.now() + deviceSeconds * 1000) {
+  const student = room.students.find((s) => s.id === id);
+  const signature = sign(
+    [
+      "class-device",
+      room._id,
+      room.code,
+      room.deviceVersion,
+      id,
+      student?.deviceVersion,
+      expires,
+    ].join(":"),
   );
+  return [id, expires, signature].join(".");
+}
+
+export function member(room, token) {
+  if (!room || room.archived || !token) return undefined;
+  const [id, expires] = token.split(".");
+  if (!Number.isSafeInteger(Number(expires)) || Number(expires) <= Date.now()) return undefined;
+  const expected = Buffer.from(studentToken(room, id, Number(expires)));
+  const input = Buffer.from(token);
+  if (input.length !== expected.length || !timingSafeEqual(input, expected)) return undefined;
+  return room.students.find((student) => !student.account && student.id === id);
+}
+
+export async function leaveGuest(room, student) {
+  if (student.account) return;
+  await update("classes", room._id, (current) => {
+    const guest = current.students.find((s) => !s.account && s.id === student.id);
+    if (!guest || guest.deviceVersion !== student.deviceVersion) return null;
+    guest.deviceVersion = randomUUID();
+    return current;
+  });
 }
 
 export async function joinRoom(code, name, pin, user = null) {
@@ -144,11 +188,11 @@ export async function joinRoom(code, name, pin, user = null) {
     ...(account ? { account } : { pinHash: pinKey(room, id, secret) }),
     joined: Date.now(),
   };
-  await update(
+  const joined = await update(
     "classes",
     room._id,
     (current) => {
-      if (current.archived || current.code !== code)
+      if (current.archived || current.locked || current.code !== code)
         throw new RequestError("Clase no disponible.", 404);
       if (current.students.some((s) => s.key === key || (account && s.account === account)))
         throw new RequestError(
@@ -161,5 +205,5 @@ export async function joinRoom(code, name, pin, user = null) {
     },
     50,
   );
-  return { room, student, pin: account ? undefined : secret };
+  return { room: joined, student, pin: account ? undefined : secret };
 }

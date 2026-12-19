@@ -114,7 +114,7 @@ export default async function Pages({ base, lang, id, section, query }) {
         </Link>
         {["juniors", "precios", "clases"].includes(id) && (
           <Link className="text-link" href={base + "/precios"}>
-            {en ? "Edit monthly prices" : "Editar precios mensuales"}
+            {en ? "Edit subscription prices" : "Editar precios de suscripción"}
           </Link>
         )}
         {id === "contacto" && (

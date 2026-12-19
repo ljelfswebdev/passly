@@ -27,7 +27,14 @@ export const planningLabels = {
   changeLevel: ["Mixed levels notice", "Aviso de niveles distintos"],
   menuHelp: ["How to select tasks", "Cómo seleccionar actividades"],
 };
+export const securityLabels = {
+  lockRoom: ["Lock new enrolments", "Bloquear nuevas inscripciones"],
+  unlockRoom: ["Allow new enrolments", "Permitir nuevas inscripciones"],
+  endGuest: ["Sign out this guest", "Cerrar la sesión de este invitado"],
+  endGuests: ["Sign out all guests", "Cerrar las sesiones de todos los invitados"],
+};
 export const classroomLabels = {
+  ...securityLabels,
   ...planningLabels,
   ...selectionLabels,
   teacherPlan: ["Teacher plan", "Passly Teacher"],

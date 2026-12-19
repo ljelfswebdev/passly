@@ -1,8 +1,9 @@
+import { matchesTerm } from "./terms.js";
 import { isJunior } from "../learning/juniors.js";
-export const fee = 399;
-export const juniorFee = 299;
+export const fee = 599;
+export const juniorFee = 399;
 export const legacyFee = 299;
-export const teacherFee = 899;
+export const teacherFee = 1299;
 export function hasPaidPlus(user, now = Date.now()) {
   const b = user?.billing;
   return Boolean(
@@ -108,8 +109,7 @@ export function paidThrough(invoice, subscription, config = process.env, agreeme
     p.product !== config.STRIPE_PRODUCT_ID ||
     p.currency !== "eur" ||
     p.unit_amount !== amount ||
-    p.recurring?.interval !== "month" ||
-    p.recurring.interval_count !== 1 ||
+    !matchesTerm(p, agreement?.term) ||
     item.quantity !== 1
   )
     return 0;

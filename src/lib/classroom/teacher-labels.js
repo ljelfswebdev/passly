@@ -1,10 +1,11 @@
-import { classroomLabels, planningLabels } from "./labels.js";
+import { classroomLabels, securityLabels, planningLabels } from "./labels.js";
 import { studioLabels } from "../learning/studio-labels.js";
 import { stages } from "../learning/constants.js";
 import { formats } from "../learning/exercises.js";
 
 export const teacherKeys = [
   ...Object.keys(planningLabels),
+  ...Object.keys(securityLabels),
   "dashboard",
   "accountBack",
   "newClass",

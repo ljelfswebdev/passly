@@ -1,3 +1,4 @@
+import { launchSecurity } from "../src/lib/security-config.js";
 import { restoreContent } from "../src/lib/admin/backup.js";
 import { readFileSync } from "node:fs";
 import { cloudReady } from "../src/lib/admin/media.js";
@@ -25,7 +26,13 @@ async function run() {
       (cloudReady() ? "configurado" : "sin configurar"),
   );
   if (operation === "launch") {
-    const blockers = [];
+    const blockers = launchSecurity(e);
+    if (!e.PASSLY_SECURITY_EMAIL) {
+      const admins = await store().list("users", { role: "admin", active: true }, "created", 0, {
+        verifiedAt: 1,
+      });
+      if (!admins.some((admin) => admin.verifiedAt)) blockers.push("Destinatario de seguridad");
+    }
     const [{ enabled, ready }, data] = await Promise.all([
       paymentSettings(),
       catalogue().then((doc) => published(doc)),
@@ -35,8 +42,6 @@ async function run() {
     if (!mailReady()) blockers.push("Remitente de correo de producción");
     if (!(e.FORM_NOTIFICATION_EMAIL || e.CONTACT_RECIPIENT_EMAIL) || !mailProvider())
       blockers.push("Avisos al equipo");
-    if (!e.NEXT_PUBLIC_SITE_URL?.startsWith("https://")) blockers.push("Origen HTTPS");
-    if (!e.AUTH_SECRET || e.AUTH_SECRET.length < 32) blockers.push("Secreto de sesión");
     const { lessons, papers, profiles } = data;
     const mocks = mockExams(profiles, papers);
     let recordings = 0;

@@ -54,40 +54,43 @@ export const POST = endpoint(
   { group: "classes", size: 64000, limit: 90 },
 );
 
-export const GET = endpoint(async ({ user, params, request }) => {
-  if (params.action === "progress") {
-    const query = new URL(request.url).searchParams;
-    return pollProgress(user, query.get("room"), query.get("assignment"));
-  }
-  if (params.action === "audio") {
+export const GET = endpoint(
+  async ({ user, params, request }) => {
+    if (params.action === "progress") {
+      const query = new URL(request.url).searchParams;
+      return pollProgress(user, query.get("room"), query.get("assignment"));
+    }
+    if (params.action === "audio") {
+      const query = new URL(request.url).searchParams;
+      const room = await teacherRoom(user, query.get("room"));
+      const row = await assignmentIn(room, query.get("assignment"));
+      const task = row.tasks.find((t) => t.id === query.get("task"));
+      if (task?.kind !== "paper") throw new RequestError("Audio no disponible.", 404);
+      const { questions } = await questionsFor(task, await siteFields());
+      const bytes = await recordingData(
+        { mode: "paper", revision: task.hash, questions },
+        query.get("question"),
+      );
+      return audioResponse(bytes, request);
+    }
+    if (params.action !== "export") throw new RequestError("Acción desconocida.", 404);
     const query = new URL(request.url).searchParams;
     const room = await teacherRoom(user, query.get("room"));
-    const row = await assignmentIn(room, query.get("assignment"));
-    const task = row.tasks.find((t) => t.id === query.get("task"));
-    if (task?.kind !== "paper") throw new RequestError("Audio no disponible.", 404);
-    const { questions } = await questionsFor(task, await siteFields());
-    const bytes = await recordingData(
-      { mode: "paper", revision: task.hash, questions },
-      query.get("question"),
-    );
-    return audioResponse(bytes, request);
-  }
-  if (params.action !== "export") throw new RequestError("Acción desconocida.", 404);
-  const query = new URL(request.url).searchParams;
-  const room = await teacherRoom(user, query.get("room"));
-  const id = query.get("assignment");
-  const tasks = id ? [await assignmentIn(room, id)] : await assignments(room);
-  const works = await summaries(room, id ? { assignment: id } : {});
-  const { classroom } = teacherSettings(await siteFields(), user);
-  const csv = csvReport(room, tasks, works, classroom);
-  return new Response(csv, {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition":
-        classroom.lang === "en"
-          ? 'attachment; filename="Passly-register.csv"'
-          : 'attachment; filename="Passly-registro.csv"',
-      "Cache-Control": "private, no-store",
-    },
-  });
-});
+    const id = query.get("assignment");
+    const tasks = id ? [await assignmentIn(room, id)] : await assignments(room);
+    const works = await summaries(room, id ? { assignment: id } : {});
+    const { classroom } = teacherSettings(await siteFields(), user);
+    const csv = csvReport(room, tasks, works, classroom);
+    return new Response(csv, {
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition":
+          classroom.lang === "en"
+            ? 'attachment; filename="Passly-register.csv"'
+            : 'attachment; filename="Passly-registro.csv"',
+        "Cache-Control": "private, no-store",
+      },
+    });
+  },
+  { group: "classes" },
+);

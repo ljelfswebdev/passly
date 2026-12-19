@@ -1,7 +1,6 @@
-import { isTeacher, teacherAccount, hasSubscription, tierOverride } from "@/lib/billing/access";
-import { euros } from "@/lib/billing/money";
+import { isTeacher } from "@/lib/billing/access";
+import PlanRates from "../PlanRates";
 import { Action, Label, Tag } from "../ui/Shared";
-import { Form } from "../account/Forms";
 import Icon from "../ui/Icon";
 
 export default function TeacherPlan({ data, user, entry = false }) {
@@ -18,12 +17,9 @@ export default function TeacherPlan({ data, user, entry = false }) {
           {c.studentCta}
         </Action>
       </div>
-      <div className="grid min-w-0 justify-items-start gap-4 rounded-xl border border-white/20 bg-white/10 p-6">
-        <div className="flex flex-wrap items-center gap-3">
-          <strong className="h3">{euros(data.price.teacher)}</strong>
-          <span>{c.monthly}</span>
-          {!data.salesOpen && !teacher && <Tag tone="grey">{pricing.comingSoon}</Tag>}
-        </div>
+      <div className="grid min-w-0 justify-items-start gap-4">
+        <PlanRates data={data} plan="teacher" dark />
+        {!data.salesOpen && !teacher && <Tag tone="grey">{pricing.comingSoon}</Tag>}
         <p>{c.teacherBenefits}</p>
         {teacher ? (
           <Action href="/profesores" variant="gold">
@@ -42,25 +38,10 @@ export default function TeacherPlan({ data, user, entry = false }) {
               {c.teacherRegister}
             </Action>
           </div>
-        ) : !teacherAccount(user) ||
-          hasSubscription(user) ||
-          user.billing?.pending ||
-          tierOverride(user) !== "auto" ? (
+        ) : (
           <Action href="/mi-cuenta/suscripcion?plan=teacher" variant="white">
             {pricing.label}
           </Action>
-        ) : (
-          data.salesOpen &&
-          (user.verifiedAt ? (
-            <Form
-              path="billing/checkout"
-              variant="gold"
-              label={c.monthButton + " · " + euros(data.price.teacher)}
-              data={{ plan: "teacher", amount: data.price.teacher, version: data.price.version }}
-            />
-          ) : (
-            <Form path="auth/resend" label="Verificar correo" variant="gold" />
-          ))
         )}
       </div>
     </div>

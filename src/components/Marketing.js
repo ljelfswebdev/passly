@@ -3,10 +3,11 @@ import Link from "@/components/SiteLink";
 import Icon from "./ui/Icon";
 import FaqItem from "./ui/FaqItem";
 import { Action, Label, Section } from "./ui/Shared";
+import { planComparison } from "@/lib/billing/comparison";
 import { membership } from "@/lib/billing/access";
 import Dinosaur from "./juniors/Dinosaur";
 import { juniorRoutes, isJunior } from "@/lib/learning/juniors";
-import { euros } from "@/lib/billing/money";
+import PlanRates from "./PlanRates";
 export function Comparison({ profiles }) {
   return (
     <div className="exam-grid">
@@ -64,98 +65,112 @@ export function Faq({ faq, copy }) {
     </div>
   );
 }
+const countFormat = new Intl.NumberFormat("es-ES", { useGrouping: true });
+
+function PlanTable({ data, plan }) {
+  const { pricing, juniors } = data.settings;
+  const counts = planComparison(data, plan.id);
+  const rows = [
+    [pricing.lessonCount, counts.lessons],
+    [pricing.questionCount, counts.questions],
+    [pricing.paperCount, counts.papers],
+  ];
+  if (juniors?.exams && counts.exams[1]) rows.push([juniors.exams, counts.exams]);
+
+  return (
+    <table className="w-full table-fixed text-left text-sm tabular-nums">
+      <thead>
+        <tr>
+          <td className="w-[44%]" />
+          <th scope="col" className="px-1 pb-3 text-center">
+            {pricing.freeTitle}
+          </th>
+          <th scope="col" className="px-1 pb-3 text-center">
+            {plan.title}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(([template, values]) => (
+          <tr
+            key={template}
+            className={plan.id === "plus" ? "border-t border-white/20" : "border-t border-line"}
+          >
+            <th scope="row" className="py-3 pr-2 font-normal first-letter:uppercase">
+              {template.replace("{n}", "").trim()}
+            </th>
+            <td className="py-3 text-center">{countFormat.format(values[0])}</td>
+            <td className="py-3 text-center font-bold">{countFormat.format(values[1])}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export function Plans({ data, user, compact = false }) {
   const { pricing: c, juniors } = data.settings;
   const Heading = compact ? "h3" : "h2";
-  const plans = [
-    { id: "free", title: c.freeTitle, details: c.freeDetails, amount: 0 },
-    ...(juniors
-      ? [
-          {
-            id: "juniors",
-            title: juniors.plan,
-            details: juniors.details,
-            amount: data.price.juniors,
-          },
-        ]
-      : []),
-    {
-      id: "plus",
-      title: c.plusTitle,
-      details: juniors?.standard || c.plusDetails,
-      amount: data.price.amount,
-    },
-  ];
+  const plans = [];
+  if (juniors) {
+    plans.push({
+      id: "juniors",
+      title: juniors.plan,
+      details: juniors.details,
+    });
+  }
+  plans.push({
+    id: "plus",
+    title: c.plusTitle,
+    details: juniors?.standard || c.plusDetails,
+  });
+
   return (
-    <div
-      className={
-        "mx-auto grid w-full gap-5 " + (juniors ? "lg:grid-cols-3" : "max-w-[960px] md:grid-cols-2")
-      }
-    >
-      {plans.map(({ id, title, details, amount }) => {
-        const free = id === "free";
-        const included = (t) =>
-          free ? t.access === "free" : isJunior(t.routes[0]) === (id === "juniors");
-        const lessons = data.lessons.filter(included);
-        const papers = data.papers.filter(included);
+    <div className={"mx-auto grid w-full gap-5 " + (juniors ? "lg:grid-cols-2" : "max-w-2xl")}>
+      <article className="panel col-span-full flex flex-wrap items-center justify-between gap-5 p-6">
+        <div className="grid gap-2">
+          <Heading className="h4">{c.freeTitle} · 0 €</Heading>
+          <p className="text-sm">{c.freeDetails}</p>
+          <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            {[c.attempts, c.progress].map((line) => (
+              <li key={line} className="flex gap-2">
+                <Icon name="check" className="text-secondary" />
+                {line}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <Action variant="outline" href="/gramatica?acceso=free">
+          {c.freeButton}
+        </Action>
+      </article>
+      {plans.map((plan) => {
+        const { id, title, details } = plan;
         const target = "/mi-cuenta/suscripcion?plan=" + id;
         const dark = id === "plus";
+        const preview = dark ? "/practicar" : "/juniors";
+        const subscribe = user ? target : "/registro?next=" + encodeURIComponent(target);
+        const button =
+          membership(user) === id ? "Gestionar suscripción" : juniors?.select || c.plusButton;
         return (
           <article
             key={id}
             className={
-              "grid grid-rows-[auto_auto_auto_1fr_auto] gap-5 rounded-panel p-6 " +
-              (dark ? "bg-navy text-white" : free ? "panel" : "border border-line bg-tint")
+              "grid min-w-0 grid-rows-[auto_auto_1fr_auto_auto] gap-5 rounded-panel p-5 sm:p-7 " +
+              (dark ? "bg-navy text-white" : "border border-line bg-tint")
             }
           >
             <Heading className="h4">{title}</Heading>
-            <p>
-              <strong className="h2">{free ? "0 €" : euros(amount)}</strong>
-              {!free && " / mes"}
-            </p>
+            <PlanRates data={data} plan={id} dark={dark} />
             <p className="text-sm">{details}</p>
-            <ul className="grid content-start gap-3">
-              {[
-                c.lessonCount.replace("{n}", lessons.length),
-                c.questionCount.replace(
-                  "{n}",
-                  lessons.reduce((sum, t) => sum + t.count, 0),
-                ),
-                c.paperCount.replace("{n}", papers.length),
-                c.attempts,
-                c.progress,
-              ].map((line) => (
-                <li key={line} className="flex gap-2">
-                  <Icon name="check" className={dark ? "text-tertiary" : "text-secondary"} />
-                  {line}
-                </li>
-              ))}
-            </ul>
-            <div className="grid justify-items-start gap-3">
-              {!free && !data.salesOpen && <strong>{c.comingSoon}</strong>}
+            <PlanTable data={data} plan={plan} />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              {!data.salesOpen && <strong>{c.comingSoon}</strong>}
               <Action
-                variant={dark ? "gold" : free ? "outline" : "primary"}
-                href={
-                  free
-                    ? "/gramatica?acceso=free"
-                    : !data.salesOpen
-                      ? id === "juniors"
-                        ? "/juniors"
-                        : "/practicar"
-                      : user
-                        ? target
-                        : "/registro?next=" + encodeURIComponent(target)
-                }
+                variant={dark ? "gold" : "primary"}
+                href={data.salesOpen ? subscribe : preview}
               >
-                {free
-                  ? c.freeButton
-                  : !data.salesOpen
-                    ? id === "juniors"
-                      ? juniors.play
-                      : c.freeButton
-                    : membership(user) === id
-                      ? "Gestionar suscripción"
-                      : juniors?.select || c.plusButton}
+                {data.salesOpen ? button : dark ? c.freeButton : juniors.play}
               </Action>
             </div>
           </article>

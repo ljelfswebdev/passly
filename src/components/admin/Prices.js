@@ -4,9 +4,14 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { request } from "@/lib/client";
 import { euros, parseEuros } from "@/lib/billing/money";
+import { plans, terms, planAmount } from "@/lib/billing/terms";
 import { planName } from "@/lib/billing/access";
 import { useLanguage } from "../ui/Language";
 import { Tag } from "../ui/Shared";
+
+function fieldName(plan, term) {
+  return term === "monthly" ? plan : term + "-" + plan;
+}
 
 function Amount({ label, initial, name = "amount" }) {
   return (
@@ -26,6 +31,11 @@ function Amount({ label, initial, name = "amount" }) {
 export default function Prices({ settings, list }) {
   const { lang, t } = useLanguage();
   const text = (es, en) => (lang === "en" ? en : es);
+  const termNames = {
+    monthly: text("Precios mensuales", "Monthly prices"),
+    quarterly: text("Precios por 3 meses", "Three-month prices"),
+    annual: text("Precios anuales", "Annual prices"),
+  };
   const router = useRouter();
   const [saving, transition] = useTransition();
   const [notice, setNotice] = useState("");
@@ -39,6 +49,8 @@ export default function Prices({ settings, list }) {
   });
 
   function save(path, body) {
+    if (!window.confirm(text("¿Confirmas los cambios de facturación?", "Confirm billing changes?")))
+      return;
     setNotice("");
     setError("");
     transition(async () => {
@@ -56,23 +68,29 @@ export default function Prices({ settings, list }) {
   function savePrices(event) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const prices = {};
-    for (const plan of ["juniors", "plus", "teacher"]) {
-      const amount = parseEuros(String(form.get(plan)));
-      if (!amount || amount < 50) {
-        setNotice("");
-        setError(
-          planName(plan) +
-            " · " +
-            text(
-              "Escribe un precio entre 0,50 € y 9999,99 €.",
-              "Enter a price between €0.50 and €9999.99.",
-            ),
-        );
-        event.currentTarget.elements.namedItem(plan).focus();
-        return;
+    const prices = { quarterly: {}, annual: {} };
+    for (const term of terms) {
+      const rates = term === "monthly" ? prices : prices[term];
+      for (const plan of plans) {
+        const name = fieldName(plan, term);
+        const amount = parseEuros(String(form.get(name)));
+        if (!amount || amount < 50) {
+          setNotice("");
+          setError(
+            termNames[term] +
+              " · " +
+              planName(plan) +
+              " · " +
+              text(
+                "Escribe un precio entre 0,50 € y 9999,99 €.",
+                "Enter a price between €0.50 and €9999.99.",
+              ),
+          );
+          event.currentTarget.elements.namedItem(name).focus();
+          return;
+        }
+        rates[plan] = amount;
       }
-      prices[plan] = amount;
     }
     save("prices", { kind: "plans", version: list.v, prices });
   }
@@ -95,16 +113,24 @@ export default function Prices({ settings, list }) {
     <div className="grid min-w-0 gap-5">
       <form key={list.v} className="panel grid min-w-0 gap-4" onSubmit={savePrices}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="h4">{text("Precios mensuales", "Monthly prices")}</h2>
+          <h2 className="h4">{text("Precios de suscripción", "Subscription prices")}</h2>
           <a href="/precios" target="_blank" rel="noreferrer" className="text-link">
             {text("Ver precios en la web", "View public prices")} ↗
           </a>
         </div>
-        <div className="grid gap-4 md:grid-cols-3">
-          <Amount name="juniors" initial={list.juniors} label="Juniors (€)" />
-          <Amount name="plus" initial={list.amount} label="Plus (€)" />
-          <Amount name="teacher" initial={list.teacher} label="Teacher (€)" />
-        </div>
+        {terms.map((term) => (
+          <fieldset key={term} className="grid min-w-0 gap-4 md:grid-cols-3">
+            <legend className="mb-2 font-bold">{termNames[term]}</legend>
+            {plans.map((plan) => (
+              <Amount
+                key={plan}
+                name={fieldName(plan, term)}
+                initial={planAmount(list, plan, term)}
+                label={planName(plan) + " (€)"}
+              />
+            ))}
+          </fieldset>
+        ))}
         <p className="text-sm text-muted">
           {text(
             "Al guardar, la web y el panel del alumno mostrarán estos precios. Stripe los usará en las nuevas suscripciones y los cambios de plan. Quien renueve sin cambiar de plan conservará su tarifa.",
@@ -198,7 +224,9 @@ export default function Prices({ settings, list }) {
         )}
       </div>
       <div className="panel grid gap-5">
-        <h2 className="h4">{text("Códigos de descuento de Plus", "Discount codes for Plus")}</h2>
+        <h2 className="h4">
+          {text("Códigos de descuento de Plus mensual", "Discount codes for monthly Plus")}
+        </h2>
         <form
           key={(edit?.code || "new") + list.v}
           className="grid gap-4 sm:grid-cols-2"
@@ -276,6 +304,7 @@ export default function Prices({ settings, list }) {
           >
             <time dateTime={new Date(row.created).toISOString()}>{date.format(row.created)}</time>
             <strong className="break-all">{row.code || planName(row.plan ?? "plus")}</strong>
+            {!row.code && <span>{termNames[row.term ?? "monthly"]}</span>}
             {row.code && (
               <span>{row.active ? text("Activo", "Active") : text("Inactivo", "Inactive")}</span>
             )}

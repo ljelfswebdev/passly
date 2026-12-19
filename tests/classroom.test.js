@@ -79,11 +79,11 @@ test("teacher purchase and override are separate from the administrative role", 
   assert.equal(teacherAccount({ ...student, accountType: "teacher" }), true);
   assert.equal(hasPlus(teacher), true);
   assert.equal(
-    (await confirmPrice({ amount: 899, plan: "teacher", version: 0 }, true)).amount,
-    899,
+    (await confirmPrice({ amount: 1299, plan: "teacher", version: 0 }, true)).amount,
+    1299,
   );
   await assert.rejects(confirmPrice({ amount: 299, plan: "plus" }, true));
-  await assert.rejects(confirmPrice({ amount: 899, plan: "teacher", version: 0 }, false));
+  await assert.rejects(confirmPrice({ amount: 1299, plan: "teacher", version: 0 }, false));
   await assert.rejects(createRoom(student, "Test"), { status: 403 });
   await assert.rejects(teacherRoom(other, room._id), { status: 404 });
   await assert.rejects(exportContent(teacher), { status: 403 });

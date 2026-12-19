@@ -6,6 +6,16 @@ async function read(path) {
   assert.equal(url.origin, base.origin);
   const res = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(30000) });
   assert.equal(res.status, 200);
+  if (res.headers.get("content-type")?.includes("text/html")) {
+    assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(res.headers.get("x-frame-options"), "DENY");
+    assert.match(res.headers.get("strict-transport-security") || "", /max-age=[1-9]/);
+    const policy = res.headers.get("content-security-policy") || "";
+    const script = policy.split(";").find((part) => part.trim().startsWith("script-src "));
+    assert.match(script || "", /'nonce-[^']+'/);
+    assert.doesNotMatch(script, /unsafe-inline|unsafe-eval/);
+    assert.match(policy, /frame-ancestors 'none'/);
+  }
   return res.text();
 }
 

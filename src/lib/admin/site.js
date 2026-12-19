@@ -7,6 +7,8 @@ import {
   validateSkills,
   validateClassroom,
   pricingFields,
+  termFields,
+  savingsFields,
   validatePricing,
   validateRecipients,
   ensure,
@@ -177,7 +179,7 @@ export async function saveSite(user, { version, changes }) {
     }
     if (section === "pricing") {
       validatePricing(input);
-      for (const key of pricingFields) {
+      for (const key of [...pricingFields, ...termFields, ...savingsFields, "bestValue"]) {
         if (Object.hasOwn(input, key)) site.fields.pricing[key] ??= "";
       }
     }

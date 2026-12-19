@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import StyleRegistry from "@/components/ui/StyleRegistry";
 import Script from "next/script";
 import localFont from "next/font/local";
@@ -39,7 +40,8 @@ const themeScript = `(() => {
     if (event.key === "politest:theme" && allowed()) set(event.newValue);
   });
 })();`;
-export default function Root({ children }) {
+export default async function Root({ children }) {
+  const nonce = (await headers()).get("x-nonce") || undefined;
   return (
     <html
       lang="es-ES"
@@ -48,7 +50,7 @@ export default function Root({ children }) {
       suppressHydrationWarning
     >
       <head>
-        <Script id="politest-theme" strategy="beforeInteractive">
+        <Script nonce={nonce} id="politest-theme" strategy="beforeInteractive">
           {themeScript}
         </Script>
       </head>

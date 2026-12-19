@@ -51,6 +51,10 @@ export function testStore({ empty = false, posts = false, payments = false } = {
     async get(name, id) {
       return structuredClone(table(name).get(id)) || null;
     },
+    async touchSession(id, now) {
+      const row = table("sessions").get(id);
+      if (row) row.lastActive = Math.max(now, row.lastActive);
+    },
     async sessionWithUser(id) {
       const session = await this.get("sessions", id);
       return session ? { ...session, user: await this.get("users", session.owner) } : null;

@@ -1,3 +1,4 @@
+import ConfirmIdentity from "./ConfirmIdentity";
 import ThemeToggle from "../ui/ThemeToggle";
 import { adminText } from "@/lib/admin/messages";
 import { LanguagePicker } from "./Language";
@@ -40,6 +41,7 @@ export default function AdminChrome({ base, section, user, children, title, lang
   };
   return (
     <>
+      <ConfirmIdentity />
       <header className="border-b border-line bg-surface">
         <div className="container">
           <div className="flex flex-wrap items-center justify-between gap-3 py-4">

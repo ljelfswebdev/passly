@@ -110,6 +110,7 @@ export default async function Page({ params, searchParams }) {
           <Memberships
             active={active}
             changing={changing}
+            currentTerm={changing ? user.billing.agreement?.term : undefined}
             initial={
               ["juniors", "plus", "teacher"].includes(query.plan)
                 ? query.plan

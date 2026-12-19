@@ -4,6 +4,18 @@ export default defineConfig([
   ...nextVitals,
   {
     rules: {
+      "no-eval": "error",
+      "no-new-func": "error",
+      "no-implied-eval": "error",
+      "no-proto": "error",
+      "no-extend-native": "error",
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "AssignmentExpression[left.property.name=/^(innerHTML|outerHTML)$/]",
+          message: "Usa texto o elementos de React para el contenido dinámico.",
+        },
+      ],
       "react-hooks/set-state-in-effect": "off",
       "import/no-anonymous-default-export": "off",
       "react/forbid-elements": [
@@ -30,6 +42,10 @@ export default defineConfig([
         },
       ],
     },
+  },
+  {
+    files: ["src/**/*.{js,jsx,ts,tsx}", "scripts/**/*.mjs"],
+    rules: { "no-script-url": "error" },
   },
   globalIgnores([".next/**", "coverage/**", "reports/**", "node_modules/**", "public/**"]),
 ]);

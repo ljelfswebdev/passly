@@ -2,7 +2,8 @@
 import { useLanguage } from "../ui/Language";
 import Link from "@/components/SiteLink";
 import { useState, useEffect } from "react";
-import { request } from "@/lib/client";
+import Sessions from "./Sessions";
+import { clearPrivateState, request } from "@/lib/client";
 import { preferences } from "@/lib/learning/constants";
 import PasswordField from "../ui/PasswordField";
 import SelectField from "@/components/ui/SelectField";
@@ -21,22 +22,17 @@ export function Form({
   async function submit(e) {
     e.preventDefault();
     if (state.busy) return;
+    if (
+      ["admin/role", "admin/payments", "auth/delete", "auth/logout-all"].includes(path) &&
+      !window.confirm(label + "?")
+    )
+      return;
     const values = Object.fromEntries(new FormData(e.currentTarget));
     set({ busy: true });
     try {
       const result = await request(path, { ...values, ...data });
-      if (path === "auth/logout") {
-        try {
-          for (const key of Object.keys(sessionStorage)) {
-            if (
-              key === "politest:study-timer" ||
-              key.startsWith("passly:programme:") ||
-              key.startsWith("passly:memory:")
-            )
-              sessionStorage.removeItem(key);
-          }
-        } catch {}
-      }
+      if (["auth/login", "auth/logout", "auth/logout-all", "auth/delete"].includes(path))
+        clearPrivateState();
       if (result.next || result.url) {
         const destination = result.next || result.url;
         if (path === "auth/reset" || path === "auth/verify") location.replace(destination);
@@ -97,7 +93,7 @@ function PasswordInput({ id, name, label, current = false }) {
       label={label}
       required
       value={value}
-      minLength={current ? 1 : 10}
+      minLength={current ? 1 : 15}
       autoComplete={current ? "current-password" : "new-password"}
       onChange={setValue}
     />
@@ -111,7 +107,7 @@ function NewPasswordFields() {
       <PasswordInput
         id="new-password"
         name="password"
-        label={t("Nueva contraseña (mínimo 10 caracteres)")}
+        label={t("Nueva contraseña (mínimo 15 caracteres)")}
       />
       <PasswordInput
         id="confirm-password"
@@ -154,6 +150,8 @@ export function ChangePassword({ email }) {
           </Link>
         </div>
       </Form>
+      <Sessions />
+      <Form path="auth/logout-all" label={t("Cerrar todas las sesiones")} variant="outline" />
     </div>
   );
 }
@@ -216,7 +214,7 @@ export function Access({
               id="password"
               name="password"
               current={signIn}
-              label={signIn ? t("Contraseña") : "Contraseña (mínimo 10 caracteres)"}
+              label={signIn ? t("Contraseña") : "Contraseña (mínimo 15 caracteres)"}
             />
           )}
           {copy?.transfer && !staff && (

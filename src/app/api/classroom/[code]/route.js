@@ -1,6 +1,6 @@
 import { endpoint } from "@/lib/api";
 import { RequestError } from "@/lib/request-error";
-import { joinRoom } from "@/lib/classroom/rooms";
+import { joinRoom, leaveGuest } from "@/lib/classroom/rooms";
 import { classSession, setDevice } from "@/lib/classroom/session";
 import { startWork } from "@/lib/classroom/work";
 
@@ -13,6 +13,7 @@ export const POST = endpoint(
     }
     const session = await classSession(code);
     if (body.action === "leave") {
+      await leaveGuest(session.room, session.student);
       await setDevice(session.room, null);
       return { ok: true };
     }

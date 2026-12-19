@@ -6,7 +6,14 @@ import { getAdminPath } from "./admin-path.js";
 import { cookies } from "next/headers.js";
 import { cache } from "react";
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import bcrypt from "bcryptjs";
+import { hashPassword, matchesPassword } from "./passwords.js";
+import {
+  devices,
+  liveSession,
+  refreshStaff,
+  revokeDevice,
+  securityEvent,
+} from "./session-security.js";
 import { store, update } from "./db.js";
 import { RequestError } from "./request-error.js";
 import { history } from "./learning/attempts.js";
@@ -16,6 +23,8 @@ import { publicPrice } from "./billing/prices.js";
 import { paymentSettings } from "./billing/settings.js";
 import { hasBillingActivity, teacherAccount } from "./billing/access.js";
 
+export { hashPassword };
+
 export const demo = process.env.NODE_ENV === "development" && process.env.POLITEST_DEMO === "1";
 export const siteUrl = () =>
   new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").origin;
@@ -23,7 +32,7 @@ const options = {
   httpOnly: true,
   sameSite: "lax",
   path: "/",
-  secure: siteUrl().startsWith("https:"),
+  secure: Boolean(process.env.VERCEL_ENV) || siteUrl().startsWith("https:"),
   maxAge: 2592000,
 };
 const cookieName = "politest_session",
@@ -42,8 +51,9 @@ export const session = cache(async () => {
   if (key) {
     const s = await store().sessionWithUser(sign(key));
     const u = s?.user;
-    if (u?.active && s.expireAt > Date.now() && u.version === s.version) {
-      return { user: u, owner: u._id };
+    if (liveSession(s, u) && (process.env.VERCEL_ENV !== "production" || u.verifiedAt)) {
+      await refreshStaff(s);
+      return { user: u, owner: u._id, device: s.device, authenticatedAt: s.created };
     }
   }
   return { user: null, owner: guestId(jar.get(guestName)?.value) };
@@ -101,10 +111,15 @@ export async function login(user, claim) {
   const duration = user.role === "student" ? options.maxAge : 28800;
   await store().save("sessions", {
     _id: sign(key),
+    device: randomUUID(),
+    created: Date.now(),
+    lastActive: Date.now(),
     owner: user._id,
     version: user.version,
     expireAt: new Date(Date.now() + duration * 1000),
   });
+  const previous = jar.get(cookieName)?.value;
+  if (previous) await store().remove("sessions", { _id: sign(previous) });
   jar.set(cookieName, key, { ...options, maxAge: duration });
   jar.delete(guestName);
   for (const { name } of jar.getAll()) {
@@ -126,20 +141,13 @@ export function requireUser(user) {
   return user;
 }
 export function validEmail(input) {
-  const email = String(input || "")
-    .trim()
-    .toLowerCase();
+  const email = typeof input === "string" ? input.trim().toLowerCase() : "";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200)
     throw new RequestError("Comprueba tu correo.");
   return email;
 }
-export async function hashPassword(password) {
-  if (typeof password !== "string" || password.length < 10 || Buffer.byteLength(password) > 72)
-    throw new RequestError("Escribe una contraseña de 10 a 72 caracteres.");
-  return bcrypt.hash(password, 12);
-}
 export async function createUser(input, admin = false, acceptance = null) {
-  const name = String(input.name || "").trim();
+  const name = typeof input.name === "string" ? input.name.trim() : "";
   if (!name || name.length > 65) throw new RequestError("Escribe tu nombre.");
   const email = validEmail(input.email);
   const password = await hashPassword(input.password);
@@ -173,7 +181,7 @@ export async function createUser(input, admin = false, acceptance = null) {
     throw e;
   }
 }
-async function sendLink(user, kind) {
+async function sendLink(user, kind, next = "") {
   // Local QA accounts have no deliverable mailbox. They stay unverified.
   if (
     !mailReady() ||
@@ -185,7 +193,7 @@ async function sendLink(user, kind) {
   const signed = sign(key);
   const saved = await update("users", user._id, (u) => {
     if (!u.active || u.version !== user.version || u.email !== user.email) return null;
-    return { ...u, [kind]: { key: signed, expires: Date.now() + 1800000 } };
+    return { ...u, [kind]: { key: signed, expires: Date.now() + 1800000, next } };
   });
   if (saved[kind]?.key !== signed) return false;
   return mail(
@@ -208,16 +216,29 @@ export function constantMatch(a, b) {
   );
 }
 // Change both credentials and the session version in the same versioned write.
-async function replacePassword(user, password) {
+async function replacePassword(user, password, viaEmail = false) {
   const next = { ...user, password: await hashPassword(password), version: user.version + 1 };
   delete next.reset;
-  return store().save("users", next, user.v);
+  if (viaEmail) {
+    next.verifiedAt ||= Date.now();
+    delete next.verify;
+  }
+  const saved = await store().save("users", next, user.v);
+  if (mailReady() && !saved.email.endsWith("@example.test"))
+    await mail(
+      saved.email,
+      "Cambio de contraseña",
+      "Se ha cambiado tu contraseña de Passly. Si no has sido tú, recupera el acceso en " +
+        siteUrl() +
+        "/recuperar y contacta con soporte.",
+    ).catch(() => console.warn("Passly · security_mail_failed"));
+  return saved;
 }
 function confirmPassword(input) {
   if (typeof input.password !== "string" || input.password !== input.confirmPassword)
     throw new RequestError("Las contraseñas nuevas no coinciden.");
 }
-export async function authenticate(action, input, current) {
+export async function authenticate(action, input, current, schedule = async (work) => work()) {
   const db = store(),
     next = safeNext(input.next);
   if (action === "logout") {
@@ -230,6 +251,12 @@ export async function authenticate(action, input, current) {
     }
     const site = await siteDocument();
     const teacher = next === "/profesores";
+    const activation = process.env.VERCEL_ENV === "production";
+    if (activation && !mailReady()) throw new RequestError("Correo no disponible.", 503);
+    const response = {
+      message:
+        "Revisa tu correo para verificar la cuenta. Si ya te registraste, inicia sesión o recupera la contraseña.",
+    };
     const u = await createUser(
       {
         ...input,
@@ -243,7 +270,20 @@ export async function authenticate(action, input, current) {
         account: teacher ? "teacher" : "student",
         terms: site.fields.condiciones.title,
       },
-    );
+    ).catch((error) => {
+      if (activation && error.status === 409) return null;
+      throw error;
+    });
+    if (!u) return response;
+    if (activation) {
+      await schedule(async () => {
+        await sendLink(u, "verify", next).catch(() =>
+          console.warn("Passly · verification_delivery_failed"),
+        );
+        if (input.instagram) await registration(input.instagram, u._id).catch(() => undefined);
+      });
+      return response;
+    }
     await login(u, input.claim === "yes");
     if (input.instagram) await registration(input.instagram, u._id).catch(() => undefined);
     await sendLink(u, "verify").catch(() => false);
@@ -261,23 +301,41 @@ export async function authenticate(action, input, current) {
         throw new RequestError("La recuperación por correo aún no está activa.", 503);
       // Keep the public reply identical. Never log the address, password or link.
       if (u)
-        await sendLink(u, "reset").catch(() => {
-          console.warn("Passly · password_reset_delivery_failed");
-        });
+        await schedule(() =>
+          sendLink(u, "reset").catch(() => {
+            console.warn("Passly · password_reset_delivery_failed");
+          }),
+        );
       return {
         message:
           "Si tu cuenta existe y el correo está activo, recibirás un enlace de recuperación.",
       };
     }
-    if (
-      typeof input.password !== "string" ||
-      !u ||
-      !(await bcrypt.compare(input.password, u.password))
-    )
+    if (!(await matchesPassword(input.password, u?.password)) || !u) {
+      await securityEvent(u && u.role !== "student" ? "auth.staff" : "auth.login", u, 401);
       throw new RequestError("El correo o la contraseña no son correctos.", 401);
-    if (input.staff && u.role === "student")
+    }
+    if (!u.verifiedAt && process.env.VERCEL_ENV === "production") {
+      await schedule(() => sendLink(u, "verify", next).catch(() => false));
+      throw new RequestError(
+        "Verifica tu correo para iniciar sesión. Revisa tu bandeja de entrada.",
+        403,
+      );
+    }
+    if (input.staff && u.role === "student") {
+      await securityEvent("auth.staff", u, 403);
       throw new RequestError("Esta cuenta no tiene acceso al panel.", 403);
+    }
     await login(u, u.role === "student" && input.claim === "yes");
+    await securityEvent(u.role === "student" ? "auth.login" : "auth.staff", u, 200);
+    if (u.role !== "student" && mailReady() && !u.email.endsWith("@example.test"))
+      await schedule(() =>
+        mail(
+          u.email,
+          "Inicio de sesión del equipo",
+          "Se ha iniciado sesión en Passly. Si no has sido tú, cambia tu contraseña y cierra todas las sesiones.",
+        ).catch(() => console.warn("Passly · security_mail_failed")),
+      );
     return { next: teacherAccount(u) && next === "/mi-cuenta" ? "/profesores" : next };
   }
   if (["verify", "reset"].includes(action)) {
@@ -293,15 +351,39 @@ export async function authenticate(action, input, current) {
     if (action === "reset") {
       // Previously issued reset forms only sent the password and token.
       if (input.confirmPassword !== undefined) confirmPassword(input);
-      await replacePassword(u, input.password);
+      await replacePassword(u, input.password, true);
+      await securityEvent("auth.reset", u, 200);
       const path = u.role === "student" ? "/login" : "/" + getAdminPath() + "/login";
       return { next: path + "?restablecida=1" };
     }
+    const destination = safeNext(u.verify.next);
     delete u.verify;
     await db.save("users", { ...u, verifiedAt: Date.now() }, u.v);
-    return { next: "/mi-cuenta" };
+    return {
+      next: current?._id === u._id ? destination : "/login?next=" + encodeURIComponent(destination),
+    };
   }
   const user = requireUser(current);
+  if (action === "sessions") return { devices: await devices(user, (await session()).device) };
+  if (action === "revoke") {
+    if (input.device === (await session()).device) {
+      await logout();
+      return { next: "/" };
+    }
+    await revokeDevice(user, input.device);
+    return { ok: true };
+  }
+  if (action === "logout-all") {
+    await update("users", user._id, (row) => ({ ...row, version: row.version + 1 }));
+    await logout();
+    return { next: "/" };
+  }
+  if (action === "reauth") {
+    if (!(await matchesPassword(input.password, user.password)))
+      throw new RequestError("La contraseña actual es incorrecta.", 403);
+    await login(user, false);
+    return { ok: true };
+  }
   if (action === "study-plan") {
     const { route, examDate = "" } = input;
     const studyMinutes = Number(input.studyMinutes);
@@ -331,8 +413,7 @@ export async function authenticate(action, input, current) {
     if (
       typeof currentPassword !== "string" ||
       !currentPassword ||
-      Buffer.byteLength(currentPassword) > 72 ||
-      !(await bcrypt.compare(currentPassword, user.password))
+      !(await matchesPassword(currentPassword, user.password))
     )
       throw new RequestError("La contraseña actual es incorrecta.", 403);
     confirmPassword(input);
@@ -344,6 +425,7 @@ export async function authenticate(action, input, current) {
     return { message: "Contraseña actualizada. Se han cerrado las demás sesiones." };
   }
   if (action === "resend") {
+    if (user.verifiedAt) throw new RequestError("Correo ya verificado.", 409);
     if (!(await sendLink(user, "verify")))
       throw new RequestError("El envío de correo aún no está disponible.");
     return { message: "Revisa tu bandeja de entrada." };
@@ -352,7 +434,7 @@ export async function authenticate(action, input, current) {
     const { route, examDate, preference, zone, goal } = input;
     const studySkill = input.studySkill ?? user.studySkill ?? "";
     const studyMinutes = Number(input.studyMinutes ?? user.studyMinutes ?? 15);
-    const name = String(input.name || "").trim();
+    const name = typeof input.name === "string" ? input.name.trim() : "";
     const { profiles } = await publicCatalogue();
     if (
       !name ||
@@ -393,7 +475,7 @@ export async function authenticate(action, input, current) {
       throw new RequestError(
         "Cierra la suscripción y espera a que termine el acceso o contacta con el equipo.",
       );
-    if (!(await bcrypt.compare(String(input.password || ""), user.password)))
+    if (!(await matchesPassword(input.password, user.password)))
       throw new RequestError("Contraseña incorrecta.");
     await assertNoClassRecords(user._id);
     await db.save("users", { ...user, active: false, version: user.version + 1 }, user.v);

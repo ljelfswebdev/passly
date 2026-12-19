@@ -22,13 +22,24 @@ Según la [escala de resultados de Cambridge](https://www.cambridgeenglish.org/e
 
 - Los 324 temas reúnen 27.360 preguntas guiadas. Las variantes generadas y los repasos quedan fuera de ese recuento.
 - Las 428 series independientes suman 2.249 preguntas y tareas. Incluyen 152 series gratuitas nuevas con 776 actividades. Las tarjetas, el dictado y la recuperación escrita trabajan el mismo vocabulario en contextos y formatos relacionados. Hay 192 entradas de vocabulario y 32 colecciones.
-- Cada nivel tiene seis simulacros completos. Los modelos 1 y 2 son gratuitos y del 3 al 6 requieren Plus fuera del aula. Los 24 modelos contienen 1.680 preguntas objetivas y 132 tareas de autoevaluación en 90 pruebas. Las columnas de audio incluyen las pruebas de Listening de los simulacros y las series independientes.
+- Cada nivel tiene seis simulacros completos. Desde el 19 de diciembre de 2026, los modelos 1 y 2 son gratuitos en todos los niveles. El modelo 3 también es gratuito en B2 y C1. Los demás requieren Plus fuera del aula. Los 24 modelos contienen 1.680 preguntas objetivas y 132 tareas de autoevaluación en 90 pruebas. Las columnas de audio incluyen las pruebas de Listening de los simulacros y las series independientes.
 - El diagnóstico selecciona diez preguntas para el objetivo del alumno. Si aún desconoce su objetivo, recibe una muestra mixta. El diagnóstico orienta el repaso.
 - Los simulacros siguen la estructura y el número de tareas de las guías enlazadas. Los 24 modelos incluyen textos ampliados y grabaciones propias. Consulta las [mediciones de lectura y audio por modelo](LONGITUD-SIMULACROS.md). En B1, B2 y C1 el alumno elige entre varias opciones para la segunda tarea de Writing. La prueba oral se realiza en pareja con imágenes y turnos. Las tareas abiertas se autoevalúan con modelos y criterios. El sitio guarda notas escritas y no graba la voz del alumno.
 - Los resultados muestran aciertos por pregunta. Las nuevas versiones de Reading and Use of English de B2 y C1 también muestran puntos de práctica sobre 70 y 78 respectivamente. La parte 4 admite crédito parcial según los segmentos de la clave editorial. Cada simulacro es independiente y carece de calibración oficial. Los estímulos visuales de algunas preguntas usan pictogramas con etiquetas en inglés.
 - Cada pregunta de audio de la nueva edición incluye una pista de repaso. Los intervalos son aproximados. Algunas pistas abarcan una intervención o un diálogo breve completo. En el aula se muestran al publicar la corrección. En los simulacros, **Examen completo** reproduce las instrucciones, las dos escuchas y las pausas de lectura y revisión.
 - Se usó [Piper en_GB-vctk-medium](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_GB/vctk/medium/MODEL_CARD) para sintetizar las voces. Corpus [VCTK 0.92](https://doi.org/10.7488/ds/2645) de C. Veaux, J. Yamagishi y K. MacDonald, University of Edinburgh, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). El equipo debe escuchar las pistas y revisar las variantes gramaticales, los modelos y los derechos de uso antes de una apertura comercial.
 - El blog contiene 13 artículos publicados, incluidos ocho nuevos con estrategias de examen y ejercicios, dos por nivel.
+
+## Acceso gratuito del 19 de diciembre de 2026
+
+La página de precios compara el acceso gratuito con el catálogo completo de cada plan. Las cifras se calculan a partir de las publicaciones actuales. Cada simulacro agrupa las pruebas de un mismo modelo y nivel. Solo se cuenta como gratuito cuando todas sus partes son gratuitas.
+
+| Catálogo | Temas gratuitos | Preguntas guiadas gratuitas | Pruebas y series gratuitas | Simulacros completos gratuitos |
+| -------- | --------------: | --------------------------: | -------------------------: | -----------------------------: |
+| Juniors  |       88 de 220 |            24.640 de 61.600 |                 207 de 522 |                       21 de 54 |
+| Plus     |      131 de 324 |            10.940 de 27.360 |                 208 de 518 |                       10 de 24 |
+
+En conjunto, 634 de 1.584 temas, pruebas y series son gratuitos. El objetivo editorial es mantener cerca del 40 % de cada catálogo abierto al público. Las revisiones nuevas conservan el acceso elegido en el panel. Al revisar la distribución, mantén juntas las partes de cada simulacro y las actividades de una misma colección de vocabulario.
 
 ## Herramientas de estudio y de clase
 

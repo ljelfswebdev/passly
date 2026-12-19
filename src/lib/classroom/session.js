@@ -1,5 +1,5 @@
 import { cookies } from "next/headers.js";
-import { member, roomByCode, studentToken } from "./rooms.js";
+import { deviceSeconds, member, roomByCode, studentToken } from "./rooms.js";
 import { RequestError } from "../request-error.js";
 import { siteUrl, session } from "../auth.js";
 
@@ -14,7 +14,8 @@ export async function setDevice(room, student) {
   } else
     jar.set(name(room), studentToken(room, student.id), {
       httpOnly: true,
-      secure: siteUrl().startsWith("https:"),
+      maxAge: deviceSeconds,
+      secure: Boolean(process.env.VERCEL_ENV) || siteUrl().startsWith("https:"),
       sameSite: "lax",
       path: "/",
     });

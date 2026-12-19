@@ -10,13 +10,16 @@ function prune(now) {
 
 /**
  * Fixed-window limiter backed by MongoDB in production. A custom Redis/KV
- * adapter may be supplied via globalThis.__cmsRateLimitAdapter; bounded process
- * memory is the safe availability fallback when the shared store is unavailable.
+ * adapter may be supplied via globalThis.__cmsRateLimitAdapter. Live requests
+ * fail closed if the shared store fails. Local tests can use process memory.
  */
 export async function rateLimit({ key, limit, windowMs }) {
   const adapter = globalThis.__cmsRateLimitAdapter;
   if (adapter?.consume) return adapter.consume({ key, limit, windowMs });
-  if (process.env.NODE_ENV === "production" && process.env.RATE_LIMIT_STORE !== "memory") {
+  if (
+    process.env.NODE_ENV === "production" &&
+    (process.env.VERCEL_ENV || process.env.RATE_LIMIT_STORE !== "memory")
+  ) {
     try {
       const [{ dbConnect }, { default: RateLimit }] = await Promise.all([
         import("./db.js"),
@@ -50,6 +53,9 @@ export async function rateLimit({ key, limit, windowMs }) {
         );
       }
     }
+  }
+  if (process.env.VERCEL_ENV === "production") {
+    return { allowed: false, remaining: 0, retryAfter: 30 };
   }
   if (process.env.NODE_ENV === "production" && !warned) {
     warned = true;

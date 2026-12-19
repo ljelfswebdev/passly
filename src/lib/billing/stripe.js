@@ -1,4 +1,5 @@
 import { recordReceipts } from "./report.js";
+import { matchesTerm, recurringFor } from "./terms.js";
 import { confirmPrice } from "./prices.js";
 import { randomUUID } from "node:crypto";
 import { store, update } from "../db.js";
@@ -33,21 +34,22 @@ function customerOk(u, c) {
       c.livemode === live(),
   );
 }
-// Stripe prices are immutable. Reuse a validated monthly price for each distinct amount.
-async function monthlyPrice(client, amount) {
+// Preserve existing monthly keys. Identical amounts on other schedules need distinct prices.
+async function recurringPrice(client, { amount, term }) {
   const product = config.STRIPE_PRODUCT_ID;
-  const key = [live() ? "live" : "test", product, amount].join("-");
+  const base = [live() ? "live" : "test", product, amount].join("-");
+  const key = term === "monthly" ? base : base + "-" + term;
   const saved = await store().get("stripePrices", key);
   const id = saved?.price || config.STRIPE_PRICE_ID;
   let price = await client.prices.retrieve(id);
   ensure(price.id === id && price.product === product && price.livemode === live());
-  if (!saved && price.unit_amount !== amount) {
+  if (!saved && (price.unit_amount !== amount || !matchesTerm(price, term))) {
     price = await client.prices.create(
       {
         product,
         unit_amount: amount,
         currency: "eur",
-        recurring: { interval: "month" },
+        recurring: recurringFor(term),
         tax_behavior: "inclusive",
       },
       { idempotencyKey: "passly-price-" + key },
@@ -59,8 +61,7 @@ async function monthlyPrice(client, amount) {
       price.product === product &&
       price.currency === "eur" &&
       price.unit_amount === amount &&
-      price.recurring?.interval === "month" &&
-      price.recurring.interval_count === 1 &&
+      matchesTerm(price, term) &&
       price.livemode === live() &&
       price.tax_behavior !== "exclusive",
   );
@@ -79,7 +80,7 @@ async function selection(user, input) {
   return quote;
 }
 
-// Replace the existing monthly item without a second checkout. Access follows
+// Replace the existing subscription item without a second checkout. Access follows
 // the paid period. A new invoice must verify the new price before it activates.
 export async function changePlan(user, input, stripe = undefined) {
   requireUser(user);
@@ -99,7 +100,8 @@ export async function changePlan(user, input, stripe = undefined) {
       input.confirm === "yes",
   );
   const quote = await selection(user, input);
-  ensure(quote.plan !== membership(user));
+  // Changing intervals in place would reset the billing date and charge immediately.
+  ensure(quote.plan !== membership(user) && quote.term === (b.agreement?.term ?? "monthly"));
   const client = stripe || (await stripeClient());
   customerOk(user, await client.customers.retrieve(b.customer));
   const sub = await client.subscriptions.retrieve(b.subscription);
@@ -113,10 +115,11 @@ export async function changePlan(user, input, stripe = undefined) {
       sub.items.data.length === 1 &&
       item.quantity === 1 &&
       item.price.id === b.price &&
+      matchesTerm(item.price, quote.term) &&
       item.current_period_end * 1000 === b.paidThrough &&
       b.paidThrough > Date.now(),
   );
-  const price = await monthlyPrice(client, quote.amount);
+  const price = await recurringPrice(client, quote);
   await selection(user, input);
   ensure((await paymentSettings()).enabled, "Los pagos aún no están disponibles.");
   const nextPlan = { ...quote, price: price.id };
@@ -153,7 +156,7 @@ export async function checkout(user, stripe, input = {}) {
   ensure(!hasPaidPlus(user), "Ya tienes una suscripción.");
   const quote = await selection(user, input);
   const client = stripe || (await stripeClient());
-  const p = await monthlyPrice(client, quote.amount);
+  const p = await recurringPrice(client, quote);
   const agreement = { ...quote, price: p.id };
   let u = await update("users", user._id, (v) => {
     const b = v.billing || {};

@@ -8,7 +8,7 @@ La edición privada del 17 de diciembre de 2026 incorpora 745 registros al catá
 | [A1 Movers](https://www.cambridgeenglish.org/exams-and-tests/qualifications/young-learners/paper/movers/format/)         |    72 |            20.160 |                   120 |         18 |                         1.811 |    630 |
 | [A2 Flyers](https://www.cambridgeenglish.org/exams-and-tests/qualifications/young-learners/paper/flyers/format/)         |    76 |            21.280 |                   120 |         18 |                         1.973 |    630 |
 
-Los 220 temas desarrollan 55 conceptos en cuatro contextos cada uno. Cada tema tiene 280 preguntas en cuatro etapas. Las 61.600 preguntas guiadas incluyen variantes de las mismas estructuras. Las 5.325 tareas de series y simulacros incluyen tarjetas, expresión oral y escucha. El diagnóstico añade diez preguntas por nivel. Cada simulacro reúne tres pruebas de práctica adaptadas a la pantalla. Los modelos 1, 2, 7 y 13 de cada nivel son gratuitos. Estos materiales son independientes y carecen de validez oficial.
+Los 220 temas desarrollan 55 conceptos en cuatro contextos cada uno. Cada tema tiene 280 preguntas en cuatro etapas. Las 61.600 preguntas guiadas incluyen variantes de las mismas estructuras. Las 5.325 tareas de series y simulacros incluyen tarjetas, expresión oral y escucha. El diagnóstico añade diez preguntas por nivel. Cada simulacro reúne tres pruebas de práctica adaptadas a la pantalla. Desde el 19 de diciembre, los modelos 1, 2, 3, 7, 9, 13 y 15 de cada nivel son gratuitos. En conjunto hay 88 temas, 24.640 preguntas guiadas y 207 pruebas y series gratuitas. Estos materiales son independientes y carecen de validez oficial.
 
 En `/juniors`, cada nivel tiene enlaces a gramática, práctica, simulacros y escucha. El índice reúne los cuatro contextos de cada concepto. Los contadores distinguen el total de las actividades disponibles para la cuenta. En el juego de memoria, el alumno estudia las cartas antes de ver la pregunta. Al girarlas, elige la posición de la expresión que falta. Las cartas permanecen ocultas hasta la corrección. El ejercicio de opción múltiple tiene su propio banco de frases con huecos. Cada tema incluye parejas de frases, búsqueda de palabras con distractores, ordenación de fichas y clasificación de errores.
 
@@ -54,11 +54,17 @@ La ayuda oral y las lecturas breves usan las voces disponibles en el navegador. 
 
 ## Acceso y renovación
 
-En **Precios** del panel de administración, edita los tres importes mensuales en euros y pulsa **Guardar precios**. Los importes se guardan juntos en MongoDB y el servidor vuelve a comprobarlos antes de crear el pago. El enlace **Ver precios en la web** abre la página pública. Los códigos de descuento se aplican a Plus.
+En **Precios** del panel de administración, edita los nueve importes en euros y pulsa **Guardar precios**. Cada importe cubre el periodo completo. Se guardan juntos en MongoDB y el servidor vuelve a comprobar el plan, el periodo y el precio antes de crear el pago. **Aceptar pagos** es un ajuste independiente. Los códigos de descuento solo se aplican a Plus mensual.
 
-En `/mi-cuenta/suscripcion` se elige un plan mensual por cuenta. Juniors incluye los tres niveles infantiles por 2,99 €. Plus incluye A2 Key, B1 Preliminary, B2 First y C1 Advanced por 3,99 €. Teacher incluye ambos catálogos y las clases por 8,99 €. Cambiar el objetivo de estudio no modifica los permisos.
+| Plan    |   1 mes | 3 meses |    1 año |
+| ------- | ------: | ------: | -------: |
+| Juniors |  3,99 € |  9,99 € |  34,99 € |
+| Plus    |  5,99 € | 14,99 € |  49,99 € |
+| Teacher | 12,99 € | 34,99 € | 119,99 € |
 
-La antigua tarifa predeterminada de 2,99 € para Plus pasa a 3,99 € para las nuevas altas. Se mantienen los contratos previos y los códigos de descuento de Plus. Los cambios de plan usan la misma suscripción [sin prorrateo](https://docs.stripe.com/api/subscriptions/update?api-version=2025-04-30.basil). El acceso cambia al verificar la próxima factura pagada. Las asignaciones manuales desde **Students** se limitan al acceso y no modifican los cargos.
+En `/mi-cuenta/suscripcion` se elige un periodo de renovación y un plan por cuenta. Juniors incluye los tres niveles infantiles. Plus incluye A2 Key, B1 Preliminary, B2 First y C1 Advanced. Teacher incluye ambos catálogos y las clases. Cambiar el objetivo de estudio no modifica los permisos.
+
+Las suscripciones anteriores mantienen su tarifa. Los contratos sin periodo explícito son mensuales. Los cambios de plan conservan el periodo y usan la misma suscripción [sin prorrateo](https://docs.stripe.com/api/subscriptions/update). Para cambiar el periodo hay que cancelar la renovación y esperar a que termine la suscripción antes de contratar otra. El acceso cambia al verificar la próxima factura pagada. Las asignaciones manuales desde **Students** se limitan al acceso y no modifican los cargos.
 
 ## Almacenamiento
 

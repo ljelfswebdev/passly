@@ -95,3 +95,39 @@ test("editorial backups restore once and empty stores never serve starter lesson
   assert.equal((await revision(doc.items.g25.live.hash)).topic.id, "g25");
   assert.deepEqual(await siteFields(), backup.fields);
 });
+
+test("billing period labels validate together and survive editorial export and restore", async () => {
+  const { fields, v } = await siteDocument();
+  const pricing = {
+    ...fields.pricing,
+    termLabel: "Test period",
+    monthlyTerm: "Test month",
+    quarterlyTerm: "Test quarter",
+    annualTerm: "Test year",
+    bestValue: "Test value badge",
+    savingsLabel: "Saving {amount} ({percent})",
+    equivalentLabel: "{amount} monthly",
+    savingsBasis: "Test comparison",
+  };
+  const changes = { pricing };
+  await saveSite(admin, { version: v, changes });
+  const backup = await exportContent(admin);
+  assert.deepEqual(backup.fields.pricing, pricing);
+  for (const patch of [
+    { bestValue: "" },
+    { bestValue: "X".repeat(33) },
+    { savingsLabel: "Save {amount}" },
+    { equivalentLabel: "No amount" },
+    { savingsBasis: "<invalid>" },
+  ]) {
+    const fields = { ...backup.fields, pricing: { ...pricing, ...patch } };
+    assert.throws(() => validateBackup({ ...backup, fields }));
+  }
+  const invalid = { ...pricing, annualTerm: "" };
+  assert.throws(() =>
+    validateBackup({ ...backup, fields: { ...backup.fields, pricing: invalid } }),
+  );
+  globalThis.__politestTestAdapter = testStore({ empty: true });
+  await restoreContent(backup);
+  assert.deepEqual((await siteFields()).pricing, pricing);
+});

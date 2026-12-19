@@ -35,7 +35,10 @@ export async function validSiteAuthorization(authorization, expectedDigest) {
 }
 
 export function isServiceRequest(request) {
-  if (request.method === "GET" && request.nextUrl.pathname === "/api/marketing/daily") {
+  if (
+    request.method === "GET" &&
+    ["/api/marketing/daily", "/api/billing/reconcile"].includes(request.nextUrl.pathname)
+  ) {
     return /^Bearer \S+$/.test(request.headers.get("authorization") || "");
   }
   if (request.method !== "POST") return false;

@@ -171,9 +171,16 @@ test("all 60 topic banks, every level and all 48,000 playable answer keys", () =
     (i) => i.live?.kind === "lesson" && data.byHash.get(i.live.hash).patterns,
   );
   assert.equal(lessons.length, 60);
-  assert.equal(lessons.filter((i) => i.live.access === "free").length, 18);
+  const freeLessons = lessons.filter((i) => i.live.access === "free");
+  // Editorial snapshots can change the free selection without changing the exercise bank.
+  if (process.env.POLITEST_TEST_SNAPSHOT) {
+    assert.ok(freeLessons.length > 0 && freeLessons.length < lessons.length);
+  } else {
+    assert.equal(freeLessons.length, 24);
+  }
   for (const item of lessons) {
     const pack = data.byHash.get(item.live.hash);
+    assert.equal(item.live.access, pack.topic.access);
     for (const type of Object.keys(formats)) {
       const used = new Set();
       for (const stage of difficulties)
