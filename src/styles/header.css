@@ -363,7 +363,7 @@ body:has(.mobile-menu[open]) {
   align-items: center;
 }
 .header-items {
-  gap: clamp(1rem, 2.5vw, 2.25rem);
+  justify-content: space-evenly;
   font-size: 0.9375rem;
   font-weight: 650;
 }
