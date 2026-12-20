@@ -1,7 +1,8 @@
-/* Reserve the bar's full height, including its border, even while it slides away. */
+/* Reserve both rows and the outer border even while the header slides away. */
 html:has(.site-header) {
-  --site-bar-height: 86px;
-  --site-header-height: calc(var(--site-bar-height) + 1px);
+  --site-bar-height: 3.75rem;
+  --site-nav-height: 2.5rem;
+  --site-header-height: calc(var(--site-bar-height) + var(--site-nav-height) + 2px);
   --header-motion: 320ms cubic-bezier(0.22, 1, 0.36, 1);
   scroll-padding-top: calc(var(--site-header-height) + 1rem);
 }
@@ -32,35 +33,36 @@ body:has(.site-header) {
     transition: none;
   }
 }
-@media (72rem <= width < 86rem) {
-  .site-header > .container {
-    padding-inline: clamp(1.25rem, calc(24vw - 16rem), var(--container-gutter));
-  }
-  .site-bar > div,
-  .site-bar > div > div {
-    column-gap: 0.75rem;
-  }
+.site-nav {
+  border-top: 1px solid var(--color-line);
+  background: color-mix(in srgb, var(--color-brand) 3%, var(--color-surface));
+}
+@media (width >= 52rem) {
   .site-bar > .passly-brand {
-    font-size: 1.85rem;
+    font-size: 1.7rem;
+    gap: 0.4rem;
   }
   .site-bar > .passly-brand svg {
-    width: 2.25rem;
+    width: 2.125rem;
+    height: auto;
   }
-  .site-bar > div {
-    font-size: 0.9375rem;
+  .site-bar .btn-small,
+  .site-bar .theme-toggle {
+    min-height: 2.5rem;
+    height: 2.5rem;
   }
-  .site-bar .btn-small {
-    padding-inline: 0.875rem;
-  }
-  .site-bar .header-items {
-    font-size: 0.9375rem;
-    gap: clamp(0.75rem, calc(3vw - 1.4rem), 1.125rem);
+  .site-bar .theme-toggle {
+    width: 2.5rem;
   }
 }
 /* The trigger and the native dialog share the same bar geometry. */
-@media (width < 72rem) {
+@media (width < 52rem) {
   html:has(.site-header) {
     --site-bar-height: calc(4.25rem + env(safe-area-inset-top));
+    --site-header-height: calc(var(--site-bar-height) + 1px);
+  }
+  .site-nav {
+    display: none;
   }
   .site-bar {
     padding-top: env(safe-area-inset-top);
@@ -361,7 +363,8 @@ body:has(.mobile-menu[open]) {
   align-items: center;
 }
 .header-items {
-  gap: 1rem;
+  gap: clamp(1rem, 2.5vw, 2.25rem);
+  font-size: 0.9375rem;
   font-weight: 650;
 }
 .header-item {
@@ -370,11 +373,13 @@ body:has(.mobile-menu[open]) {
 .header-items .header-parent {
   white-space: nowrap;
 }
-.header-destination,
-.header-parent button {
+.header-parent > :is(a, button) {
   display: flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--site-nav-height);
+}
+.header-parent:has([aria-current], [data-current]) {
+  box-shadow: inset 0 -2px var(--color-secondary);
 }
 .header-destination {
   flex: 1;
@@ -416,6 +421,10 @@ body:has(.mobile-menu[open]) {
   border: 1px solid var(--color-line);
   border-radius: 1rem;
   box-shadow: var(--shadow-lift);
+}
+.header-item:nth-last-child(-n + 2) .header-submenu {
+  left: auto;
+  right: -1rem;
 }
 .header-submenu a {
   display: flex;

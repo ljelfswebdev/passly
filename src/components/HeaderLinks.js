@@ -45,7 +45,7 @@ export default function HeaderLinks({ links, current }) {
       list.current?.querySelector('[aria-expanded="true"]')?.focus();
       dismiss();
     }
-    const desktop = window.matchMedia("(min-width: 72rem)");
+    const desktop = window.matchMedia("(min-width: 52rem)");
     desktop.addEventListener("change", dismiss);
     document.addEventListener("pointerdown", outside);
     document.addEventListener("keydown", escape);

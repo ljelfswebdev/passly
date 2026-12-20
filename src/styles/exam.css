@@ -335,12 +335,47 @@
   display: flex;
   align-items: center;
   gap: 0.85rem;
-  padding: 1.25rem 1.5rem;
+  padding: 1rem 1.5rem;
   color: var(--ink-level);
   background: var(--paper);
 }
-.listening-heading + div .exam-link:first-child {
+.listening-card .exam-link {
+  padding-block: 0.75rem;
+}
+.listening-card .exam-go {
+  flex-shrink: 0;
+}
+.listening-heading + div > .exam-link:first-child {
   border-top: 0;
+}
+.listening-more > summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 3rem;
+  border-top: 1px solid var(--color-line);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--color-secondary);
+  list-style: none;
+}
+.listening-more > summary::-webkit-details-marker {
+  display: none;
+}
+.listening-more > summary:focus-visible {
+  outline-offset: -3px;
+}
+.listening-more > summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.listening-more[open] .listening-expand,
+.listening-more:not([open]) .listening-collapse {
+  display: none;
+}
+.listening-more[open] > summary svg {
+  transform: rotate(180deg);
 }
 .level-shortcuts {
   display: flex;
@@ -355,6 +390,10 @@
   color: var(--ink-level);
   background: var(--paper);
   border-radius: 2rem;
+}
+.listening-levels a {
+  padding: 0.5rem 0.875rem;
+  font-size: 0.875rem;
 }
 .level-shortcuts a:hover {
   text-decoration: underline;
@@ -383,6 +422,18 @@
   .level-shortcuts a {
     font-size: 0.85rem;
     padding: 0.65rem 0.85rem;
+  }
+}
+
+@media (width < 40rem) {
+  .listening-levels a {
+    flex: 1 1 21%;
+    text-align: center;
+    padding-inline: 0.25rem;
+  }
+  .listening-card .study-badge {
+    padding-inline: 0.625rem;
+    font-size: 0.75rem;
   }
 }
 

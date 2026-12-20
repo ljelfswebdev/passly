@@ -7,6 +7,7 @@ import {
   searchCopy,
   skillFields,
   validateSkills,
+  validateListeningControls,
   validateClassroom,
   pricingFields,
   termFields,
@@ -183,6 +184,11 @@ export async function saveSite(user, { version, changes }) {
     }
     if (section === "instructions" && input?.audioClock !== undefined) {
       site.fields.instructions.audioClock ??= "";
+    }
+    if (section === "listings" && input?.listening) {
+      const controls = validateListeningControls(input.listening);
+      if (controls && site.fields.listings.listening)
+        Object.assign(site.fields.listings.listening, controls);
     }
     if (section === "listings" && input?.mocks) {
       validateSkills(input.mocks);

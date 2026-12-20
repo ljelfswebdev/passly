@@ -31,6 +31,15 @@ export function searchCopy(input) {
     ),
   };
 }
+export function validateListeningControls(listening) {
+  if (
+    !listening ||
+    (!Object.hasOwn(listening, "showMore") && !Object.hasOwn(listening, "showLess"))
+  )
+    return;
+  return record(listening, "showMore showLess", "listings.listening", 48);
+}
+
 export const skillFields = [
   "skillLabel",
   "skillAll",

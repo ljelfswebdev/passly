@@ -218,6 +218,27 @@ try {
     limited: true,
     invitations: [],
   });
+  if (snapshot.fields.listings.listening) {
+    const page = await visit("/listening");
+    const cards =
+      page.body.match(/<article[^>]*class="[^"]*listening-card[^"]*"[^>]*>[\s\S]*?<\/article>/g) ||
+      [];
+    const catalogue = Object.values(snapshot.items)
+      .map((item) => item.live)
+      .filter((item) => item?.hasAudio);
+    const routes = new Set(catalogue.flatMap((item) => item.routes));
+    assert.equal(cards.length, routes.size);
+    for (const route of routes) {
+      const total = catalogue.filter((item) => item.routes.includes(route)).length;
+      const card = cards.find((html) => html.includes('id="' + route + '"'));
+      assert.ok(card, route);
+      const [preview, extra] = card.split('<details class="listening-more">');
+      const count = (html) => html?.match(/class="exam-link(?: |")/g)?.length || 0;
+      assert.equal(count(preview), Math.min(4, total));
+      assert.equal(count(extra), Math.max(0, total - 4));
+      if (routes.size > 1) assert.ok(page.body.includes('href="#' + route + '"'));
+    }
+  }
   const home = await visit("/");
   assert.equal(home.status, 200);
   assert.doesNotMatch(home.body, /href="\/pruebas/);
@@ -231,6 +252,9 @@ try {
   assert.match(head, /<meta name="description" content="[^"]+"/);
   assert.match(home.body, /<img[^>]*fetchpriority="high"[^>]*class="banner-photo/i);
   assert.match(home.body, /aria-controls="movil"[^>]*aria-expanded="false"/);
+  const guestBar = home.body.match(/<header[^>]*>[\s\S]*?<nav aria-label="Principal"/)?.[0];
+  assert.ok(guestBar);
+  assert.doesNotMatch(guestBar, /href="\/diagnostico"/);
   const menu = home.body.match(/<dialog[^>]*id="movil"[^>]*>[\s\S]*?<\/dialog>/)?.[0];
   assert.ok(menu && !menu.match(/<dialog[^>]*\bopen\b/));
   for (const link of [
@@ -391,7 +415,6 @@ try {
     "/requisitos",
     "/certificados/cambridge-a2-key",
     "/certificados/cambridge-b1-preliminary",
-    ...(snapshot.fields.listings.listening ? ["/listening"] : []),
     ...snapshot.revisions
       .filter((r) => r.pack.kind === "route" && ["B2", "C1"].includes(r.pack.level))
       .map((r) => "/certificados/" + r.key),
@@ -562,6 +585,9 @@ try {
     const bar = header.split("<dialog")[0];
     assert.match(bar, /href="\/mi-cuenta"/);
     assert.match(bar, /Mi cuenta/);
+    const nav = bar.indexOf('<nav aria-label="Principal" class="site-nav">');
+    assert.ok(nav > bar.indexOf('href="/mi-cuenta"'));
+    assert.ok(bar.indexOf('class="header-items"') > nav);
     assert.match(bar, /site-header fixed inset-x-0 top-0/);
     assert.doesNotMatch(header, /Continuar|href="\/intentos\//);
     assert.match(bar, /Activar modo oscuro/);

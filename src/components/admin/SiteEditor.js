@@ -176,6 +176,8 @@ const labels = {
   grammar: ["Grammar", "Gramática"],
   practice: ["Practice", "Práctica"],
   tracks: ["Question count label", "Etiqueta para el número de preguntas"],
+  showMore: ["Expand listening list", "Ampliar lista de audios"],
+  showLess: ["Collapse listening list", "Reducir lista de audios"],
   related: ["Questions for the same recording", "Preguntas de la misma grabación"],
   descriptor: ["Brand subtitle", "Subtítulo de marca"],
   nextPaper: ["Next paper", "Siguiente prueba"],

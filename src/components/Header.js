@@ -98,7 +98,7 @@ export default function Header({
   }, [path]);
 
   useEffect(() => {
-    const desktop = window.matchMedia("(min-width: 72rem)");
+    const desktop = window.matchMedia("(min-width: 52rem)");
     const dismiss = () => menu.current?.close();
     desktop.addEventListener("change", dismiss);
     window.addEventListener("popstate", dismiss);
@@ -116,41 +116,31 @@ export default function Header({
       <div className="container">
         <div className="site-bar flex items-center justify-between gap-2">
           <Brand descriptor={descriptor} />
-          <nav aria-label="Principal" className="hidden min-w-0 min-[72rem]:block">
-            <HeaderLinks key={path} links={nav} current={current} />
-          </nav>
-          <div className="flex shrink-0 items-center gap-2 min-[72rem]:gap-4">
+          <div className="flex shrink-0 items-center gap-2 min-[52rem]:gap-4">
             <ThemeToggle className="theme-outside" />
             {signedIn ? (
               <Link
                 href={teacherLabel ? "/profesores" : "/mi-cuenta"}
                 className="btn btn-primary btn-small"
               >
-                <Icon className="hidden min-[72rem]:block" name="user" size={19} />
+                <Icon className="hidden min-[52rem]:block" name="user" size={19} />
                 {teacherLabel || "Mi cuenta"}
               </Link>
             ) : (
-              <>
-                <div className="hidden items-center gap-4 min-[72rem]:flex">
-                  <Link
-                    href="/login"
-                    className="inline-flex min-h-11 items-center gap-2 font-bold hover:text-secondary"
-                  >
-                    <Icon className="hidden min-[76rem]:block" name="user" size={19} />
-                    Iniciar sesión
-                  </Link>
-                  <Action size="small" variant="primary" href="/registro" icon={null}>
-                    Crear cuenta
-                  </Action>
-                </div>
-                <div className="min-[72rem]:hidden">
-                  <Action size="small" href="/diagnostico" icon={null}>
-                    Test gratis
-                  </Action>
-                </div>
-              </>
+              <div className="hidden items-center gap-4 min-[52rem]:flex">
+                <Link
+                  href="/login"
+                  className="inline-flex min-h-11 items-center gap-2 font-bold hover:text-secondary"
+                >
+                  <Icon name="user" size={19} />
+                  Iniciar sesión
+                </Link>
+                <Action size="small" variant="primary" href="/registro" icon={null}>
+                  Crear cuenta
+                </Action>
+              </div>
             )}
-            <div className="min-[72rem]:hidden">
+            <div className="min-[52rem]:hidden">
               <button
                 type="button"
                 aria-controls="movil"
@@ -166,6 +156,11 @@ export default function Header({
           </div>
         </div>
       </div>
+      <nav aria-label="Principal" className="site-nav">
+        <div className="container">
+          <HeaderLinks key={path} links={nav} current={current} />
+        </div>
+      </nav>
       <dialog
         ref={menu}
         id="movil"

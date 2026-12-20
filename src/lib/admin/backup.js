@@ -3,6 +3,7 @@ import { validateAdventures } from "./adventures.js";
 import { readRevision, prepareRevision } from "./revision-storage.js";
 import {
   validateJuniors,
+  validateListeningControls,
   validateTeacherEnglish,
   validateStudio,
   searchCopy,
@@ -150,6 +151,7 @@ export function validateBackup(data) {
   )
     fail();
   const listening = data.fields.listings?.listening;
+  validateListeningControls(listening);
   if (listening || data.revisions.some((row) => row.pack.questions?.some((q) => q.audio))) {
     const fields = [
       listening?.title,

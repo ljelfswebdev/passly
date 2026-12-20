@@ -228,3 +228,24 @@ test("the listening clock notice is editable, validated and restorable", async (
   snapshot.fields.instructions.audioClock = "<script>";
   assert.throws(() => validateBackup(snapshot));
 });
+
+test("listening list controls are editable, validated together and restorable", async () => {
+  const { data } = sample(true);
+  globalThis.__politestTestAdapter = testStore({ empty: true });
+  await restoreContent(data);
+  const admin = { role: "admin", _id: "test-admin" };
+  const { listings } = data.fields;
+  const controls = { showMore: "Test expand", showLess: "Test collapse" };
+  const listening = { ...listings.listening, ...controls };
+  const save = (values) =>
+    saveSite(admin, { version: 1, changes: { listings: { ...listings, listening: values } } });
+  await assert.rejects(save({ ...listening, showMore: " " }));
+  await assert.rejects(save({ ...listening, showLess: "<script>" }));
+  await save(listening);
+  const snapshot = await exportContent(admin);
+  globalThis.__politestTestAdapter = testStore({ empty: true });
+  await restoreContent(snapshot);
+  assert.deepEqual((await exportContent(admin)).fields.listings.listening, listening);
+  delete snapshot.fields.listings.listening.showLess;
+  assert.throws(() => validateBackup(snapshot));
+});
