@@ -1,3 +1,4 @@
+import ChallengeCard from "@/components/learning/ChallengeCard";
 import { examProgress } from "@/lib/learning/mocks";
 import Offline from "./Offline";
 import { coachControls } from "@/lib/learning/coach-labels";
@@ -99,6 +100,7 @@ export default async function Campus({ history, user, data }) {
           </Action>
         </div>
       </div>
+      <ChallengeCard history={history} user={user} route={user.route} />
       {data.settings.studio && <Setup data={data} user={user} />}
       {data.settings.studio && (
         <Daily

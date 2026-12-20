@@ -13,13 +13,16 @@ export async function recordingFor(id, question, owner, user) {
 export async function recordingData(attempt, question) {
   const item = attempt.questions.find((q) => q.id === question);
   const complete = question === "complete" && attempt.playback;
-  if (attempt.mode !== "paper" || (!complete && !item?.hasAudio)) {
+  if (
+    !["paper", "rehearsal", "recovery", "challenge"].includes(attempt.mode) ||
+    (!complete && !item?.hasAudio)
+  ) {
     throw new RequestError("Audio no disponible.", 404);
   }
-  const paper = await revision(attempt.revision);
+  const paper = await revision(item?.audioRevision || attempt.revision);
   if (complete && paper.programme) return programmeAudio(paper);
   if (!item?.hasAudio) throw new RequestError("Audio no disponible.", 404);
-  const source = item.audioFrom || question;
+  const source = item.trackId || item.audioFrom || question;
   const track = paper.questions.find((q) => q.id === source);
   if (!track?.audio) throw new RequestError("Audio no disponible.", 404);
   return Buffer.from(track.audio, "base64");

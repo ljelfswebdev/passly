@@ -19,6 +19,8 @@ export function testStore({ empty = false, posts = false, payments = false } = {
       _id: "main",
       fields: data.fields,
       diagnostic: data.diagnostic,
+      ...(data.challenges && { challenges: data.challenges }),
+      ...(data.adventures && { adventures: data.adventures }),
       v: 1,
     });
     for (const r of data.revisions) table("revisions").set(r._id, r);

@@ -80,6 +80,7 @@ export function familySummary(data, history, user, now) {
   const week = weeklyReport(recent, now, user.zone);
   return {
     title: profile.short,
+    route,
     sessions: recent.length,
     activeDays,
     week: week.current,

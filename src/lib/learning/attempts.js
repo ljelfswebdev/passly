@@ -1,11 +1,27 @@
+import { examLevels } from "./challenge-fields.js";
+import { weeklyChallenge, challengeRound, challengeId, skillOf } from "./challenges.js";
+import { guidance } from "./progression.js";
+import { skillPractice, weakQuestion, examPractice, topicPractice } from "./recovery.js";
 import { practiceSet, sessionLength } from "./practice-bank.js";
 import { randomUUID, randomInt } from "node:crypto";
 import { store, conflict, update } from "../db.js";
 import { RequestError } from "../request-error.js";
 import { readPublished, revision } from "../admin/catalogue.js";
-import { applyChange, marks, check, project, openTask } from "./assessment.js";
+import {
+  challengeComplete,
+  correction,
+  applyChange,
+  marks,
+  check,
+  project,
+  openTask,
+  solved,
+} from "./assessment.js";
+import { mysteryFor, mysteryId, mysteryWeek } from "./mysteries.js";
 import { isJunior } from "./juniors.js";
-import { membership, permitted } from "../billing/access.js";
+import { missionFor, eligibleGame, evidence, rehearsalItems } from "./missions.js";
+import { adventureId, paintedParts } from "./adventures.js";
+import { membership, permitted, isTeacher } from "../billing/access.js";
 import { linkedBlock } from "./anchors.js";
 import { formats, tilesFor, matchesFormat } from "./exercises.js";
 import { siteDocument } from "../admin/site.js";
@@ -82,14 +98,19 @@ export function freezeRound(questions) {
   });
 }
 
-export function history(owner) {
+export async function history(owner) {
   return owner
-    ? store().list("attempts", { owner }, "started", 10000, {
-        questions: 0,
-        answers: 0,
-        checked: 0,
-        flags: 0,
-      })
+    ? (
+        await store().list("attempts", { owner }, "started", 10000, {
+          questions: 0,
+          answers: 0,
+          checked: 0,
+          flags: 0,
+          repairs: 0,
+          drafts: 0,
+          coach: 0,
+        })
+      ).filter((a) => !a.team)
     : [];
 }
 export async function start(input, owner, user) {
@@ -107,6 +128,11 @@ export async function start(input, owner, user) {
     questions,
     deadline,
     pendingAudioSeconds,
+    story,
+    challenge,
+    coach,
+    format,
+    mock,
     interactive = false,
     playback,
     hash,
@@ -116,7 +142,147 @@ export async function start(input, owner, user) {
   const { mode } = input;
   let examDate = user?.examDate || "";
   const allowed = lessons.filter((l) => permitted(l, user));
-  if (mode === "diagnostic") {
+  const team = mode === "adventure" && input.team === true;
+  if (mode === "challenge") {
+    route = input.route;
+    const path = input.path;
+    if (
+      !owner ||
+      !["speaking", "writing"].includes(path) ||
+      !profiles.some((p) => p.id === route) ||
+      input.caseIndex !== undefined
+    )
+      fail();
+    const site = await siteDocument();
+    const current = weeklyChallenge(site.challenges, route, Date.now(), user?.zone);
+    if (!current) fail();
+    const { index, week, entry } = current;
+    const saved = previous.find(
+      (a) =>
+        a.mode === mode &&
+        a.route === route &&
+        a.challenge.week === week &&
+        a.challenge.path === path,
+    );
+    if (saved) return project(await owned(saved._id, owner, user));
+    challenge = { week, index, path, level: examLevels[route], brief: entry.brief };
+    title = entry.title;
+    hash = "v" + site.v;
+    source = route + "-challenge-" + index;
+    const recent = previous
+      .filter((a) => a.route === route && a.submitted && permitted(a, user))
+      .sort((a, b) => b.submitted - a.submitted);
+    const extra = await skillPractice(
+      recent,
+      route,
+      { lessons, papers },
+      (item) => item.access === "free" || (item.kind === "lesson" && permitted(item, user)),
+    );
+    questions = challengeRound(site.challenges, route, index, path, recent, extra);
+    // A member's targeted questions follow the source lesson's permissions,
+    // including on resume, review and subsequent uses of their history.
+    if (
+      questions.some(
+        (q) => q.topicId && allowed.some((t) => t.id === q.topicId && t.access === "plus"),
+      )
+    ) {
+      access = "plus";
+    }
+  } else if (mode === "tune" || mode === "recovery") {
+    if (typeof input.attempt !== "string") fail();
+    const prior = await owned(input.attempt, owner, user);
+    route = prior.route;
+    const copy = settings.challenges;
+    const advice = guidance(
+      { ...prior, mock: prior.mock || papers.find((p) => p.id === prior.source)?.mock },
+      lessons,
+      user,
+      copy,
+      true,
+    );
+    if (!advice || !(advice.request.mode === mode || (mode === "tune" && advice.advance))) fail();
+    const target = weakQuestion(prior);
+    coach = {
+      group: target.group,
+      prompt: target.prompt,
+      example: correction(target, prior.answers[target.id]),
+    };
+    if (mode === "tune") {
+      const lesson = allowed.find((t) => t.id === prior.topic);
+      stage = advice.advance ? advice.request.stage : prior.stage;
+      questions = await topicPractice(lesson, { ...prior, stage }, previous, settings);
+      topic = source = lesson.id;
+      access = lesson.access;
+      hash = lesson.hash;
+
+      format = prior.format;
+      title = copy.practice + " · " + lesson.title.en;
+    } else {
+      const round = await examPractice(prior, papers, user, previous);
+      questions = round.questions;
+      source = round.paper.id;
+      hash = round.paper.hash;
+      access = round.paper.access === "plus" || prior.access === "plus" ? "plus" : "free";
+      title = copy.recover + " · " + target.group;
+    }
+  } else if (mode === "mystery") {
+    route = profiles.find((p) => p.id === input.route)?.id;
+    if (
+      !isJunior(route) ||
+      input.team ||
+      !owner ||
+      input.caseIndex !== undefined ||
+      input.assignment !== undefined
+    )
+      fail();
+    const now = Date.now();
+    const { week } = mysteryWeek(now, user?.zone);
+    const saved = previous.find(
+      (a) => a.mode === mode && a.route === route && a.story?.week === week,
+    );
+    if (saved) return project(await owned(saved._id, owner, user));
+    const site = await siteDocument();
+    const mystery = mysteryFor(
+      site.adventures,
+      route,
+      previous.filter((a) => permitted(a, user)),
+      now,
+      user?.zone,
+    );
+    story = mystery.story;
+    questions = mystery.questions;
+    source = route + "-mystery-" + week;
+    title = story.title;
+    hash = "v" + site.v;
+  } else if (mode === "adventure") {
+    if (team && (!isTeacher(user) || owner !== user._id)) fail("Acceso restringido.", 403);
+    route = profiles.find((p) => p.id === input.route)?.id;
+    if (!isJunior(route)) fail();
+    const site = await siteDocument();
+    const mission = missionFor(
+      site.adventures,
+      route,
+      input.stop,
+      previous,
+      dayKey(Date.now(), user?.zone),
+      team,
+    );
+    story = mission.story;
+    questions = mission.questions;
+    title = story.title;
+    hash = "v" + site.v;
+    source = adventureId(route, input.stop);
+  } else if (mode === "rehearsal") {
+    if (typeof input.attempt !== "string") fail();
+    const prior = await owned(input.attempt, owner, user);
+    if (!permitted(prior, user)) fail("Acceso restringido.", 403);
+    questions = rehearsalItems(prior);
+    hash = prior.revision;
+    route = prior.route;
+    access = prior.access;
+    title = prior.title;
+    source = "rehearsal";
+  } else if (mode === "diagnostic") {
     route = profiles.find((r) => r.id === input.route)?.id || "unknown";
     examDate =
       /^\d{4}-\d{2}-\d{2}$/.test(input.date) && !isNaN(Date.parse(input.date)) ? input.date : "";
@@ -193,11 +359,12 @@ export async function start(input, owner, user) {
       input.timed !== true &&
       !paper.mock &&
       isJunior(paper.route) &&
-      paper.questions.every((q) => q.play && !openTask(q));
+      paper.questions.every((q) => q.play && (!openTask(q) || q.type === "speaking"));
     if (paper.programme) {
       const { continuous, individual, help } = paper.programme;
       playback = { continuous, individual, help };
     }
+    mock = !!p.mock;
     source = p.id;
     if (["vocabulary", "recall", "dictation"].includes(p.training)) deck = p.deck;
     hash = p.hash;
@@ -418,7 +585,13 @@ export async function start(input, owner, user) {
   const a = {
     _id: randomUUID(),
     owner,
-    format: mode === "focus" ? input.format : undefined,
+    ...(story && { story }),
+    ...(team && { team: true, expireAt: new Date(now + 86400000) }),
+    ...(mode === "rehearsal" && { rehearsal: true }),
+    ...(challenge && { challenge }),
+    ...(coach && { coach }),
+    ...(mock && { mock }),
+    format: mode === "focus" ? input.format : format,
     ...(mode === "focus" &&
       input.topic &&
       questions[0].play &&
@@ -458,11 +631,24 @@ export async function start(input, owner, user) {
     submitted: null,
     ...(!user ? { expireAt: new Date(now + 30 * 86400000) } : {}),
   };
+  if (mode === "rehearsal" || eligibleGame(a)) a.casual = true;
+  if (mode === "challenge") {
+    a._id = challengeId(owner, route, challenge.week, challenge.path);
+    await store().insertMissing("attempts", [{ ...a, v: 1 }]);
+    return project(await owned(a._id, owner, user));
+  }
+  if (mode === "mystery") {
+    // A second tab starting the same case must receive the same frozen deck.
+    a._id = mysteryId(owner, route, story.week);
+    await store().insertMissing("attempts", [{ ...a, v: 1 }]);
+    return project(await owned(a._id, owner, user));
+  }
   return project(await store().save("attempts", a));
 }
 export async function owned(id, owner, user) {
   const a = owner && (await store().get("attempts", id));
   if (!a || a.owner !== owner) fail("No se encuentra este intento.");
+  if (a.team && !isTeacher(user)) fail("Acceso restringido.", 403);
   if (!a.submitted && !a.deadline && !permitted(a, user))
     fail("Tu borrador está guardado. Revisa tu plan para continuar.", 403);
   return a;
@@ -473,6 +659,7 @@ export async function saveAnswer(id, owner, user, input) {
     // must read the original deadline, even if they race the first write.
     const attempt = await update("attempts", id, (a) => {
       if (!owner || a.owner !== owner) fail();
+      if (a.team && !isTeacher(user)) fail("Acceso restringido.", 403);
       if (a.submitted || a.deadline) return null;
       if (!permitted(a, user)) fail("Acceso restringido.", 403);
       if (!a.pendingAudioSeconds) return null;
@@ -524,16 +711,29 @@ export async function submit(id, owner, user, expected) {
 async function finishAttempt(id, owner, user, expected, worksheetAnswers) {
   return update("attempts", id, (a) => {
     if (!owner || a.owner !== owner) fail();
+    if (a.team && !isTeacher(user)) fail("Acceso restringido.", 403);
     if (a.submitted) return null;
     if (!a.deadline && !permitted(a, user)) fail("Acceso restringido.", 403);
     const now = Date.now();
     if (expected !== undefined && expected !== a.v && (!a.deadline || a.deadline > now)) conflict();
+    if (a.challenge && !challengeComplete(a)) fail("Completa el reto.", 409);
     if (worksheetAnswers) a.answers = worksheetAnswers;
+    if (a.mode === "mystery") {
+      if (!a.questions.every((q) => solved(a, q))) fail("Completa el reto.", 409);
+      a.story.ending = a.questions.at(-1).resolution;
+    }
     a.submitted = Math.min(now, a.deadline || now);
     a.localDay = dayKey(a.submitted, user?.zone);
     a.score = marks(a.questions, a.answers);
     if (a.score.review)
       a.openAnswered = a.questions.some((q) => openTask(q) && a.answers[q.id]?.trim());
+    if (a.casual) {
+      a.completed =
+        a.questions.some((q) => a.checked[q.id]) &&
+        a.questions.every((q) => a.checked[q.id] || openTask(q));
+      const picture = paintedParts(a.questions, { ...a.answers, ...a.repairs });
+      if (Object.keys(picture).length) a.picture = picture;
+    }
     a.results = a.questions.map((q, index) => ({
       key: a.deck ? a.deck + "/" + index : (q.topicId || a.source) + "/" + (q.objective || q.group),
       ...(a.deck && { deck: a.deck, source: a.source }),
@@ -545,6 +745,12 @@ async function finishAttempt(id, owner, user, expected, worksheetAnswers) {
       label: a.deck ? q.group + " · " + (index + 1) : q.group || q.hint || q.slug,
       correct: check(q, a.answers[q.id]),
       open: openTask(q),
+      ...(Object.hasOwn(examLevels, a.route) && {
+        skill: skillOf(q),
+        stage: q.stage || a.stage,
+        helped: !!a.assisted[q.id],
+      }),
+      ...(a.casual && evidence(a, q)),
     }));
     a.usedHints = Object.keys(a.assisted).length > 0;
     return a;

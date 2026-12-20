@@ -31,7 +31,7 @@ export default async function Page({ params }) {
       </Section>
     );
   const [tasks, works] = await Promise.all([
-    assignments(room),
+    assignments(room, student),
     summaries(room, { student: student.id }),
   ]);
   return (

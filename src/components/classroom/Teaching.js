@@ -3,7 +3,7 @@ import Link from "../SiteLink";
 import { needsPractice, reuseTasks, paperFollowUp } from "@/lib/classroom/reinforcement";
 import { coachControls } from "@/lib/learning/coach-labels";
 import { classroomFormat } from "@/lib/classroom/planning";
-import { exerciseOptions, questionsFor } from "@/lib/classroom/assignments";
+import { challengeLibrary, exerciseOptions, questionsFor } from "@/lib/classroom/assignments";
 import { teachingFormats } from "@/lib/classroom/planning";
 import { stages } from "@/lib/learning/constants";
 import { summaries } from "@/lib/classroom/work";
@@ -19,6 +19,8 @@ async function teachingPriorities(room, assignment, works, data) {
   return Promise.all(
     issues.map(async (issue) => {
       const { task, hardest } = issue;
+      // Personalised turns at the same position may be different for every pupil.
+      if (["mystery", "challenge"].includes(task.kind)) return { ...issue, prompts: [] };
       const { questions } = await questionsFor(task, data.settings);
       const prompts = hardest.flatMap(([index, count]) => {
         const q = questions[index];
@@ -47,9 +49,17 @@ export async function recommendations(room, assignment, user, data, works, prepa
       works || (await summaries(room, { assignment: assignment._id })),
       data,
     ));
+  const followUps = issues.some(({ task }) => task.kind === "challenge")
+    ? await challengeLibrary(data.profiles, data.settings.classroom.lang)
+    : [];
   const tasks = [];
   for (const row of issues) {
     const task = row.task;
+    if (task.kind === "challenge") {
+      const boost = followUps.find((item) => item.route === task.route && item.path === "boost");
+      if (boost && !tasks.some((t) => t.id === boost.id)) tasks.push(boost);
+      continue;
+    }
     if (task.kind === "paper") {
       const item = paperFollowUp(task, assignment, data);
       if (item && !tasks.some((t) => t.id === item.id)) tasks.push(item);
@@ -98,19 +108,22 @@ export async function Teaching({ room, assignment, works, data, base, user }) {
   const suggested = room.archived
     ? []
     : await recommendations(room, assignment, user, data, works, issues);
+  const printable = !assignment.tasks.some((task) => ["mystery", "challenge"].includes(task.kind));
+  if (!printable && !issues.length) return null;
   return (
     <div className="panel grid min-w-0 gap-4 p-5 print:hidden">
       <h2 className="h4">{c.tools}</h2>
       <div className="flex flex-wrap gap-2">
-        {["sheet", "key", "present", "plan"].map((tool) => (
-          <Link
-            key={tool}
-            className="btn btn-primary-outline btn-small"
-            href={url + "&material=" + tool}
-          >
-            {c[tool]}
-          </Link>
-        ))}
+        {printable &&
+          ["sheet", "key", "present", "plan"].map((tool) => (
+            <Link
+              key={tool}
+              className="btn btn-primary-outline btn-small"
+              href={url + "&material=" + tool}
+            >
+              {c[tool]}
+            </Link>
+          ))}
         {!room.archived && reuseTasks(assignment, data) && (
           <Link href={url + "&nueva=plantilla"} className="btn btn-primary-outline btn-small">
             {c.reuse}

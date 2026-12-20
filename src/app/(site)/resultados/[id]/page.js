@@ -1,3 +1,9 @@
+import { weakQuestion } from "@/lib/learning/recovery";
+import { guidance } from "@/lib/learning/progression";
+import { examLevels } from "@/lib/learning/challenge-fields";
+import { siteDocument } from "@/lib/admin/site";
+import { playCopy } from "@/lib/learning/junior-copy";
+import Recap from "@/components/juniors/Recap";
 import { isJunior } from "@/lib/learning/juniors";
 import ExamVocabulary from "@/components/learning/ExamVocabulary";
 import { nextSeries } from "@/lib/learning/study";
@@ -32,7 +38,7 @@ export default async function Page({ params, searchParams }) {
   if (!a.submitted) redirect("/intentos/" + id);
   const access = permitted(a, user);
   const {
-    settings: { instructions, listings, studio, juniors },
+    settings: { instructions, listings, studio, juniors, challenges: copy },
     lessons,
     papers,
     profiles,
@@ -43,7 +49,11 @@ export default async function Page({ params, searchParams }) {
     mockExams(profiles, papers).find((group) => group.parts.some((p) => p.id === a.source));
   const nextPaper = exam && exam.parts[exam.parts.findIndex((p) => p.id === a.source) + 1];
   const source = papers.find((p) => p.id === a.source);
+  const advice = guidance({ ...a, mock: a.mock || source?.mock }, lessons, user, copy, true);
+  const weak = advice && !advice.advance ? weakQuestion(a) : null;
   const alternative =
+    !advice &&
+    a.mode === "paper" &&
     source &&
     studio &&
     access &&
@@ -66,6 +76,22 @@ export default async function Page({ params, searchParams }) {
   const second =
     a.mode === "lesson" && a.part === 0 && a.score.total === 5 && a.stage !== "selfTest";
   const review = (await searchParams).ver;
+  if (a.casual && access && !review && juniors) {
+    const site = await siteDocument();
+    const chapters = site.adventures?.levels?.[a.route];
+    const stop = a.story?.stop + 1;
+    const next = chapters?.[stop] && { title: chapters[stop].title, stop };
+    return (
+      <Recap
+        attempt={a}
+        copy={playCopy(site)}
+        juniors={juniors}
+        studio={studio}
+        next={next}
+        alternative={alternative}
+      />
+    );
+  }
   const filters = [
     ["todas", "Todas", () => true],
     [
@@ -84,6 +110,60 @@ export default async function Page({ params, searchParams }) {
   return (
     <Section layout="mx-auto grid max-w-[970px] gap-6">
       <Head label="Resultados" title={a.title} />
+      {a.challenge && copy && access && (
+        <div className="exam-quest lg:!grid-cols-1">
+          <strong className="quest-caption">
+            ✓ {copy.won} · {s.correct}/{s.total}
+          </strong>
+          <h2 className="h4" lang="en">
+            {a.questions.at(-1).outcome}
+          </h2>
+          <p>{copy.intro}</p>
+          <Link className="btn btn-primary justify-self-start" href={"/practicar?ruta=" + a.route}>
+            {copy.return}
+          </Link>
+        </div>
+      )}
+      {advice && (
+        <div className="panel grid gap-4" id="refuerzo">
+          <h2 className="h4">{advice.title}</h2>
+          <p>{advice.text}</p>
+          {weak && (
+            <>
+              {a.mode === "paper" && <p>{copy.recoverHelp}</p>}
+              <strong>
+                {copy.example}
+                {weak.group && " · " + weak.group}
+              </strong>
+              {weak.hasAudio && (
+                <Listening
+                  attempt={id}
+                  question={weak.id}
+                  labels={instructions}
+                  studio={studio}
+                  cue={weak.cue}
+                  transcript={weak.transcript}
+                />
+              )}
+              {weak.passage && (
+                <details>
+                  <summary>Consultar texto</summary>
+                  <p className="whitespace-pre-line" lang="en">
+                    {weak.passage}
+                  </p>
+                </details>
+              )}
+              <p className="whitespace-pre-line">{weak.prompt}</p>
+              <Feedback review c={correction(weak, a.answers[weak.id])} />
+            </>
+          )}
+          <div className="justify-self-start">
+            <Begin data={advice.request} gold>
+              {advice.advance ? copy.train : copy.repair}
+            </Begin>
+          </div>
+        </div>
+      )}
       {access && firstMiss && (
         <div className="panel grid gap-3 border-l-4 border-secondary p-5">
           <h2 className="h4">
@@ -152,7 +232,7 @@ export default async function Page({ params, searchParams }) {
           {a.timed ? "Con cronómetro" : "Sin cronómetro"}
           {a.usedHints ? " · Con pistas" : ""}
           {a.repeat ? " · Con repeticiones" : ""}
-          {s.review > 0 && " · " + s.review + " tareas de autoevaluación"}
+          {s.review > 0 && " · Autoevaluación · " + s.review}
         </p>
         {juniors && isJunior(a.route) && (
           <Action href={"/juniors?ruta=" + a.route} variant="gold" icon="star">
@@ -179,7 +259,7 @@ export default async function Page({ params, searchParams }) {
                 Continuar al segundo bloque
               </Begin>
             )}
-            {focus && nextLevel && (
+            {focus && nextLevel && !(copy && Object.hasOwn(examLevels, a.route)) && (
               <Action
                 variant="gold"
                 href={
@@ -351,6 +431,13 @@ export default async function Page({ params, searchParams }) {
                   <div className="rounded-xl bg-tint p-4">
                     <b>{studio.proof}</b>
                     <p lang="en">{q.proof}</p>
+                  </div>
+                )}
+                {copy && a.drafts?.[q.id] && (
+                  <div className="quest-note whitespace-pre-wrap wrap-anywhere">
+                    <b>{copy.first}</b>
+                    <p lang="en">{a.drafts[q.id]}</p>
+                    <strong>{copy.revise}</strong>
                   </div>
                 )}
                 <Feedback review c={c} />

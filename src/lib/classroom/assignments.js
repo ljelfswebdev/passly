@@ -1,4 +1,6 @@
-import { randomUUID, randomInt } from "node:crypto";
+import { siteDocument } from "../admin/site.js";
+import { isJunior } from "../learning/juniors.js";
+import { createHash, randomUUID, randomInt } from "node:crypto";
 import { store } from "../db.js";
 import { readPublished, revision } from "../admin/catalogue.js";
 import { classroomFormat, teachingFormats } from "./planning.js";
@@ -15,8 +17,10 @@ export const released = (assignment) =>
   assignment.feedback === "immediate" ||
   (assignment.feedback === "after" && assignment.deadline && Date.now() >= assignment.deadline);
 
-export function assignments(room) {
-  return store().list("assignments", { room: room._id }, "created", 0);
+export const assignedTo = (row, student) => !row.audience || row.audience.includes(student.id);
+export async function assignments(room, student) {
+  const rows = await store().list("assignments", { room: room._id }, "created", 0);
+  return student ? rows.filter((row) => assignedTo(row, student)) : rows;
 }
 export async function assignmentIn(room, id) {
   const row = await store().get("assignments", validId(id));
@@ -108,13 +112,96 @@ export async function exerciseOptions(user, input) {
   return { hash: topic.hash, options };
 }
 
-async function chooseTask(input, data) {
+// A level shares one private revision across classes. Never pass the pack or
+// answer keys to the builder, or accept questions supplied by the client.
+export async function mysteryLibrary(profiles, lang, revisions = new Map()) {
+  const { adventures } = await siteDocument();
+  const weekly = adventures?.weekly;
+  if (!weekly?.teacher) return { items: [] };
+  const items = [];
+  for (const { id: route, level } of profiles) {
+    if (!isJunior(route) || !weekly.cases[route]?.length) continue;
+    const pack = {
+      kind: "mystery",
+      copy: adventures.copy,
+      levels: { [route]: adventures.levels[route] },
+      weekly: {
+        labels: weekly.labels,
+        cases: { [route]: weekly.cases[route] },
+        practice: { [route]: weekly.practice?.[route] || [] },
+      },
+    };
+    const hash = createHash("sha256").update(JSON.stringify(pack)).digest("hex");
+    revisions.set(hash, { _id: hash, key: "mystery:" + route, pack, created: Date.now() });
+    for (const [caseIndex, entry] of weekly.cases[route].entries()) {
+      items.push({
+        id: "mystery:" + route + ":" + caseIndex,
+        hash,
+        route,
+        level,
+        caseIndex,
+        kind: "mystery",
+        title: [level, caseIndex + 1, entry.title].join(" · "),
+        count: 4,
+      });
+    }
+  }
+  const { nameEn, nameEs, helpEn, helpEs } = weekly.teacher;
+  return { items, label: lang === "en" ? nameEn : nameEs, help: lang === "en" ? helpEn : helpEs };
+}
+
+export async function challengeLibrary(profiles, lang, revisions = new Map()) {
+  const { challenges } = await siteDocument();
+  const items = [];
+  if (!challenges) return items;
+  const copy = challenges.labels;
+  for (const { id: route, level } of profiles) {
+    const rows = challenges.levels[route];
+    if (!rows) continue;
+    const pack = { kind: "challenge", levels: { [route]: rows }, labels: copy };
+    const hash = createHash("sha256").update(JSON.stringify(pack)).digest("hex");
+    revisions.set(hash, { _id: hash, key: "challenge:" + route, pack, created: Date.now() });
+    function add(path, caseIndex, title) {
+      items.push({
+        id: ["challenge", route, caseIndex, path].join(":"),
+        hash,
+        route,
+        level,
+        caseIndex,
+        path,
+        kind: "challenge",
+        title: level + " · " + title,
+        count: path === "boost" ? 3 : rows[caseIndex].proof ? 6 : 5,
+      });
+    }
+    add("boost", 0, lang === "en" ? copy.adaptiveEn : copy.adaptive);
+    for (const [index, row] of rows.entries()) {
+      add("writing", index, row.title + " · Writing");
+      add("speaking", index, row.title + " · Speaking");
+    }
+  }
+  return items;
+}
+
+async function chooseTask(input, data, mysteries) {
   check(input && typeof input.id === "string");
+  if (/^(mystery|challenge):/.test(input.id)) {
+    const item = mysteries.find((m) => m.id === input.id);
+    check(item && input.hash === item.hash);
+    const { id: source, ...task } = item;
+    return { ...task, source, id: randomUUID() };
+  }
   const paper = data.papers.find((item) => item.id === input.id);
   const topic = paper || data.lessons.find((item) => item.id === input.id);
   check(topic);
   check(input.hash === undefined || input.hash === topic.hash);
-  const task = { id: randomUUID(), source: topic.id, kind: topic.kind, hash: topic.hash };
+  const task = {
+    id: randomUUID(),
+    source: topic.id,
+    route: topic.routes[0],
+    kind: topic.kind,
+    hash: topic.hash,
+  };
   const level = data.profiles.find((p) => topic.routes.includes(p.id))?.level || topic.level;
   if (paper) return { ...task, title: level + " · " + paper.title, count: paper.count };
   const pack = await revision(topic.hash);
@@ -154,7 +241,26 @@ export async function publish(user, input) {
       : Number.isSafeInteger(deadline) && deadline > Date.now() && deadline < 8640000000000000,
   );
   const data = await readPublished();
-  const tasks = await Promise.all(input.tasks.map((item) => chooseTask(item, data)));
+  const revisions = new Map();
+  const { items } = input.tasks.some(
+    (t) => typeof t?.id === "string" && t.id.startsWith("mystery:"),
+  )
+    ? await mysteryLibrary(data.profiles, user.teacherLanguage, revisions)
+    : { items: [] };
+  if (input.tasks.some((t) => typeof t?.id === "string" && t.id.startsWith("challenge:"))) {
+    items.push(...(await challengeLibrary(data.profiles, user.teacherLanguage, revisions)));
+  }
+  const audience = input.audience;
+  if (audience !== undefined) {
+    check(
+      Array.isArray(audience) &&
+        audience.length > 0 &&
+        audience.length <= room.students.length &&
+        new Set(audience).size === audience.length &&
+        audience.every((id) => room.students.some((s) => s.id === id)),
+    );
+  }
+  const tasks = await Promise.all(input.tasks.map((item) => chooseTask(item, data, items)));
   const used = new Set();
   for (const task of tasks) {
     const keys = task.ids || [[task.source, task.stage, task.format, task.round].join(":")];
@@ -163,14 +269,18 @@ export async function publish(user, input) {
       used.add(key);
     }
   }
+  const title = label(input.title);
+  const snapshots = [...revisions.values()].filter((row) => tasks.some((t) => t.hash === row._id));
+  if (snapshots.length) await store().insertMissing("revisions", snapshots);
   const saved = await store().save("assignments", {
     _id: randomUUID(),
     room: room._id,
-    title: label(input.title),
+    title,
     created: Date.now(),
     tasks,
     deadline,
     feedback: input.feedback,
+    ...(audience && { audience }),
     retries: input.retries === true,
     closed: false,
     released: false,
@@ -194,7 +304,9 @@ async function duplicate(row, roomId) {
 export async function duplicateRoom(user, input) {
   const original = await teacherRoom(user, input.room);
   const room = await createRoom(user, input.name);
-  for (const row of (await assignments(original)).reverse()) await duplicate(row, room._id);
+  for (const row of (await assignments(original)).reverse()) {
+    if (!row.audience) await duplicate(row, room._id);
+  }
   return { id: room._id };
 }
 

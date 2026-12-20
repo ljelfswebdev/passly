@@ -131,6 +131,9 @@ export const mongoStore = withQuestionStorage({
     // representation in place and retain the normal optimistic version check.
     const { index, answers, assisted, checked, flags, lastActive } = doc;
     const fields = { index, answers, assisted, checked, flags, lastActive };
+    if (doc.drafts) fields.drafts = doc.drafts;
+    if (doc.casual && doc.repairs) fields.repairs = doc.repairs;
+    if (name === "attempts" && doc.souvenir) fields.souvenir = doc.souvenir;
     if (name === "classWork") fields.answered = doc.answered;
     if (doc.lastRequest !== undefined) fields.lastRequest = doc.lastRequest;
     const result = await (

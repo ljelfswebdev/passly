@@ -9,12 +9,15 @@
 @import "./lesson.css";
 @import "./blog.css";
 @import "./practice.css";
+@import "./challenges.css";
 @import "./campus.css";
 @import "./theme.css";
 @import "./motion.css";
 @import "./exam.css";
 @import "./classroom.css";
 @import "./juniors.css";
+@import "./adventures.css";
+@import "./mystery.css";
 @layer base {
   html {
     scroll-behavior: smooth;

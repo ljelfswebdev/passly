@@ -8,7 +8,14 @@ import { menuEditorData } from "@/lib/admin/structure";
 import Submissions from "./Submissions";
 
 const pages = [
-  ["juniors", "Juniors and memberships", "Juniors y suscripciones", "/juniors", ["juniors"]],
+  ["retos", "A2–C1 challenges", "Retos A2–C1", "/practicar", ["challenges"]],
+  [
+    "juniors",
+    "Juniors and memberships",
+    "Juniors y suscripciones",
+    "/juniors",
+    ["juniors", "adventures"],
+  ],
   ["portada", "Homepage", "Portada", "/", ["guest", "member", "homepage", "faq"]],
   ["contacto", "Contact", "Contacto", "/contacto", ["contact"]],
   ["gramatica", "Grammar", "Gramática", "/gramatica", ["listings"], "grammar"],
@@ -103,7 +110,14 @@ export default async function Pages({ base, lang, id, section, query }) {
   if (!page) notFound();
   if (page[5] && !site.fields.listings[page[5]]) notFound();
   const initial = Object.fromEntries(
-    page[4].map((k) => [k, k === "diagnostic" ? site.diagnostic : site.fields[k]]),
+    page[4].map((k) => [
+      k,
+      ["adventures", "challenges"].includes(k)
+        ? (site[k] ?? null)
+        : k === "diagnostic"
+          ? site.diagnostic
+          : site.fields[k],
+    ]),
   );
   return (
     <>

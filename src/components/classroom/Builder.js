@@ -12,7 +12,18 @@ import SelectField from "@/components/ui/SelectField";
 import RoundPicker, { selectionKey } from "./RoundPicker";
 import Icon from "../ui/Icon";
 
-export default function Builder({ room, library, copy: c, skills, preset = [], title = "" }) {
+export default function Builder({
+  room,
+  library,
+  mysteries,
+  challenges,
+  students = [],
+  initialAudience,
+  copy: c,
+  skills,
+  preset = [],
+  title = "",
+}) {
   const { t } = useLanguage();
   const [query, search] = useState("");
   const [kind, chooseKind] = useState("grammar");
@@ -33,7 +44,14 @@ export default function Builder({ room, library, copy: c, skills, preset = [], t
   const [busy, wait] = useState(false);
   const [error, fail] = useState("");
   const router = useRouter();
+  const [audience, setAudience] = useState(initialAudience ? "group" : "everyone");
+  const [members, chooseMembers] = useState(() =>
+    students.filter((s) => initialAudience?.includes(s.id)).map((s) => s.id),
+  );
+  const translate = (key) => challenges?.[key + (c.lang === "en" ? "En" : "")];
   const grammar = kind === "grammar";
+  const mystery = kind === "mystery";
+  const includesMystery = selected.some((task) => task.kind === "mystery");
   const activityFormat = stage === "selfTest" ? "" : format;
   const availableTypes = (item) => item.byStage?.[stage] || item.formats;
   const types = new Set(
@@ -112,6 +130,7 @@ export default function Builder({ room, library, copy: c, skills, preset = [], t
     try {
       const result = await request("classes/publish", {
         room,
+        ...(audience === "group" && { audience: members }),
         title: fields.get("title"),
         retries: fields.has("retries"),
         feedback,
@@ -148,14 +167,26 @@ export default function Builder({ room, library, copy: c, skills, preset = [], t
               search("");
               show(12);
             }}
-            choices={{ "": c.all, ...juniorLevels, A2: "A2", B1: "B1", B2: "B2", C1: "C1" }}
+            choices={{
+              "": c.all,
+              ...(kind !== "challenge" && juniorLevels),
+              ...(!mystery && { A2: "A2", B1: "B1", B2: "B2", C1: "C1" }),
+            }}
           />
           <SelectField
             label={c.kind}
             value={kind}
-            choices={{ grammar: c.grammar, paper: c.paper, mock: c.mock }}
+            choices={{
+              grammar: c.grammar,
+              paper: c.paper,
+              mock: c.mock,
+              ...(mysteries && { mystery: mysteries.label }),
+              ...(challenges && { challenge: translate("teacher") }),
+            }}
             onChange={(value) => {
               chooseKind(value);
+              if (value === "challenge" && Object.hasOwn(juniorLevels, level)) chooseLevel("");
+              if (value === "mystery" && !Object.hasOwn(juniorLevels, level)) chooseLevel("");
               show(12);
               search("");
             }}
@@ -200,7 +231,11 @@ export default function Builder({ room, library, copy: c, skills, preset = [], t
             {error}
           </p>
         )}
-        {guidance && (
+        {kind === "challenge" && (
+          <p className="rounded-xl bg-tint p-4 text-sm">{translate("teacherHelp")}</p>
+        )}
+        {mystery && <p className="rounded-xl bg-tint p-4 text-sm">{mysteries.help}</p>}
+        {!mystery && guidance && (
           <div className="grid gap-3 rounded-xl bg-tint p-4">
             <strong>{juniorLevels[level]}</strong>
             <p className="text-sm">{guidance}</p>
@@ -228,7 +263,7 @@ export default function Builder({ room, library, copy: c, skills, preset = [], t
         )}
         {matches.length > 0 && (
           <p className="text-sm text-muted">
-            {c.choose} ({matches.length}) · {c.menuHelp}
+            {c.choose} ({matches.length}){!mystery && " · " + c.menuHelp}
           </p>
         )}
         {!matches.length && <p>{c.noResults}</p>}
@@ -256,7 +291,8 @@ export default function Builder({ room, library, copy: c, skills, preset = [], t
               <strong className="min-w-0 flex-1 basis-36 wrap-anywhere">
                 {activityTitle(item.title, c)}
                 <small className="block text-sm font-medium text-muted">
-                  {item.count} {c.questions} · {item.minutes} min
+                  {item.count} {c.questions}
+                  {item.minutes ? " · " + item.minutes + " min" : null}
                 </small>
               </strong>
               <button
@@ -348,6 +384,38 @@ export default function Builder({ room, library, copy: c, skills, preset = [], t
             {minutes ? " · ≈ " + minutes + " min" : null}
           </p>
         </div>
+        {challenges && students.length > 0 && (
+          <>
+            <SelectField
+              label={translate("audience")}
+              value={audience}
+              onChange={setAudience}
+              choices={{ everyone: translate("everyone"), group: translate("group") }}
+            />
+            {audience === "group" && (
+              <fieldset className="grid">
+                <legend>
+                  {translate("group")} · {members.length}/{students.length}
+                </legend>
+                {students.map(({ id, name }) => (
+                  <label className="flex min-h-11 items-center gap-2" key={id}>
+                    <input
+                      type="checkbox"
+                      checked={members.includes(id)}
+                      onChange={(event) =>
+                        chooseMembers(
+                          event.target.checked ? [...members, id] : members.filter((m) => m !== id),
+                        )
+                      }
+                    />
+                    {name}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+          </>
+        )}
+        {includesMystery && <p className="text-sm text-muted">{mysteries.help}</p>}
         <SelectField
           label={c.feedback}
           value={feedback}
@@ -368,7 +436,10 @@ export default function Builder({ room, library, copy: c, skills, preset = [], t
             {error}
           </p>
         )}
-        <button className="btn btn-primary" disabled={!selected.length || busy}>
+        <button
+          className="btn btn-primary"
+          disabled={!selected.length || busy || (audience === "group" && !members.length)}
+        >
           {c.publish}
           <Icon name="arrow" />
         </button>

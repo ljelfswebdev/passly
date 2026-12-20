@@ -17,7 +17,7 @@ export default async function MyClasses({ user, copy: c }) {
       {rooms.map(async (room) => {
         const student = room.students.find((s) => s.account === user._id);
         const [tasks, works, teacher] = await Promise.all([
-          assignments(room),
+          assignments(room, student),
           summaries(room, { student: student.id }),
           store().get("users", room.teacher),
         ]);

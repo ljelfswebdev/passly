@@ -1,3 +1,4 @@
+import { guidance } from "./progression.js";
 import { priorities } from "./insights.js";
 import { isJunior } from "./juniors.js";
 import { permitted, membership } from "../billing/access.js";
@@ -93,6 +94,19 @@ export function studyPlan(data, user, history, now, budget) {
   function include(paper, reason) {
     if (!paper) return;
     add(paper.id, paper.title, reason, paper.minutes, { mode: "paper", slug: paper.slug });
+  }
+  const last = done[0];
+  const advice = guidance(last, lessons, user, data.settings.challenges);
+  if (advice) {
+    const source = last.topic || last.source;
+    if (advice.advance && remaining < advice.minutes) {
+      add(source, advice.title, advice.text, 5, {
+        mode: "tune",
+        attempt: last._id,
+      });
+    } else {
+      add(source, advice.title, advice.text, advice.minutes, advice.request);
+    }
   }
   const target = targets[0];
   if (target) add(target.topic, target.title, target.count > 1 ? c.weak : c.due, 5, target.request);

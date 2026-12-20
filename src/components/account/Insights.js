@@ -73,6 +73,9 @@ function Family({ summary, c, studio }) {
           </div>
         ))}
       </div>
+      <Link className="text-link" href={"/juniors?ruta=" + summary.route + "#familias"}>
+        {c.family} · {summary.title} →
+      </Link>
       {summary.next && (
         <Link className="text-link" href={summary.next.href}>
           {studio.practice} · {summary.next.title} →

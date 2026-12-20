@@ -13,7 +13,7 @@ export async function upcoming(user) {
         const member = room.students.find((s) => s.account === user._id);
         if (!member || !isTeacher(await store().get("users", room.teacher))) return [];
         const [jobs, works] = await Promise.all([
-          assignments(room),
+          assignments(room, member),
           summaries(room, { student: member.id }),
         ]);
         const finished = new Set(

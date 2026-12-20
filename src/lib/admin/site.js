@@ -1,3 +1,5 @@
+import { validateChallenges } from "./challenges.js";
+import { validateAdventures } from "./adventures.js";
 import { readVersioned } from "./versioned.js";
 import { validateJuniors, validateStudio, validateTeacherEnglish } from "./structure.js";
 import {
@@ -28,7 +30,10 @@ export const siteDocument = cache(async () => {
     throw new RequestError("Contenido del sitio no disponible.", 503);
   return site;
 });
-export const siteFields = async () => (await siteDocument()).fields;
+export const siteFields = async () => {
+  const { fields, challenges } = await siteDocument();
+  return challenges ? { ...fields, challenges: challenges.labels } : fields;
+};
 
 export function formEditorData(site) {
   const forms = site.fields.forms;
@@ -138,6 +143,14 @@ export async function saveSite(user, { version, changes }) {
   if (!site || site.v !== version) conflict();
   ensure(changes && typeof changes === "object" && Object.keys(changes).length > 0, "changes");
   for (const [section, input] of Object.entries(changes)) {
+    if (section === "challenges") {
+      site.challenges = validateChallenges(input);
+      continue;
+    }
+    if (section === "adventures") {
+      site.adventures = validateAdventures(input);
+      continue;
+    }
     if (section === "juniors") {
       site.fields.juniors = validateJuniors(input);
       continue;

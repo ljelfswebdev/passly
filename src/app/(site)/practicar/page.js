@@ -1,3 +1,4 @@
+import ChallengeCard from "@/components/learning/ChallengeCard";
 import { listingMeta } from "@/lib/search";
 import Link from "@/components/SiteLink";
 import { Section, Head, Action } from "@/components/ui/Shared";
@@ -79,6 +80,7 @@ export default async function Page({ searchParams }) {
           </Link>
         ))}
       </nav>
+      <ChallengeCard history={history} user={user} route={active?.id || user?.route} />
       {draft && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel bg-navy px-5 py-4 text-white">
           <div>

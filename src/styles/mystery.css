@@ -1,0 +1,196 @@
+.case-hub {
+  scroll-margin-top: 6rem;
+  border-radius: 1.55rem;
+  overflow: hidden;
+  background: #142b55;
+  color: #fff;
+  box-shadow: 0 5px 0 #11285424;
+}
+.case-cover {
+  display: grid;
+  grid-template-columns: minmax(260px, 36%) 1fr;
+}
+.case-portrait {
+  min-height: 100%;
+  background: center 40% / cover no-repeat url("/junior-detective.webp");
+}
+.case-brief {
+  align-content: center;
+  display: grid;
+  gap: 0.7rem;
+  padding: clamp(1rem, 2.8vw, 2rem);
+  background: radial-gradient(ellipse at top right, #33417c, transparent 73%);
+}
+.case-brief h2 {
+  font-size: clamp(1.6rem, 3vw, 2.3rem);
+  color: inherit;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+.case-brief p {
+  line-height: 1.45;
+  max-width: 64ch;
+}
+.case-tags,
+.case-actions {
+  display: flex;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.case-tags {
+  font-weight: 800;
+  font-size: 0.87rem;
+  color: #ffe5a4;
+}
+.case-tags span {
+  background: #ffde78;
+  color: #142b55;
+  border-radius: 1rem;
+  padding: 0.32rem 0.7rem;
+}
+.case-actions {
+  margin-block: 0.25rem;
+}
+.case-caption {
+  color: #cee6ff;
+  font-size: 0.91rem;
+}
+.case-archive {
+  padding: 1rem 1.5rem;
+  background: var(--color-surface);
+  color: var(--color-primary);
+}
+.case-archive summary,
+.case-reveal summary {
+  font-weight: 800;
+  cursor: pointer;
+}
+.case-book,
+.case-reveal {
+  display: grid;
+  background: #fff6d7;
+  color: #193254;
+  border: 2px solid #f4c65e;
+  border-radius: 1rem;
+  padding: 0.85rem;
+  gap: 0.65rem;
+}
+.case-book strong {
+  font-size: 1rem;
+}
+.case-envelopes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+.case-envelopes button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  min-height: 48px;
+  background: #fff;
+  border: 2px solid #e4ae41;
+  border-radius: 0.8rem;
+  color: inherit;
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+.case-envelopes button:disabled {
+  background: #efe4bd;
+  opacity: 0.72;
+  border-style: dashed;
+}
+.case-envelopes button[aria-pressed="true"] {
+  background: #ffdc73;
+  border-color: #193254;
+}
+.case-envelopes span {
+  font-size: 1.15rem;
+}
+.case-evidence {
+  display: grid;
+  gap: 0.55rem;
+}
+.case-evidence li {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding-block: 0.4rem;
+  border-top: 1px dashed #c2a457;
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+.case-evidence b {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  aspect-ratio: 1;
+  flex: none;
+  color: white;
+  background: #193254;
+  border-radius: 50%;
+}
+.case-reveal {
+  display: block;
+  padding: 0;
+}
+.case-reveal summary {
+  padding: 0.85rem;
+}
+.case-note {
+  background: #fff;
+  border-radius: 0.8rem;
+  margin: 0 0.5rem 0.5rem;
+  padding: 0.8rem;
+  display: grid;
+  gap: 0.7rem;
+}
+.case-award {
+  width: min(100%, 420px);
+  position: relative;
+  aspect-ratio: 3 / 2;
+  justify-self: center;
+}
+.case-award .case-portrait {
+  border-radius: 1.6rem;
+}
+.case-award .dino-stamp {
+  font-size: 3.8rem;
+  transform: rotate(8deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .case-note,
+  .case-award .dino-stamp,
+  .case-envelopes button:enabled span {
+    animation: dino-pop 0.42s ease-out;
+  }
+}
+@media (max-width: 760px) {
+  .case-cover {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .case-cover .case-portrait {
+    min-height: 0;
+    height: clamp(150px, 49vw, 275px);
+    background-position: center 45%;
+  }
+  .case-brief {
+    gap: 0.55rem;
+  }
+  .case-actions .btn,
+  .case-actions .junior-voice {
+    font-size: 0.9rem;
+    padding-inline: 0.8rem;
+  }
+  .case-book {
+    padding: 0.65rem;
+    gap: 0.45rem;
+  }
+  .case-evidence li {
+    font-size: 0.93rem;
+    line-height: 1.3;
+  }
+}

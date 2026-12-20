@@ -10,7 +10,7 @@ import QRCode from "qrcode";
 import { publicCatalogue, session, siteUrl } from "@/lib/auth";
 import { isTeacher } from "@/lib/billing/access";
 import { teacherRoom } from "@/lib/classroom/rooms";
-import { assignments } from "@/lib/classroom/assignments";
+import { assignments, challengeLibrary, mysteryLibrary } from "@/lib/classroom/assignments";
 import { summaries } from "@/lib/classroom/work";
 import { mockExams, paperSkills } from "@/lib/learning/mocks";
 import { store } from "@/lib/db";
@@ -100,6 +100,8 @@ export default async function Classroom({ params, searchParams }) {
   const current = query.tarea ? rows.find((row) => row._id === query.tarea) : rows[0];
   if (query.tarea && !current) notFound();
   const studio = data.settings.studio;
+  if (query.material && current?.tasks.some((task) => ["mystery", "challenge"].includes(task.kind)))
+    notFound();
   if (query.material && current && studio)
     return (
       <Material
@@ -111,6 +113,8 @@ export default async function Classroom({ params, searchParams }) {
       />
     );
   if (query.nueva && !room.archived) {
+    const { items, label, help } = await mysteryLibrary(data.profiles, c.lang);
+    const challenges = await challengeLibrary(data.profiles, c.lang);
     let preset = [];
     if (studio && query.serie) preset = templates(data, query.serie);
     if (studio && current && query.nueva === "plantilla") preset = reuseTasks(current, data) || [];
@@ -144,9 +148,13 @@ export default async function Classroom({ params, searchParams }) {
         <h1 className="h2">{c.newAssignment}</h1>
         <Builder
           preset={preset}
+          initialAudience={query.nueva === "refuerzo" ? current?.audience : undefined}
           title={title}
           room={id}
-          library={library(data)}
+          library={[...library(data), ...items, ...challenges]}
+          challenges={data.settings.challenges}
+          students={room.students.map(({ id, name }) => ({ id, name }))}
+          mysteries={items.length ? { label, help } : null}
           copy={c}
           skills={skills}
         />
@@ -319,7 +327,13 @@ export default async function Classroom({ params, searchParams }) {
                   base={base}
                 />
               )}
-              <Register room={room} assignment={current} works={works} copy={c} />
+              <Register
+                challenges={data.settings.challenges}
+                room={room}
+                assignment={current}
+                works={works}
+                copy={c}
+              />
             </>
           ) : (
             <div className="panel grid min-h-64 place-content-center justify-items-center gap-4 text-center">

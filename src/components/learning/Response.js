@@ -2,7 +2,7 @@
 import Voice, { speak } from "../juniors/Voice";
 import Activity, { Memory } from "../juniors/Activity";
 import { useState, useSyncExternalStore } from "react";
-import { pairChoices, promptLang } from "@/lib/learning/exercises";
+import { pairChoices, promptLang, wordCount } from "@/lib/learning/exercises";
 import { Arrange, SortCards, Repair } from "./DragTasks";
 import Icon from "../ui/Icon";
 
@@ -114,6 +114,8 @@ export function Response({
   instruction,
   copy = undefined,
   painted = undefined,
+  compact = false,
+  onMiss = undefined,
   disabled = false,
   onCheck = undefined,
 }) {
@@ -131,7 +133,7 @@ export function Response({
         .join(" ");
   return (
     <>
-      {q.play && copy && (
+      {q.play && copy && (!compact || memory) && (
         <div className="grid gap-2">
           <div className="flex flex-wrap gap-2">
             <Voice text={q.play.help} copy={copy} />
@@ -148,7 +150,7 @@ export function Response({
       <fieldset disabled={disabled || !!correction} className="grid min-w-0 gap-3">
         <legend
           className="question-prompt h4 mb-4 max-w-full leading-snug"
-          lang={q.replacements ? "es" : promptLang(q)}
+          lang={q.play?.kind === "order" ? "en" : q.replacements ? "es" : promptLang(q)}
         >
           {studying ? copy.memory : q.replacements ? "¿Dónde está el error?" : q.prompt}
         </legend>
@@ -166,8 +168,10 @@ export function Response({
               start(true);
             }}
           />
-        ) : q.play && copy && (q.options || q.play.kind === "hunt" || q.type === "speaking") ? (
-          <Activity {...{ q, answer, input, copy, painted }} />
+        ) : q.play &&
+          copy &&
+          (q.options || ["spell", "hunt"].includes(q.play.kind) || q.type === "speaking") ? (
+          <Activity {...{ q, answer, input, copy, painted, compact, onMiss }} />
         ) : q.type === "pairs" ? (
           <Pairs help={help} q={q} answer={answer} input={input} correction={correction} />
         ) : q.type === "arrange" || q.type === "dialogue" ? (
@@ -196,7 +200,9 @@ export function Response({
                 checked={answer === o.id}
                 onChange={() => input(o.id, true)}
               />
-              <span className="text-sm text-muted">{String.fromCharCode(65 + i)}.</span>
+              {!q.options.every((option) => /^[A-D]$/.test(option.text)) && (
+                <span className="text-sm text-muted">{String.fromCharCode(65 + i)}.</span>
+              )}
               <span lang="en">{o.text}</span>
             </label>
           ))
@@ -211,9 +217,22 @@ export function Response({
               onChange={(e) => input(e.target.value, false)}
             />
             <span className="text-muted">
-              {answer.trim() ? answer.trim().split(/\s+/).length : 0} palabras
+              {q.play?.kind === "write"
+                ? wordCount(answer)
+                : answer.trim()
+                  ? answer.trim().split(/\s+/).length
+                  : 0}{" "}
+              palabras
               {q.minimum ? " · Objetivo mínimo " + q.minimum : ""}
             </span>
+            {q.play?.kind === "write" && q.minimum && (
+              <progress
+                className="w-full accent-secondary"
+                aria-label={q.prompt}
+                value={Math.min(wordCount(answer), q.minimum)}
+                max={q.minimum}
+              />
+            )}
           </label>
         ) : (
           <label className="field">

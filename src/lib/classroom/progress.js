@@ -30,7 +30,7 @@ export async function dashboardData(rooms, selected = null, polling = false) {
     { room },
     "created",
     0,
-    polling ? taskFields : { ...taskFields, title: 1, "tasks.id": 1 },
+    polling ? taskFields : { ...taskFields, audience: 1, title: 1, "tasks.id": 1 },
   );
   const latest = new Map();
   for (const task of tasks) {

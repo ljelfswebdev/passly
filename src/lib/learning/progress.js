@@ -36,22 +36,24 @@ export const complete = (history, id) => stageList.every((s) => stageResult(hist
 export function reviewQueue(history) {
   const queue = new Map();
   for (const a of history.filter((a) => a.submitted).sort((a, b) => a.submitted - b.submitted)) {
-    const missed = new Set(a.results.filter((r) => r.correct === false).map((r) => r.key));
+    const needsReview = (r) => r.correct === false || (r.skill === "grammar" && r.helped);
+    const missed = new Set(a.results.filter(needsReview).map((r) => r.key));
     const processed = new Set();
     for (const item of a.results) {
       const prior = queue.get(item.key);
-      if (item.correct === false) {
+      if (needsReview(item)) {
         queue.set(item.key, {
           ...item,
           count: (prior?.count || 0) + 1,
           interval: 0,
-          due: a.submitted,
+          due: a.submitted + (item.helped && item.correct ? 86400000 : 0),
           attempt: a._id,
         });
       } else if (
         prior &&
         item.correct &&
         !a.usedHints &&
+        !(item.skill === "grammar" && item.id === prior.id) &&
         !missed.has(item.key) &&
         !processed.has(item.key) &&
         prior.due <= a.submitted

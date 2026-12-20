@@ -3,6 +3,8 @@ process.env.POLITEST_DISABLE_EXTERNAL = "1";
 import { MockedResponse } from "next/dist/server/lib/mock-request.js";
 import { IncomingMessage } from "node:http";
 import { Socket } from "node:net";
+import { tilesFor } from "../src/lib/learning/exercises.js";
+import { validateChallenges } from "../src/lib/admin/challenges.js";
 import { testData } from "../tests/fixtures.js";
 import { testStore } from "../tests/adapter.js";
 import next from "next";
@@ -23,8 +25,38 @@ process.env.STRIPE_PRODUCT_ID = "product_fixture";
 process.env.SMTP_URL = "";
 process.env.FORM_NOTIFICATION_EMAIL = "forms@example.test";
 process.env.NEXT_PUBLIC_SITE_URL = "http://localhost:3000";
-globalThis.__politestTestAdapter = testStore({ posts: true });
+function gameAnswer(q) {
+  let value = q.answer || "Test response";
+  if (q.play?.kind === "word") value = q.accepted[0];
+  if (q.type === "writing" && q.minimum) {
+    value = Array(q.minimum).fill("word").join(" ");
+  }
+  if (q.type === "arrange") {
+    const tiles = [...q.tiles];
+    value = tilesFor(q.accepted[0])
+      .map((word) => {
+        const n = tiles.indexOf(word);
+        tiles[n] = null;
+        return n;
+      })
+      .join(",");
+  }
+  return value;
+}
+
 const snapshot = testData();
+if (process.env.POLITEST_TEST_CHALLENGES && process.env.POLITEST_TEST_SNAPSHOT) {
+  snapshot.challenges = validateChallenges(
+    JSON.parse(fs.readFileSync(process.env.POLITEST_TEST_CHALLENGES, "utf8")),
+  );
+}
+if (process.env.POLITEST_TEST_ADVENTURES && process.env.POLITEST_TEST_SNAPSHOT) {
+  const { validateAdventures } = await import("../src/lib/admin/adventures.js");
+  snapshot.adventures = validateAdventures(
+    JSON.parse(fs.readFileSync(process.env.POLITEST_TEST_ADVENTURES, "utf8")),
+  );
+}
+globalThis.__politestTestAdapter = testStore({ posts: true });
 const { items: menus, locations } = snapshot.fields.menus;
 const headerMenu = menus.find((menu) => menu.id === locations.header);
 const canNest =
@@ -505,6 +537,14 @@ try {
   ]) {
     const accountPage = await visit("/mi-cuenta" + key);
     assert.equal(accountPage.status, 200);
+    if (key === "/suscripcion" && snapshot.fields.juniors && snapshot.fields.pricing.termLabel) {
+      const periods = accountPage.body.match(/<input\b[^>]*name="term"[^>]*>/g) || [];
+      const selected = periods.filter((input) => input.includes("checked="));
+      assert.equal(periods.length, 3);
+      assert.equal(selected.length, 1);
+      assert.match(selected[0], /value="annual"/);
+      assert.doesNotMatch(accountPage.body, /billing\/checkout/);
+    }
     if (key === "/perfil") {
       assert.match(accountPage.body, /Cambiar contraseña/);
       assert.match(accountPage.body, /name="currentPassword"/);
@@ -573,7 +613,16 @@ try {
   assert.match(pending, /Sesión pendiente/);
   assert.ok(pending.includes('href="/intentos/' + focused.id + '"'));
   const finished = await api("attempts/" + focused.id + "/submit", { v: focused.v });
-  assert.match((await visit("/resultados/" + finished.id + "?ver=blanco")).body, /Subir a/);
+  const resultPage = (await visit("/resultados/" + finished.id + "?ver=blanco")).body;
+  if (snapshot.challenges) {
+    assert.ok(resultPage.includes(snapshot.challenges.labels.repair));
+    assert.doesNotMatch(resultPage, /Subir a/);
+    const follow = await api("attempts", { mode: "tune", attempt: finished.id });
+    assert.equal(follow.questions.length, 3);
+    await api("attempts/" + follow.id + "/submit", { v: follow.v });
+  } else {
+    assert.match(resultPage, /Subir a/);
+  }
   await checkHeader();
   let [u] = await db.list("users", {});
   assert.equal(
@@ -1172,6 +1221,60 @@ try {
     });
     switchSession(guestJar);
     assert.ok((await visit(workPage)).body.includes(copy.response));
+    if (snapshot.adventures?.weekly?.teacher) {
+      const { mysteryLibrary } = await import("../src/lib/classroom/assignments.js");
+      const { juniorRoutes } = await import("../src/lib/learning/juniors.js");
+      const { items, label } = await mysteryLibrary(
+        juniorRoutes.map((id) => ({ id })),
+        "es",
+      );
+      assert.equal(items.length, Object.values(snapshot.adventures.weekly.cases).flat().length);
+      const payload = {
+        room: room._id,
+        title: "Class mysteries",
+        tasks: items.slice(0, 50).map(({ id, hash }) => ({ id, hash })),
+        feedback: "immediate",
+      };
+      switchSession(studentJar);
+      assert.equal((await visit("/api/classes/publish", payload)).status, 403);
+      switchSession(teacherJar);
+      const builder = await visit(dashboard + "?nueva=1");
+      assert.ok(builder.body.includes(label));
+      const selected = await api("classes/publish", payload);
+      const list = await db.get("assignments", selected.id);
+      assert.equal(list.tasks.length, payload.tasks.length);
+      switchSession(guestJar);
+      for (const task of list.tasks) {
+        const episode = snapshot.adventures.weekly.cases[task.route][task.caseIndex];
+        const started = await api(classroom, {
+          action: "start",
+          assignment: selected.id,
+          task: task.id,
+        });
+        const url = classroom + "/" + started.id;
+        const saved = await db.get("classWork", started.id);
+        assert.equal(saved.story.title, episode.title);
+        const page = await visit(panel + "/" + started.id);
+        assert.ok(page.body.includes(snapshot.adventures.weekly.labels.badge));
+        assert.ok(!page.body.includes(episode.ending));
+        let version = saved.v;
+        for (const [index, q] of saved.questions.entries()) {
+          const answer = gameAnswer(q);
+          const state = await api(url, { index, commit: true, value: answer, v: version }, "PATCH");
+          assert.equal(state.story.clues.length, Math.min(3, index + 1));
+          version = state.v;
+          if (index < 3) {
+            version = (await api(url, { index, nextIndex: index + 1, v: version }, "PATCH")).v;
+          }
+        }
+        await api(url + "/submit", { v: version });
+        const result = await visit(panel + "/" + started.id);
+        assert.ok(result.body.includes(snapshot.adventures.weekly.labels.solved));
+        assert.equal((await db.get("classWork", started.id)).score.correct, 4);
+      }
+      switchSession(teacherJar);
+      assert.ok((await visit(dashboard + "?tarea=" + selected.id)).body.includes(payload.title));
+    }
     switchSession(staffJar);
   }
   if (snapshot.fields.forms.items.some((form) => form.id === "derechos")) {
@@ -1180,6 +1283,7 @@ try {
   const backup = await api("admin/backup");
   assert.equal(backup.revisions.length, snapshot.revisions.length);
   assert.deepEqual(backup.fields, snapshot.fields);
+  assert.deepEqual(backup.adventures, snapshot.adventures);
   assert.equal(backup.users, undefined);
   const { version } = await api("admin/site", {
     version: 1,
@@ -1202,6 +1306,67 @@ try {
   if (visual) await (await import("./visual.mjs")).writeReview(pages);
 
   assert.equal((await visit("/api/" + path)).status, 404);
+  if (snapshot.adventures) {
+    for (const [route, chapters] of Object.entries(snapshot.adventures.levels)) {
+      const page = await visit("/juniors?ruta=" + route);
+      assert.ok(page.body.includes("dino-trail"));
+      assert.ok(page.body.includes("dino-welcome"));
+      const games = chapters.map((_, stop) => ({ mode: "adventure", route, stop }));
+      if (snapshot.adventures.weekly) {
+        assert.ok(page.body.includes("case-hub"));
+        games.push({ mode: "mystery", route });
+      }
+      for (const game of games) {
+        const play = await api("attempts", game);
+        assert.ok(play.casual && !play.team);
+        const view = await visit("/intentos/" + play.id);
+        assert.ok(view.body.includes("dino-playboard"));
+        if (game.mode === "mystery") {
+          assert.ok(view.body.includes("case-book"));
+          assert.deepEqual(play.story.clues, []);
+          assert.equal(play.questions[3].prompt, undefined);
+          assert.equal((await api("attempts", game)).id, play.id);
+        }
+        const item = play.questions[0];
+        assert.equal(item.answer, undefined);
+        assert.equal(item.model, undefined);
+        assert.equal(item.accepted, undefined);
+        assert.deepEqual(play.corrections, {});
+        const stored = await globalThis.__politestTestAdapter.get("attempts", play.id);
+        let v = play.v;
+        for (const [index, q] of stored.questions.entries()) {
+          const value = gameAnswer(q);
+          const graded = await api(
+            "attempts/" + play.id,
+            { index, v, value, commit: true },
+            "PATCH",
+          );
+          assert.notEqual(graded.corrections[q.id].correct, false);
+          v = graded.v;
+          if (game.mode === "mystery" && index < 3) {
+            assert.equal(graded.story.clues.length, index + 1);
+            const moved = await api(
+              "attempts/" + play.id,
+              { index, v, nextIndex: index + 1 },
+              "PATCH",
+            );
+            v = moved.v;
+            assert.equal(moved.index, index + 1);
+          }
+        }
+        await api("attempts/" + play.id + "/submit", { v });
+        assert.ok((await visit("/resultados/" + play.id)).body.includes("dino-recap"));
+        if (game.mode === "mystery") assert.ok((await api("attempts", game)).submitted);
+      }
+      const returned = await visit("/juniors?ruta=" + route);
+      assert.ok(returned.body.includes("dino-postcard"));
+    }
+  }
+  if (process.env.POLITEST_TEST_CYCLES === "1") {
+    assert.ok(snapshot.adventures?.weekly, "A private weekly adventure snapshot is required.");
+    const { testMysteryCycles } = await import("../tests/mystery-cycles.js");
+    await testMysteryCycles({ api, visit, db, gameAnswer, switchSession });
+  }
   console.log("Compiled student routes OK");
 } catch (error) {
   console.error(

@@ -37,7 +37,7 @@ export default function Memberships({
   ];
   const [choice, select] = useState(initial);
   const selected = options.find((item) => item.plan === choice) || options[0];
-  const [period, setPeriod] = useState("monthly");
+  const [period, setPeriod] = useState(pricing.termLabel ? "annual" : "monthly");
   const term = changing ? currentTerm : period;
   const { plan } = selected;
   const amount = planAmount(price, plan, term);

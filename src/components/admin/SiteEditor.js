@@ -1,4 +1,6 @@
 "use client";
+import ChallengeEditor from "./ChallengeEditor";
+import AdventureEditor from "./AdventureEditor";
 import { juniorLabels } from "@/lib/learning/junior-labels";
 import { coachLabels, coachControls } from "@/lib/learning/coach-labels";
 import { studioLabels } from "@/lib/learning/studio-labels";
@@ -16,6 +18,8 @@ import Tabs from "./Tabs";
 import { MenuEditor, FormsEditor } from "./CollectionEditors";
 
 const labels = {
+  challenges: ["A2–C1 challenges", "Retos A2–C1"],
+  adventures: ["Dino adventures", "Aventuras de Dino"],
   juniors: ["Juniors", "Juniors"],
   studio: ["Study tools", "Herramientas de estudio"],
 
@@ -509,7 +513,11 @@ export default function SiteEditor({ initial, version, ready, listing, diagnosti
         className="grid min-w-0 gap-4"
         inert={busy || upload}
       >
-        {["juniors", "classroom", "studio", "teacherEnglish"].includes(active) ? (
+        {active === "challenges" ? (
+          <ChallengeEditor value={state.challenges} change={change} en={en} />
+        ) : active === "adventures" ? (
+          <AdventureEditor value={state.adventures} change={change} en={en} />
+        ) : ["juniors", "classroom", "studio", "teacherEnglish"].includes(active) ? (
           <div className="grid gap-4 sm:grid-cols-2">
             {Object.entries(
               {

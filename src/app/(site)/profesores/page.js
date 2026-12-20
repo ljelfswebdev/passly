@@ -1,3 +1,4 @@
+import { siteDocument } from "@/lib/admin/site";
 import { teacherSettings } from "@/lib/classroom/language";
 import { pageMeta } from "@/lib/search";
 import { session, publicCatalogue } from "@/lib/auth";
@@ -39,9 +40,9 @@ function RoomCard({ room, dashboard, copy: c }) {
         {last && (
           <div className="grid gap-2 rounded-xl bg-tint p-4">
             <strong className="wrap-anywhere">{last.title}</strong>
-            <progress className="w-full" max={room.students.length || 1} value={done} />
+            <progress className="w-full" max={rows.length || 1} value={done} />
             <p className="text-sm">
-              {c.completed} · {done}/{room.students.length} · {c.average} {average.percent}
+              {c.completed} · {done}/{rows.length} · {c.average} {average.percent}
             </p>
           </div>
         )}
@@ -66,6 +67,7 @@ export default async function Teachers() {
         <TeacherPlan data={data} user={user} entry />
       </Section>
     );
+  const { adventures } = await siteDocument();
   const rooms = await teacherRooms(user);
   const dashboard = await dashboardData(rooms);
   const active = rooms.filter((r) => !r.archived);
@@ -82,6 +84,21 @@ export default async function Teachers() {
           {user.name}
         </Action>
       </div>
+      {adventures && (
+        <div className="panel grid gap-3">
+          <h2 className="h4">{adventures.copy.team}</h2>
+          <p>{adventures.copy.swap}</p>
+          <div className="flex flex-wrap gap-2">
+            {data.profiles
+              .filter((p) => adventures.levels[p.id])
+              .map((level) => (
+                <Action key={level.id} href={"/juniors?ruta=" + level.id + "#equipos"}>
+                  {level.short}
+                </Action>
+              ))}
+          </div>
+        </div>
+      )}
       <div className="panel grid items-center gap-5 md:grid-cols-[auto_1fr]">
         <div className="flex items-center gap-3">
           <span className="grid size-12 place-items-center rounded-xl bg-tint text-secondary">

@@ -1,3 +1,4 @@
+import { guidance } from "./progression.js";
 import { stageList, stages } from "./constants.js";
 import { stageResult } from "./progress.js";
 import { isJunior } from "./juniors.js";
@@ -37,6 +38,8 @@ export function nextTask(history, lessons, user, settings) {
     ? selected
     : available.filter((l) => isJunior(l.routes?.[0]) === (membership(user) === "juniors"));
   const recent = history.find((a) => a.submitted);
+  const advice = guidance(recent, lessons, user, settings.challenges);
+  if (advice) return advice;
   const diagnostic = recent?.mode === "diagnostic" ? recent : null;
   if (
     diagnostic &&
@@ -50,7 +53,7 @@ export function nextTask(history, lessons, user, settings) {
     };
   }
   const latest = allowed.find((l) => l.id === last?.topic);
-  if (latest && last.mode === "focus") {
+  if (latest && last.mode === "focus" && (!settings.challenges || isJunior(last.route))) {
     const next = { easy: "medium", medium: "hard" }[last.stage];
     return {
       title: latest.title.en,

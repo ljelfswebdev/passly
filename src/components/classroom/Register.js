@@ -6,7 +6,7 @@ import { dateTime } from "@/lib/classroom/time";
 import { Command, NameForm, Print } from "./TeacherControls";
 import { Tag } from "../ui/Shared";
 
-function Result({ done, current, c }) {
+function Result({ done, current, c, challenges }) {
   if (!done)
     return current ? (
       <Tag>
@@ -36,12 +36,22 @@ function Result({ done, current, c }) {
           {c.manualReview} · {review}
         </small>
       )}
+      {done.independent && challenges && (
+        <small>{c.lang === "en" ? challenges.transferEn : challenges.transfer}</small>
+      )}
+      {done.missedSkills?.length > 0 && (
+        <small>
+          {done.missedSkills
+            .map((key) => (c.lang === "en" ? key : challenges?.[key] || key))
+            .join(", ")}
+        </small>
+      )}
       {current && !current.submitted && <small>{c.progress}</small>}
     </div>
   );
 }
 
-export default function Register({ room, assignment: row, works, copy: c }) {
+export default function Register({ room, assignment: row, works, copy: c, challenges }) {
   const rows = register(room, row, works);
   const complete = rows.filter((r) => r.completed === row.tasks.length).length;
   const summary = totals(rows.flatMap((r) => r.cells.map((cell) => cell.done)));
@@ -49,8 +59,10 @@ export default function Register({ room, assignment: row, works, copy: c }) {
   const mistakes = new Map();
   for (const { cells } of rows) {
     cells.forEach(({ done }, task) => {
-      for (const index of done?.wrong || []) {
-        const key = activityTitle(row.tasks[task].title, c) + " · " + (index + 1);
+      // Mystery turns are personalised, so the same number can cover different skills.
+      const labels = done?.missedSkills || done?.wrong?.map((index) => index + 1) || [];
+      for (const label of labels) {
+        const key = activityTitle(row.tasks[task].title, c) + " · " + label;
         mistakes.set(key, (mistakes.get(key) || 0) + 1);
       }
     });
@@ -102,6 +114,13 @@ export default function Register({ room, assignment: row, works, copy: c }) {
             <NameForm copy={c} {...common} initial={row.title} />
           </div>
         </details>
+        {challenges && row.tasks.some((t) => t.path === "boost") && (
+          <p className="quest-note">
+            {c.lang === "en" ? challenges.transferEn : challenges.transfer} ·{" "}
+            {rows.filter((r) => r.cells.some((cell) => cell.done?.independent)).length}/
+            {rows.length}
+          </p>
+        )}
         <div className="grid grid-cols-3 gap-2">
           {[
             [c.students, rows.length],
@@ -140,6 +159,7 @@ export default function Register({ room, assignment: row, works, copy: c }) {
                   {cells.map(({ done, current }, i) => (
                     <td key={row.tasks[i].id}>
                       <Result
+                        challenges={challenges}
                         done={done}
                         current={current && { ...current, questionsCount: row.tasks[i].count }}
                         c={c}

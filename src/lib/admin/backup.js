@@ -1,3 +1,5 @@
+import { validateChallenges } from "./challenges.js";
+import { validateAdventures } from "./adventures.js";
 import { readRevision, prepareRevision } from "./revision-storage.js";
 import {
   validateJuniors,
@@ -38,6 +40,8 @@ async function backupIndex(user) {
       format: "politest-1",
       fields: site.fields,
       diagnostic: site.diagnostic,
+      ...(site.challenges && { challenges: site.challenges }),
+      ...(site.adventures && { adventures: site.adventures }),
       items,
       posts,
       media: media.map(({ _id, kind, url, publicId }) => ({ _id, kind, url, publicId })),
@@ -119,6 +123,8 @@ export function validateBackup(data) {
     validate(data.fields[name]);
   }
   if (data.fields.forms?.items.some((f) => Object.hasOwn(f, "recipient"))) fail();
+  if (data.challenges !== undefined) validateChallenges(data.challenges);
+  if (data.adventures !== undefined) validateAdventures(data.adventures);
   if (data.fields.teacherEnglish !== undefined) validateTeacherEnglish(data.fields.teacherEnglish);
   if (data.fields.juniors !== undefined) validateJuniors(data.fields.juniors);
   if (data.fields.studio !== undefined) validateStudio(data.fields.studio);
@@ -215,6 +221,8 @@ export async function restoreContent(data) {
     _id: "main",
     fields: data.fields,
     diagnostic: data.diagnostic,
+    ...(data.challenges && { challenges: data.challenges }),
+    ...(data.adventures && { adventures: data.adventures }),
     updated: created,
   });
   await db.save("catalogues", { _id: "main", items });

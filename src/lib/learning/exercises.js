@@ -63,8 +63,12 @@ export function validSelection(q, value) {
   }
   return true;
 }
+export function wordCount(value) {
+  return value?.match(/[\p{L}\p{N}]+(?:['’\u002d][\p{L}\p{N}]+)*/gu)?.length ?? 0;
+}
 export function answered(q, value) {
   if (!value?.trim()) return false;
+  if (q.play?.kind === "write" && q.minimum) return wordCount(value) >= q.minimum;
   if (q.replacements) return !!repair(value)?.text.trim();
   if (q.type === "pairs" || q.type === "sort") return !value.includes("-");
   if (q.type === "arrange" || q.type === "dialogue")

@@ -1,4 +1,6 @@
 "use client";
+import Workshop from "./Workshop";
+import { examLevels } from "@/lib/learning/challenge-fields";
 import { useRouter } from "next/navigation";
 import { useLeaveGuard } from "../SiteLink";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
@@ -6,6 +8,7 @@ import Image from "next/image";
 import { request } from "@/lib/client";
 import { answered as hasAnswer, formats, questionImageAlt } from "@/lib/learning/exercises";
 
+import GameRound from "../juniors/GameRound";
 import { Response } from "./Response";
 import Voice from "../juniors/Voice";
 import { palette } from "@/lib/learning/juniors";
@@ -38,7 +41,16 @@ export function Report({ attempt, id, translation = false }) {
     </div>
   );
 }
-export default function Player({ initial, logged, instructions, juniors, classCode, studio }) {
+export default function Player({
+  initial,
+  logged,
+  instructions,
+  juniors,
+  classCode,
+  studio,
+  playCopy,
+  challenges: copy,
+}) {
   const [a, set] = useState(initial),
     [index, select] = useState(initial.index),
     [values, change] = useState(initial.answers);
@@ -236,7 +248,76 @@ export default function Player({ initial, logged, instructions, juniors, classCo
     show("");
   }
   const off = busy || !!failed || remaining === 0;
-  const canCheck = a.practice && !correction && hasAnswer(q, answer);
+  const workshop =
+    copy &&
+    Object.hasOwn(examLevels, a.route) &&
+    !a.timed &&
+    !a.deadline &&
+    !a.pendingAudioSeconds &&
+    ["writing", "speaking"].includes(q.type);
+  const canCheck = !workshop && a.practice && !correction && hasAnswer(q, answer);
+  const casual = a.casual && (!classCode || a.mode === "mystery") && playCopy && juniors;
+  async function gameSave(patch) {
+    wait(true);
+    const ok = await flush(patch);
+    wait(false);
+    return ok;
+  }
+  async function exitGame() {
+    wait(true);
+    if (await flush()) go(classroom || "/juniors?ruta=" + a.route);
+    else wait(false);
+  }
+  async function advance() {
+    if (index + 1 < n) return move(index + 1);
+    wait(true);
+    if (await flush()) return finish(false);
+    wait(false);
+  }
+  const confirmation = (
+    <Modal
+      open={!!modal}
+      onClose={close}
+      title={modal === "exit" ? "¿Salir del ejercicio?" : "¿Entregar tus respuestas?"}
+    >
+      <p>
+        {modal === "exit"
+          ? "Podrás retomar el intento desde la misma cuenta o este navegador. " +
+            (a.deadline ? "El cronómetro seguirá en marcha." : "")
+          : `Has respondido ${answered} de ${n}. Las preguntas en blanco o incompletas cuentan en el total.`}
+      </p>
+      <div className="flex flex-wrap gap-3">
+        <button className="btn btn-primary-outline" onClick={close}>
+          Volver
+        </button>
+        <button className="btn btn-tertiary" disabled={busy} onClick={confirm}>
+          {modal === "exit" ? "Guardar y salir" : "Confirmar entrega"}
+        </button>
+      </div>
+    </Modal>
+  );
+  if (casual)
+    return (
+      <>
+        {failed && (
+          <div className="container my-3" role="alert">
+            {failed}{" "}
+            <button type="button" className="text-link" onClick={() => location.reload()}>
+              Recargar intento
+            </button>
+          </div>
+        )}
+        <GameRound
+          key={id}
+          {...{ a, index, answer, input, heading, off, status, instructions, juniors, advance }}
+          save={gameSave}
+          check={() => move(index, true)}
+          leave={exitGame}
+          copy={playCopy}
+        />
+        {confirmation}
+      </>
+    );
   return (
     <>
       <div className="border-b border-line bg-surface">
@@ -262,7 +343,11 @@ export default function Player({ initial, logged, instructions, juniors, classCo
       </div>
       <Section
         spacing="small"
-        layout="mx-auto grid max-w-[1120px] grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]"
+        layout={
+          a.challenge
+            ? "mx-auto grid max-w-3xl grid-cols-1 gap-5"
+            : "mx-auto grid max-w-[1120px] grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]"
+        }
       >
         <div data-junior={q.play?.kind} className="panel grid grid-cols-1 gap-4 sm:gap-5">
           <div className="grid gap-3">
@@ -274,8 +359,41 @@ export default function Player({ initial, logged, instructions, juniors, classCo
                 {status}
               </span>
             </div>
-            <progress aria-label="Preguntas respondidas" max={n} value={answered} />
+            {!a.challenge && (
+              <progress aria-label="Preguntas respondidas" max={n} value={answered} />
+            )}
           </div>
+          {a.challenge && copy && (
+            <>
+              <div className="quest-steps" role="group" aria-label={copy.step}>
+                {a.questions.map((item, i) => (
+                  <span
+                    key={item.id}
+                    className={i < index ? "past" : ""}
+                    aria-current={i === index ? "step" : undefined}
+                  >
+                    {i < index ? "✓" : i + 1}
+                  </span>
+                ))}
+              </div>
+              <div className="quest-note" key={"note-" + id}>
+                <b>
+                  {a.challenge.level} · {q.checkpoint ? copy.bonus : copy.objective}
+                </b>
+                <p>{q.checkpoint ? q.group : a.challenge.brief}</p>
+              </div>
+            </>
+          )}
+          {a.coach && copy && (
+            <details className="quest-note">
+              <summary>
+                {copy.example}
+                {a.coach.group && " · " + a.coach.group}
+              </summary>
+              <p>{a.coach.prompt}</p>
+              <Feedback review c={a.coach.example} />
+            </details>
+          )}
           {failed && (
             <div role="alert" className="grid gap-3 text-error">
               <p>{failed}</p>
@@ -391,18 +509,28 @@ export default function Player({ initial, logged, instructions, juniors, classCo
               <p className="mt-2 rounded-lg bg-background p-3">{instructions[q.type]}</p>
             </details>
           )}
-          <Response
-            painted={painted}
-            copy={juniors}
-            key={id}
-            q={q}
-            instruction={instructions[q.type]}
-            answer={answer}
-            input={input}
-            correction={correction}
-            disabled={off}
-            onCheck={canCheck ? () => move(index, true) : undefined}
-          />
+          {workshop ? (
+            <Workshop
+              key={id}
+              {...{ q, answer, input, off, copy }}
+              first={a.drafts?.[id]}
+              save={gameSave}
+              instruction={instructions[q.type]}
+            />
+          ) : (
+            <Response
+              painted={painted}
+              copy={juniors}
+              key={id}
+              q={q}
+              instruction={instructions[q.type]}
+              answer={answer}
+              input={input}
+              correction={correction}
+              disabled={off}
+              onCheck={canCheck ? () => move(index, true) : undefined}
+            />
+          )}
           {a.practice &&
             a.stage === "easy" &&
             !correction &&
@@ -432,102 +560,117 @@ export default function Player({ initial, logged, instructions, juniors, classCo
               )}
             </div>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+          {a.challenge && copy ? (
+            <div className="grid gap-3 border-t border-line pt-4">
+              {workshop && <p className="text-sm">{copy.intro}</p>}
+              {workshop || correction ? (
+                <button
+                  className="btn btn-tertiary"
+                  disabled={off || (!!workshop && (!a.drafts?.[id] || !answer.trim()))}
+                  onClick={advance}
+                >
+                  {index + 1 === n ? copy.finish : copy.unlock}
+                  <Icon name="arrow" />
+                </button>
+              ) : (
+                <button
+                  className="btn btn-tertiary"
+                  disabled={off || !canCheck}
+                  onClick={() => move(index, true)}
+                >
+                  Comprobar
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+              <button
+                className="btn btn-primary-outline"
+                disabled={!index || off}
+                onClick={() => move(index - 1)}
+              >
+                {q.play && <Icon name="back" />} Anterior
+              </button>
+              {canCheck ? (
+                <button
+                  className="btn btn-tertiary"
+                  disabled={off}
+                  onClick={() => move(index, true)}
+                >
+                  {q.play && <Icon name="check" />} Comprobar
+                </button>
+              ) : index < n - 1 ? (
+                <button className="btn btn-tertiary" disabled={off} onClick={() => move(index + 1)}>
+                  {hasAnswer(q, answer) ? "Siguiente" : "Saltar"}
+                  <Icon name="arrow" />
+                </button>
+              ) : (
+                <button className="btn btn-tertiary" disabled={off} onClick={() => show("finish")}>
+                  {q.play && <Icon name="star" />} Finalizar
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+        {!a.challenge && (
+          <aside className="panel grid gap-5 p-5 lg:sticky lg:top-6">
+            <div>
+              <h2 className="h5">Preguntas</h2>
+              <p className="mt-1 text-sm text-muted">
+                {a.practice ? "Corrección al comprobar" : "Corrección al entregar"}
+              </p>
+            </div>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(44px,1fr))] gap-1.5">
+              {a.questions.map((item, i) => (
+                <button
+                  key={item.id}
+                  aria-label={`Pregunta ${i + 1}${a.flags[item.id] ? ", marcada" : ""}${hasAnswer(item, values[item.id]) ? ", respondida" : values[item.id] ? ", incompleta" : ""}`}
+                  aria-current={index === i ? "step" : undefined}
+                  disabled={off}
+                  className={
+                    "relative min-h-11 rounded-lg border text-sm font-bold aria-[current]:border-secondary aria-[current]:bg-brand aria-[current]:text-white " +
+                    (a.corrections[item.id]
+                      ? a.corrections[item.id].correct
+                        ? "border-success bg-success/10 text-success"
+                        : "border-error bg-error/10 text-error"
+                      : hasAnswer(item, values[item.id])
+                        ? "border-tint bg-tint text-secondary"
+                        : "border-line")
+                  }
+                  onClick={() => move(i)}
+                >
+                  {i + 1}
+                  {a.flags[item.id] && (
+                    <span className="absolute top-1 right-1 size-2 rounded-full bg-tertiary" />
+                  )}
+                </button>
+              ))}
+            </div>
+            <p className="body-small text-muted">
+              {answered} {answered === 1 ? "respondida" : "respondidas"} · {n - answered} en blanco
+              <br />
+              {Object.values(a.flags).filter(Boolean).length} marcadas
+              {a.repeat && " · Con preguntas repetidas"}
+            </p>
             <button
               className="btn btn-primary-outline"
-              disabled={!index || off}
-              onClick={() => move(index - 1)}
+              disabled={off}
+              onClick={() => show("finish")}
             >
-              {q.play && <Icon name="back" />} Anterior
+              Entregar intento
             </button>
-            {canCheck ? (
-              <button className="btn btn-tertiary" disabled={off} onClick={() => move(index, true)}>
-                {q.play && <Icon name="check" />} Comprobar
-              </button>
-            ) : index < n - 1 ? (
-              <button className="btn btn-tertiary" disabled={off} onClick={() => move(index + 1)}>
-                {hasAnswer(q, answer) ? "Siguiente" : "Saltar"}
-                <Icon name="arrow" />
-              </button>
-            ) : (
-              <button className="btn btn-tertiary" disabled={off} onClick={() => show("finish")}>
-                {q.play && <Icon name="star" />} Finalizar
-              </button>
+            {!classCode && (
+              <Report
+                key={id + String(!!correction)}
+                id={id}
+                attempt={a.id}
+                translation={q.type === "translation" && correction?.correct === false}
+              />
             )}
-          </div>
-        </div>
-        <aside className="panel grid gap-5 p-5 lg:sticky lg:top-6">
-          <div>
-            <h2 className="h5">Preguntas</h2>
-            <p className="mt-1 text-sm text-muted">
-              {a.practice ? "Corrección al comprobar" : "Corrección al entregar"}
-            </p>
-          </div>
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(44px,1fr))] gap-1.5">
-            {a.questions.map((item, i) => (
-              <button
-                key={item.id}
-                aria-label={`Pregunta ${i + 1}${a.flags[item.id] ? ", marcada" : ""}${hasAnswer(item, values[item.id]) ? ", respondida" : values[item.id] ? ", incompleta" : ""}`}
-                aria-current={index === i ? "step" : undefined}
-                disabled={off}
-                className={
-                  "relative min-h-11 rounded-lg border text-sm font-bold aria-[current]:border-secondary aria-[current]:bg-brand aria-[current]:text-white " +
-                  (a.corrections[item.id]
-                    ? a.corrections[item.id].correct
-                      ? "border-success bg-success/10 text-success"
-                      : "border-error bg-error/10 text-error"
-                    : hasAnswer(item, values[item.id])
-                      ? "border-tint bg-tint text-secondary"
-                      : "border-line")
-                }
-                onClick={() => move(i)}
-              >
-                {i + 1}
-                {a.flags[item.id] && (
-                  <span className="absolute top-1 right-1 size-2 rounded-full bg-tertiary" />
-                )}
-              </button>
-            ))}
-          </div>
-          <p className="body-small text-muted">
-            {answered} {answered === 1 ? "respondida" : "respondidas"} · {n - answered} en blanco
-            <br />
-            {Object.values(a.flags).filter(Boolean).length} marcadas
-            {a.repeat && " · Con preguntas repetidas"}
-          </p>
-          <button className="btn btn-primary-outline" disabled={off} onClick={() => show("finish")}>
-            Entregar intento
-          </button>
-          {!classCode && (
-            <Report
-              key={id + String(!!correction)}
-              id={id}
-              attempt={a.id}
-              translation={q.type === "translation" && correction?.correct === false}
-            />
-          )}
-        </aside>
+          </aside>
+        )}
       </Section>
-      <Modal
-        open={!!modal}
-        onClose={close}
-        title={modal === "exit" ? "¿Salir del ejercicio?" : "¿Entregar tus respuestas?"}
-      >
-        <p>
-          {modal === "exit"
-            ? "Podrás retomar el intento desde la misma cuenta o este navegador. " +
-              (a.deadline ? "El cronómetro seguirá en marcha." : "")
-            : `Has respondido ${answered} de ${n}. Las preguntas en blanco o incompletas cuentan en el total.`}
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <button className="btn btn-primary-outline" onClick={close}>
-            Volver
-          </button>
-          <button className="btn btn-tertiary" disabled={busy} onClick={confirm}>
-            {modal === "exit" ? "Guardar y salir" : "Confirmar entrega"}
-          </button>
-        </div>
-      </Modal>
+      {confirmation}
     </>
   );
 }

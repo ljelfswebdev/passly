@@ -1,0 +1,762 @@
+.site-frame:has(.junior-world, .dino-round) .study-dock,
+.site-frame:has(.dino-round) > footer {
+  display: none;
+}
+
+.dino-land {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 1.6rem;
+  background: #85dbff;
+}
+.dino-land::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: url("/junior-worlds.webp");
+  background-size: max(100%, 3 * var(--land-height)) 304%;
+  background-position: center 0.4%;
+}
+.dino-land[data-world="1"]::before {
+  background-position: center 49.9%;
+}
+.dino-land[data-world="2"]::before {
+  background-position: center 99.6%;
+}
+.dino-welcome {
+  --land-height: 350px;
+  min-height: var(--land-height);
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  align-items: center;
+  gap: 1rem;
+  padding: clamp(1.2rem, 3vw, 2.4rem);
+  box-shadow: 0 5px 0 #122c5022;
+}
+.dino-welcome > .junior-dino {
+  width: 80%;
+  align-self: end;
+  margin: 0 auto;
+  filter: drop-shadow(0 6px 0 #152f5826);
+}
+.dino-intro {
+  color: #142e50;
+  background: #fffefaef;
+  padding: clamp(1.1rem, 2.6vw, 2rem);
+  border-radius: 1.5rem;
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+}
+.dino-intro h1 {
+  font-size: clamp(2rem, 3.7vw, 3.5rem);
+  color: inherit;
+  line-height: 1.04;
+  letter-spacing: -0.043em;
+}
+.dino-intro p {
+  max-width: 42ch;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.dino-trail {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  isolation: isolate;
+}
+.dino-trail::before {
+  position: absolute;
+  content: "";
+  z-index: -1;
+  inset: 2.35rem 16% auto;
+  border-top: 5px dashed #7395be;
+}
+.dino-trail li {
+  display: grid;
+  justify-items: center;
+  grid-template-rows: auto 1fr auto;
+  gap: 0.8rem;
+  text-align: center;
+  padding-block: 0.3rem;
+}
+.dino-trail li:nth-child(2) .dino-pin {
+  background: #ffc88d;
+  transform: rotate(6deg);
+}
+.dino-trail li:nth-child(3) .dino-pin {
+  background: #d3c7ff;
+}
+.dino-trail .dino-pin {
+  background: #91efcb;
+  border: 3px solid #142e50;
+  border-radius: 48% 52% 47% 53%;
+  color: #142e50;
+  width: 4.5rem;
+  height: 4.5rem;
+  display: grid;
+  place-items: center;
+  font-size: 2rem;
+  font-weight: 900;
+  box-shadow: 0 5px #142e50;
+}
+.dino-trail li[data-collected="true"] .dino-pin {
+  background: #ffdf75;
+}
+.dino-postcard {
+  width: min(100%, 260px);
+  display: grid;
+  align-content: start;
+  gap: 0.6rem;
+}
+.dino-postcard .dino-land {
+  --land-height: 110px;
+  height: var(--land-height);
+  display: grid;
+  place-items: center;
+  font-size: 3.7rem;
+}
+.dino-postcard .junior-dino {
+  width: 135px;
+}
+.dino-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 1rem;
+}
+.dino-facts div {
+  padding: 1rem;
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  overflow-wrap: anywhere;
+}
+.dino-round {
+  width: min(1050px, 94%);
+  margin: 1.25rem auto 3rem;
+}
+.dino-toolbar,
+.dino-tools,
+.dino-actions,
+.dino-hint {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  justify-content: space-between;
+}
+.dino-toolbar {
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.dino-steps {
+  display: flex;
+  gap: 4px;
+  margin: 0.65rem 0 1.2rem;
+}
+.dino-steps span {
+  flex: 1;
+  height: 10px;
+  border-radius: 1rem;
+  background: var(--color-line);
+}
+.dino-steps [data-state="here"] {
+  background: #ffbb36;
+}
+.dino-steps [data-state="done"] {
+  background: #20b990;
+}
+.dino-playboard {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: 1.5rem;
+}
+.dino-story,
+.dino-turn {
+  min-width: 0;
+  display: grid;
+  gap: 1rem;
+}
+.dino-story h1,
+.dino-recap h1 {
+  font-size: clamp(1.55rem, 3vw, 2.6rem);
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+.dino-story summary,
+#familias summary {
+  cursor: pointer;
+  font-weight: 800;
+}
+.dino-scene,
+.dino-finale {
+  --land-height: 165px;
+  height: var(--land-height);
+}
+.dino-walker {
+  width: 30%;
+  position: absolute;
+  bottom: 5%;
+  transition: left 0.5s ease-out;
+}
+.dino-walker svg {
+  transform: scaleX(-1);
+}
+.dino-goal {
+  position: absolute;
+  bottom: 25%;
+  right: 4%;
+  font-size: 2.2rem;
+}
+.dino-turn {
+  border-radius: 1.6rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  padding: 1.4rem;
+  box-shadow: 0 5px var(--color-line);
+}
+.dino-turn legend {
+  text-align: center;
+  font-size: clamp(1.12rem, 2vw, 1.55rem);
+  margin: auto;
+  padding-bottom: 0.6rem;
+}
+.dino-turn .junior-choices .dino-count {
+  font-size: clamp(1.55rem, 7vw, 2.5rem);
+  white-space: nowrap;
+}
+.dino-actions .btn {
+  flex: 1;
+}
+.dino-hint {
+  font-size: 0.9rem;
+}
+.dino-hint p {
+  flex: 1 1 11rem;
+}
+.dino-feedback {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem;
+  background: #daf8ec;
+  color: #103e3a;
+  border-radius: 1rem;
+  overflow-wrap: anywhere;
+}
+.dino-feedback[data-repair="true"] {
+  background: #fff1cc;
+  color: #563500;
+}
+.dino-palette {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: min(100%, 340px);
+  gap: 0.6rem;
+  justify-items: center;
+}
+.dino-palette .paint-swatch {
+  position: relative;
+  width: 100%;
+  height: 56px;
+  aspect-ratio: auto;
+  border-radius: 1rem;
+  padding-top: 24px;
+}
+.dino-palette span {
+  font-size: 0.8rem;
+  font-weight: 800;
+  background: #fff;
+  border-radius: 1rem;
+  padding: 0 5px;
+}
+.dino-palette svg {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 11px);
+  background: #fff;
+  border-radius: 50%;
+}
+.dino-compare,
+.dino-rows > div {
+  display: flex;
+  gap: 0.45rem;
+  justify-content: center;
+}
+.dino-rows,
+.dino-compare button {
+  display: grid;
+  gap: 0.4rem;
+  text-align: center;
+}
+.dino-compare button {
+  flex: 1;
+  border-radius: 1rem;
+  background: var(--color-tint);
+  border: 2px solid var(--color-line);
+  padding: 0.55rem;
+}
+.dino-compare button[aria-pressed="true"] {
+  color: #142e50;
+  background: #ffe181;
+  border-color: #142e50;
+}
+.dino-rows span,
+.dino-compare span {
+  font-size: clamp(1.8rem, 5vw, 3rem);
+}
+.dino-rows span {
+  width: 23%;
+  border-radius: 1rem;
+  background: var(--color-tint);
+}
+.dino-recap {
+  max-width: 680px;
+  text-align: center;
+  display: grid;
+  gap: 1rem;
+}
+.dino-recap .junior-voice {
+  margin: auto;
+}
+.dino-finale {
+  --land-height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.dino-finale svg.junior-dino {
+  width: min(55%, 265px);
+  margin: 0;
+}
+.dino-finale span {
+  font-size: 4rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dino-feedback,
+  .dino-finale span,
+  .dino-pin:hover {
+    animation: dino-pop 0.38s ease-out;
+  }
+  .dino-welcome > .junior-dino {
+    animation: dino-wave 0.75s ease-in-out 2 alternate;
+    transform-origin: bottom center;
+  }
+}
+@keyframes dino-pop {
+  0% {
+    transform: scale(0.9);
+  }
+  65% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes dino-wave {
+  to {
+    transform: rotate(-5deg) translateY(-6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dino-walker {
+    transition: none;
+  }
+}
+@media (max-width: 760px) {
+  .dino-welcome {
+    --land-height: 180px;
+    grid-template-columns: 1fr;
+    padding: 0;
+    gap: 0;
+    background: var(--color-surface);
+  }
+  .dino-welcome::before {
+    bottom: auto;
+    height: var(--land-height);
+  }
+  .dino-welcome > .junior-dino {
+    grid-row: 1;
+    height: var(--land-height);
+    width: 210px;
+    padding-top: 0.7rem;
+  }
+  .dino-intro {
+    background: var(--color-surface);
+    color: var(--color-primary);
+    padding: 1rem;
+    gap: 0.65rem;
+    border-radius: 0;
+  }
+  .dino-intro p {
+    font-size: 0.96rem;
+  }
+  .dino-intro .junior-badge {
+    font-size: 0.8rem;
+  }
+  .dino-trail {
+    grid-template-columns: 1fr;
+  }
+  .dino-trail::before {
+    inset: 2rem auto 2rem 1.65rem;
+    border-left: 4px dashed #7395be;
+    border-top: 0;
+  }
+  .dino-trail li {
+    grid-template-columns: auto 1fr auto;
+    grid-template-rows: auto;
+    text-align: left;
+    align-items: center;
+    gap: 0.65rem;
+  }
+  .dino-trail .dino-pin {
+    width: 3.3rem;
+    height: 3.3rem;
+    font-size: 1.45rem;
+  }
+  .dino-trail .btn {
+    padding: 0.6rem;
+    font-size: 0.84rem;
+  }
+  .dino-round {
+    margin-top: 0.7rem;
+  }
+  .dino-playboard {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.65rem;
+  }
+  .dino-story {
+    gap: 0.45rem;
+    font-size: 0.9rem;
+  }
+  .dino-story h1 {
+    font-size: 1.2rem;
+  }
+  .dino-scene {
+    --land-height: 85px;
+    border-radius: 1rem;
+  }
+  .dino-walker {
+    max-width: 100px;
+  }
+  .dino-goal {
+    font-size: 1.6rem;
+  }
+  .dino-turn {
+    gap: 0.65rem;
+    padding: 0.85rem;
+  }
+  .dino-turn .paint-target {
+    width: min(100%, 202px);
+  }
+  .dino-turn .junior-voice,
+  .dino-audio .btn {
+    padding: 0.5rem;
+    font-size: 0.8rem;
+    min-height: 42px;
+    gap: 0.25rem;
+  }
+  .dino-audio > div {
+    padding: 0.5rem;
+    gap: 0.4rem;
+  }
+  .dino-audio audio {
+    height: 35px;
+  }
+  .dino-steps {
+    margin: 0.4rem 0 0.65rem;
+  }
+  .dino-turn .junior-choices button {
+    min-height: 60px;
+  }
+}
+@media (min-width: 761px) {
+  .dino-team {
+    width: 94%;
+    max-width: 1380px;
+    font-size: 1.3rem;
+  }
+  .dino-team .dino-turn legend {
+    font-size: 2rem;
+  }
+  .dino-team .dino-compare span {
+    font-size: 4rem;
+  }
+}
+
+.dino-paint-pin {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  border: 2px dashed #132d52;
+  background: #ffffffdc;
+  color: #132d52;
+  font-size: 1.5rem;
+  font-weight: 850;
+}
+.dino-paint-pin:is(:hover, :focus-visible) {
+  background: #ffdf79;
+}
+
+.dino-art {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  position: relative;
+  border-radius: 1.2rem;
+  isolation: isolate;
+}
+.dino-picture {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: #e3f4fa url("/junior-discoveries.webp") no-repeat;
+  background-size: 300% 300%;
+}
+.dino-featured {
+  background: var(--color-surface);
+  padding: 0;
+  gap: 0;
+}
+.dino-featured::before {
+  content: none;
+}
+.dino-featured .dino-art {
+  border-radius: 0;
+}
+.dino-featured .dino-intro {
+  background: var(--color-surface);
+  color: var(--color-primary);
+}
+.dino-tally {
+  background: #fff0b6;
+  color: #473000;
+  border-radius: 2rem;
+  font-weight: 800;
+  padding: 0.4rem 0.9rem;
+}
+.dino-trail .dino-chapter {
+  position: relative;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 1.25rem;
+  padding: 0 0 1rem;
+  box-shadow: 0 4px var(--color-line);
+  overflow: hidden;
+}
+.dino-chapter .dino-art {
+  border-radius: 0;
+}
+.dino-chapter .dino-pin {
+  position: absolute;
+  width: 2.8rem;
+  height: 2.8rem;
+  top: 0.6rem;
+  left: 0.6rem;
+  background: #fff;
+  font-size: 1.3rem;
+  box-shadow: 0 2px #142e50;
+}
+.dino-chapter strong {
+  padding-inline: 0.5rem;
+  overflow-wrap: anywhere;
+  font-size: 1.15rem;
+}
+.dino-stars {
+  display: block;
+  letter-spacing: 0.15rem;
+  color: #da8214;
+}
+.dino-stamp {
+  position: absolute;
+  bottom: 0.6rem;
+  right: 0.6rem;
+  border-radius: 50%;
+  display: grid;
+  width: 1.7em;
+  height: 1.7em;
+  place-items: center;
+  background: #fff1b3;
+  border: 4px solid #ffc750;
+  box-shadow: 0 4px #102b4f77;
+  font-size: 2.2rem;
+}
+.dino-reward {
+  max-width: 470px;
+  margin: auto;
+}
+.dino-reward .dino-stamp {
+  font-size: 3.1rem;
+}
+.dino-story .dino-note {
+  padding: 1rem;
+  border-left: 5px solid #f2b545;
+  background: var(--color-surface);
+  border-radius: 0.8rem;
+  font-weight: 650;
+  white-space: pre-line;
+}
+.dino-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.dino-strip button,
+.dino-strip .dino-art {
+  border-radius: 0.7rem;
+}
+.dino-strip button[aria-pressed="true"] {
+  outline: 3px solid var(--color-secondary);
+  outline-offset: 1px;
+}
+.dino-strip span {
+  position: absolute;
+  right: 0.25rem;
+  bottom: 0.25rem;
+  font-weight: 800;
+  color: #122c50;
+  background: white;
+  width: 1.45rem;
+  border-radius: 50%;
+}
+.dino-finder {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 1.15rem;
+  font-weight: 900;
+  border-radius: 50%;
+  border: 3px solid white;
+  background: #132c52df;
+  box-shadow:
+    0 2px 0 #122c50,
+    0 0 0 5px #ffffff66;
+}
+.dino-finder:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  background: #ffe269;
+  color: #152749;
+  box-shadow: 0 0 0 4px #162449;
+}
+.dino-spelling {
+  color: var(--color-primary);
+  font-weight: 800;
+  font-size: clamp(1.2rem, 5vw, 1.8rem);
+  letter-spacing: 0.16em;
+  overflow-wrap: anywhere;
+}
+.dino-letter {
+  min-width: 46px;
+  min-height: 48px;
+  border-radius: 0.85rem;
+  color: #142d50;
+  background: #ffe68e;
+  font-size: 1.45rem;
+  font-weight: 800;
+  box-shadow: 0 4px #a26610;
+}
+.dino-letter:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dino-reward .dino-stamp,
+  .dino-turn output:not(:empty) {
+    animation: dino-pop 0.36s ease-out;
+  }
+  .dino-finder {
+    transition:
+      background 0.15s ease-out,
+      box-shadow 0.15s ease-out;
+  }
+}
+@media (max-width: 760px) {
+  .dino-featured .dino-art {
+    grid-row: 1;
+  }
+  .dino-featured .dino-intro {
+    width: 100%;
+  }
+  .dino-trail .dino-chapter {
+    grid-template-columns: 32% minmax(0, 1fr) auto;
+    padding: 0 0.45rem 0 0;
+    gap: 0.35rem;
+  }
+  .dino-trail .dino-chapter strong {
+    font-size: 0.94rem;
+    padding-inline: 0;
+  }
+  .dino-chapter .dino-pin {
+    top: 0.3rem;
+    left: 0.3rem;
+    font-size: 0.9rem;
+    width: 1.8rem;
+    height: 1.8rem;
+    border-width: 2px;
+  }
+  .dino-chapter .dino-art {
+    align-self: center;
+  }
+  .dino-story > .dino-art {
+    max-width: 335px;
+    justify-self: center;
+  }
+  .dino-round .dino-story:has(.dino-strip) {
+    max-width: 390px;
+    margin-inline: auto;
+    width: 100%;
+  }
+}
+
+@media (max-width: 500px) {
+  .dino-trail .dino-chapter {
+    grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    column-gap: 0.6rem;
+    padding: 0.5rem;
+  }
+  .dino-trail .dino-chapter .dino-art {
+    grid-row: 1 / span 2;
+    border-radius: 0.8rem;
+  }
+  .dino-chapter .dino-pin {
+    top: 0.25rem;
+    left: 0.25rem;
+  }
+  .dino-trail .dino-chapter strong {
+    align-self: end;
+  }
+  .dino-chapter > .grid,
+  .dino-chapter > .btn {
+    justify-self: start;
+    max-width: 100%;
+  }
+  .dino-trail .dino-chapter .btn {
+    min-height: 44px;
+    padding: 0.5rem;
+    gap: 0.4rem;
+  }
+}
+@media (max-width: 365px) {
+  .dino-trail li:not(.dino-chapter) {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    row-gap: 0.35rem;
+  }
+  .dino-trail li:not(.dino-chapter) .dino-pin {
+    grid-row: 1 / span 2;
+  }
+  .dino-trail .dino-chapter {
+    grid-template-columns: minmax(0, 34%) minmax(0, 1fr);
+  }
+}
