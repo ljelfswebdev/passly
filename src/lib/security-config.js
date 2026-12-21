@@ -11,6 +11,7 @@ export function launchSecurity(env) {
     if (value.length < 32 || new Set(value).size < 12) issues.push(key);
   }
   if (env.AUTH_SECRET && env.AUTH_SECRET === env.CRON_SECRET) issues.push("Separar los secretos");
+  if (env.PASSLY_TEST_REGISTRATION_ORIGIN) issues.push("Registro de prueba");
   if (env.RATE_LIMIT_STORE === "memory") issues.push("Límites compartidos");
   if (env.POLITEST_DEMO === "1" || env.POLITEST_DISABLE_EXTERNAL === "1")
     issues.push("Modo de prueba");

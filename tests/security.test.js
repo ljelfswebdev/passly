@@ -5,7 +5,7 @@ import bcrypt from "bcryptjs";
 import { testStore } from "./adapter.js";
 import { store } from "../src/lib/db.js";
 import { saveSite, siteDocument } from "../src/lib/admin/site.js";
-import { authenticate } from "../src/lib/auth.js";
+import { authenticate, canUseAccount, createUser, testRegistrationOpen } from "../src/lib/auth.js";
 import { hashPassword, matchesPassword, compromised } from "../src/lib/passwords.js";
 import {
   liveSession,
@@ -162,6 +162,50 @@ test("sandbox registration verifies just the owner and keeps reset mail private"
   assert.equal(inbox.length, 3);
   assert.match(inbox[2].text, /restablecer/);
   for (const message of inbox) assert.deepEqual(message.to, [owner]);
+});
+
+test("immediate test access only applies to new learner accounts on the configured Vercel site", async (t) => {
+  const inbox = productionMail(t);
+  const origin = "https://test-portal.vercel.app";
+  Object.assign(process.env, {
+    NEXT_PUBLIC_SITE_URL: origin,
+    PASSLY_TEST_REGISTRATION_ORIGIN: origin,
+    RESEND_FROM_EMAIL: "Passly <onboarding@resend.dev>",
+    RESEND_TEST_RECIPIENT: "owner@example.test",
+  });
+  assert.equal(testRegistrationOpen(), true);
+  const input = { name: "Test", email: "learner@example.test", password: secret() };
+  const user = await createUser(input);
+  assert.equal(user.verifiedAt, null);
+  assert.equal(canUseAccount(user), true);
+  assert.equal(canUseAccount({ ...user, testRegistration: undefined }), false);
+  assert.equal(canUseAccount({ ...user, role: "admin" }), false);
+  for (const patch of [
+    { PASSLY_TEST_REGISTRATION_ORIGIN: "" },
+    { NEXT_PUBLIC_SITE_URL: "https://other.vercel.app" },
+    {
+      NEXT_PUBLIC_SITE_URL: "https://example.test",
+      PASSLY_TEST_REGISTRATION_ORIGIN: "https://example.test",
+    },
+    { RESEND_FROM_EMAIL: "team@example.test" },
+    { RESEND_API_KEY: "" },
+    { POLITEST_DISABLE_EXTERNAL: "1" },
+  ]) {
+    const env = { ...process.env, ...patch };
+    assert.equal(testRegistrationOpen(env), false);
+    assert.equal(canUseAccount(user, env), false);
+  }
+  assert.equal(inbox.length, 0);
+  process.env.RESEND_FROM_EMAIL = "team@example.test";
+  await assert.rejects(authenticate("login", input), { status: 403 });
+  assert.match(inbox[0].text, /restablecer/);
+  const token = inbox[0].text.split("?token=")[1];
+  await authenticate("reset", { token, password: secret() });
+  const converted = await store().get("users", user._id);
+  assert.equal(converted.testRegistration, undefined);
+  assert.ok(converted.verifiedAt);
+  assert.equal(converted.version, user.version + 1);
+  assert.equal(canUseAccount(converted), true);
 });
 
 test("staff idle deadline, fresh password requirement, owner-scoped session revocation", async () => {

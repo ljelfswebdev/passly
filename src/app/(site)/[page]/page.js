@@ -1,5 +1,5 @@
 import { pageMeta, snippet } from "@/lib/search";
-import { session } from "@/lib/auth";
+import { session, testRegistrationOpen } from "@/lib/auth";
 import { mailReady, testMailRecipient } from "@/lib/mail";
 import { notFound } from "next/navigation";
 import Link from "@/components/SiteLink";
@@ -57,6 +57,12 @@ export default async function Page({ params, searchParams }) {
     const c = settings.classroom;
     const testingMail = !!testMailRecipient();
     const copy = { ...settings.account[auth[page]] };
+    const { testMailNotice, testAccessNotice } = settings.account.register;
+    const notice = testRegistrationOpen() ? testAccessNotice : testMailNotice;
+    if (page === "registro") {
+      delete copy.testMailNotice;
+      delete copy.testAccessNotice;
+    }
     if (page === "registro" || page === "login") {
       const { user, owner } = await session();
       if (!user && owner) copy.transfer = settings.account.register.transfer;
@@ -84,9 +90,7 @@ export default async function Page({ params, searchParams }) {
           resetDone={query.restablecida === "1"}
           mailReady={mailReady() || testingMail}
           mailNotice={
-            testingMail && (page === "registro" || page === "recuperar")
-              ? settings.account.register.testMailNotice
-              : undefined
+            testingMail && (page === "registro" || page === "recuperar") ? notice : undefined
           }
         />
       </Section>

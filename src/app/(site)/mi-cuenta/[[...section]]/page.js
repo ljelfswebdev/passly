@@ -1,4 +1,4 @@
-import { mailReady } from "@/lib/mail";
+import { accountMailReady } from "@/lib/mail";
 import { notFound, redirect } from "next/navigation";
 import Link from "@/components/SiteLink";
 import { session, studyHistory, publicCatalogue } from "@/lib/auth";
@@ -169,7 +169,7 @@ export default async function Page({ params, searchParams }) {
               },
             }}
             profiles={data.profiles}
-            mailReady={mailReady()}
+            mailReady={accountMailReady(user.email)}
           />
         )}
         <div className="mt-2 justify-self-end">

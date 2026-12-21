@@ -18,11 +18,14 @@ test("the sandbox account notice is validated and survives a site export and res
   account.register.testMailNotice = "<script>";
   await assert.rejects(saveSite(admin, { version: 1, changes: { account } }));
   account.register.testMailNotice = "Test account only";
+  account.register.testAccessNotice = "Temporary access";
   await saveSite(admin, { version: 1, changes: { account } });
   const backup = await (await downloadContent(admin)).json();
   globalThis.__politestTestAdapter = testStore({ empty: true });
   await restoreContent(backup);
-  assert.equal((await siteDocument()).fields.account.register.testMailNotice, "Test account only");
+  const { register } = (await siteDocument()).fields.account;
+  assert.equal(register.testMailNotice, "Test account only");
+  assert.equal(register.testAccessNotice, "Temporary access");
 });
 
 test("rights requests need no login or marketing permission, stay private and restore only the form", async () => {

@@ -45,13 +45,34 @@ export function sign(s) {
 function guestId(s) {
   return s ? "guest:" + sign("guest-" + s) : null;
 }
+// Only new accounts on the explicitly configured test site can use a
+// password before verification. Never infer permission from a mail outage.
+export function testRegistrationOpen(env = process.env) {
+  const origin = env.PASSLY_TEST_REGISTRATION_ORIGIN;
+  return (
+    env.VERCEL_ENV === "production" &&
+    !!origin &&
+    /^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(origin) &&
+    env.NEXT_PUBLIC_SITE_URL === origin &&
+    !!testMailRecipient(env)
+  );
+}
+
+export function canUseAccount(user, env = process.env) {
+  return (
+    env.VERCEL_ENV !== "production" ||
+    !!user.verifiedAt ||
+    (user.role === "student" && user.testRegistration === true && testRegistrationOpen(env))
+  );
+}
+
 export const session = cache(async () => {
   const jar = await cookies();
   const key = jar.get(cookieName)?.value;
   if (key) {
     const s = await store().sessionWithUser(sign(key));
     const u = s?.user;
-    if (liveSession(s, u) && (process.env.VERCEL_ENV !== "production" || u.verifiedAt)) {
+    if (liveSession(s, u) && canUseAccount(u)) {
       await refreshStaff(s);
       return { user: u, owner: u._id, device: s.device, authenticatedAt: s.created };
     }
@@ -162,6 +183,7 @@ export async function createUser(input, admin = false, acceptance = null) {
     version: 1,
     role: admin ? "admin" : "student",
     ...(acceptance ? { acceptance } : {}),
+    ...(!admin && testRegistrationOpen() ? { testRegistration: true } : {}),
     ...(!admin && input.teacher === true ? { accountType: "teacher" } : {}),
     route: "unknown",
     zone: "Europe/Madrid",
@@ -222,6 +244,7 @@ async function replacePassword(user, password, viaEmail = false) {
   if (viaEmail) {
     next.verifiedAt ||= Date.now();
     delete next.verify;
+    delete next.testRegistration;
   }
   const saved = await store().save("users", next, user.v);
   if (accountMailReady(saved.email) && !saved.email.endsWith("@example.test"))
@@ -251,7 +274,7 @@ export async function authenticate(action, input, current, schedule = async (wor
     }
     const site = await siteDocument();
     const teacher = next === "/profesores";
-    const activation = process.env.VERCEL_ENV === "production";
+    const activation = process.env.VERCEL_ENV === "production" && !testRegistrationOpen();
     if (activation && !accountMailReady(validEmail(input.email))) {
       const notice = site.fields.account.register.testMailNotice;
       if (testMailRecipient() && notice) throw new RequestError(notice, 403);
@@ -297,7 +320,7 @@ export async function authenticate(action, input, current, schedule = async (wor
     }
     await login(u, input.claim === "yes");
     if (input.instagram) await registration(input.instagram, u._id).catch(() => undefined);
-    await sendLink(u, "verify").catch(() => false);
+    if (!u.testRegistration) await sendLink(u, "verify").catch(() => false);
     return { next };
   }
   if (["login", "forgot"].includes(action)) {
@@ -326,8 +349,11 @@ export async function authenticate(action, input, current, schedule = async (wor
       await securityEvent(u && u.role !== "student" ? "auth.staff" : "auth.login", u, 401);
       throw new RequestError("El correo o la contraseña no son correctos.", 401);
     }
-    if (!u.verifiedAt && process.env.VERCEL_ENV === "production") {
-      await schedule(() => sendLink(u, "verify", next).catch(() => false));
+    if (!canUseAccount(u)) {
+      // Once the test ends, the mailbox owner must set a fresh password.
+      // Reset also revokes every session issued before email ownership was proven.
+      const kind = u.testRegistration ? "reset" : "verify";
+      await schedule(() => sendLink(u, kind, next).catch(() => false));
       throw new RequestError(
         "Verifica tu correo para iniciar sesión. Revisa tu bandeja de entrada.",
         403,
@@ -369,6 +395,7 @@ export async function authenticate(action, input, current, schedule = async (wor
     }
     const destination = safeNext(u.verify.next);
     delete u.verify;
+    delete u.testRegistration;
     await db.save("users", { ...u, verifiedAt: Date.now() }, u.v);
     return {
       next: current?._id === u._id ? destination : "/login?next=" + encodeURIComponent(destination),

@@ -33,6 +33,7 @@ const labels = {
   c1: ["C1 Advanced", "C1 Advanced"],
   classroom: ["Classrooms", "Clases"],
   teacherEnglish: ["Teacher dashboard · English", "Panel del profesor · Inglés"],
+  testAccessNotice: ["Test account access", "Acceso con cuenta de prueba"],
   testMailNotice: ["Test email restriction", "Aviso de correo en pruebas"],
   termsLink: ["Terms link", "Enlace a las condiciones"],
   eligibility: ["Student age requirement", "Edad para el registro"],

@@ -31,8 +31,12 @@ export function Form({
     set({ busy: true });
     try {
       const result = await request(path, { ...values, ...data });
-      if (["auth/login", "auth/logout", "auth/logout-all", "auth/delete"].includes(path))
+      if (
+        (path === "auth/register" && result.next) ||
+        ["auth/login", "auth/logout", "auth/logout-all", "auth/delete"].includes(path)
+      ) {
         clearPrivateState();
+      }
       if (result.next || result.url) {
         const destination = result.next || result.url;
         if (path === "auth/reset" || path === "auth/verify") location.replace(destination);
