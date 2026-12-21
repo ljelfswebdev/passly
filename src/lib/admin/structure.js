@@ -322,7 +322,8 @@ export const structure = {
           v?.[k],
           k === "register" && v?.register?.eligibility !== undefined
             ? "title intro button eligibility teacherEligibility agreement privacyLink transfer" +
-                (v.register.termsLink !== undefined ? " termsLink" : "")
+                (v.register.termsLink !== undefined ? " termsLink" : "") +
+                (v.register.testMailNotice !== undefined ? " testMailNotice" : "")
             : "title intro button",
           "account." + k,
           350,

@@ -1,6 +1,6 @@
 import { pageMeta, snippet } from "@/lib/search";
 import { session } from "@/lib/auth";
-import { mailReady } from "@/lib/mail";
+import { mailReady, testMailRecipient } from "@/lib/mail";
 import { notFound } from "next/navigation";
 import Link from "@/components/SiteLink";
 import { Access } from "@/components/account/Forms";
@@ -55,6 +55,7 @@ export default async function Page({ params, searchParams }) {
   if (Object.hasOwn(auth, page)) {
     const next = safeNext(query.next);
     const c = settings.classroom;
+    const testingMail = !!testMailRecipient();
     const copy = { ...settings.account[auth[page]] };
     if (page === "registro" || page === "login") {
       const { user, owner } = await session();
@@ -81,7 +82,12 @@ export default async function Page({ params, searchParams }) {
             page === "registro" && typeof query.ig === "string" ? query.ig.slice(0, 36) : undefined
           }
           resetDone={query.restablecida === "1"}
-          mailReady={mailReady()}
+          mailReady={mailReady() || testingMail}
+          mailNotice={
+            testingMail && (page === "registro" || page === "recuperar")
+              ? settings.account.register.testMailNotice
+              : undefined
+          }
         />
       </Section>
     );

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  accountMailReady,
   deliver,
   deliverContact,
   mailProvider,
@@ -45,6 +46,30 @@ test("Resend test sender enables owner notifications only", () => {
   assert.equal(mailReady(placeholder), false);
   assert.equal(mailProvider(placeholder), null);
 });
+test("sandbox account mail requires one explicit recipient and never opens general delivery", () => {
+  const sandbox = {
+    ...email,
+    RESEND_FROM_EMAIL: "onboarding@resend.dev",
+    RESEND_TEST_RECIPIENT: " Owner@example.test ",
+  };
+  const owner = "owner@example.test";
+  assert.equal(accountMailReady(owner, sandbox), true);
+  assert.equal(accountMailReady(sample.to, sandbox), false);
+  assert.equal(accountMailReady(email.CONTACT_RECIPIENT_EMAIL, sandbox), false);
+  assert.equal(mailReady(sandbox), false);
+  for (const patch of [
+    { RESEND_API_KEY: "" },
+    { RESEND_TEST_RECIPIENT: "" },
+    { RESEND_TEST_RECIPIENT: owner + "," + sample.to },
+    { RESEND_FROM_EMAIL: "unknown@resend.dev" },
+    { POLITEST_DISABLE_EXTERNAL: "1" },
+    { POLITEST_DEMO: "1" },
+  ]) {
+    assert.equal(accountMailReady(owner, { ...sandbox, ...patch }), false);
+  }
+  assert.equal(accountMailReady(sample.to, { ...sandbox, ...email }), true);
+});
+
 test("Resend request uses the configured sender with a private key, SMTP still available", async () => {
   assert.equal(mailProvider(email), "Resend");
   assert.equal(

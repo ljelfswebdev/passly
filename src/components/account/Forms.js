@@ -163,6 +163,7 @@ export function Access({
   instagram = undefined,
   staff = false,
   mailReady,
+  mailNotice = undefined,
   copy,
   resetDone = false,
 }) {
@@ -178,6 +179,11 @@ export function Access({
           {staff ? t("Usa tu correo y contraseña de administrador.") : copy.intro}
         </p>
       </div>
+      {mailNotice && (
+        <p className="rounded-xl bg-tint p-4 text-sm font-semibold" role="note">
+          {mailNotice}
+        </p>
+      )}
       {signIn && resetDone && (
         <p className="rounded-xl bg-tint p-4 font-semibold" role="status">
           {t("Contraseña actualizada. Inicia sesión con tu nueva contraseña.")}

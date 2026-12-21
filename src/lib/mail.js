@@ -19,6 +19,24 @@ export function mailReady(env = process.env) {
   if (provider === "Resend") return !/@resend\.dev>?\s*$/i.test(env.RESEND_FROM_EMAIL);
   return Boolean(provider);
 }
+
+const resendTestSender = /^(?:[^<>\r\n]+<onboarding@resend\.dev>|onboarding@resend\.dev)$/i;
+
+// This exception is only for account mail. Billing and launch checks still
+// require a sender that can reach every user.
+export function testMailRecipient(env = process.env) {
+  if (mailProvider(env) !== "Resend" || !resendTestSender.test(env.RESEND_FROM_EMAIL.trim()))
+    return null;
+  const address = env.RESEND_TEST_RECIPIENT?.trim().toLowerCase();
+  return address && /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(address) ? address : null;
+}
+
+export function accountMailReady(email, env = process.env) {
+  if (mailReady(env)) return true;
+  const recipient = testMailRecipient(env);
+  return !!recipient && recipient === email.trim().toLowerCase();
+}
+
 export function supportAvailable(env = process.env) {
   return !!(mailProvider(env) && env.CONTACT_RECIPIENT_EMAIL);
 }
@@ -32,9 +50,7 @@ export function deliverContact(message, env = process.env, send = fetch) {
     !env.VERCEL_ENV &&
     /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(env.NEXT_PUBLIC_SITE_URL) &&
     env.RESEND_API_KEY &&
-    /^(?:[^<>\r\n]+<onboarding@resend\.dev>|onboarding@resend\.dev)$/i.test(
-      env.RESEND_FROM_EMAIL,
-    ) &&
+    resendTestSender.test(env.RESEND_FROM_EMAIL) &&
     message.to === (env.FORM_NOTIFICATION_EMAIL || env.CONTACT_RECIPIENT_EMAIL);
   const config = localContact ? { ...env, POLITEST_DISABLE_EXTERNAL: "0" } : env;
   return deliver(message, config, send);

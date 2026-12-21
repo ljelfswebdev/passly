@@ -4,6 +4,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { testStore } from "./adapter.js";
 import { store } from "../src/lib/db.js";
+import { saveSite, siteDocument } from "../src/lib/admin/site.js";
 import { authenticate } from "../src/lib/auth.js";
 import { hashPassword, matchesPassword, compromised } from "../src/lib/passwords.js";
 import {
@@ -119,6 +120,48 @@ test("production registration is neutral, requires verification and preserves th
   assert.equal(result.next, "/login?next=%2Fprofesores");
   await assert.rejects(authenticate("verify", { token }));
   assert.ok((await store().list("users"))[0].verifiedAt);
+});
+
+test("sandbox registration verifies just the owner and keeps reset mail private", async (t) => {
+  globalThis.__politestTestAdapter = testStore();
+  const inbox = productionMail(t);
+  const { account } = structuredClone((await siteDocument()).fields);
+  account.register.testMailNotice = "Test inbox only";
+  await saveSite({ role: "admin", _id: "test" }, { version: 1, changes: { account } });
+  const owner = "owner@example.test";
+  process.env.RESEND_FROM_EMAIL = "Passly <onboarding@resend.dev>";
+  process.env.RESEND_TEST_RECIPIENT = owner;
+  const input = {
+    name: "Test",
+    email: " Owner@EXAMPLE.test ",
+    eligible: "yes",
+    terms: "yes",
+    password: secret(),
+  };
+  const other = { email: "other@example.test" };
+  await assert.rejects(authenticate("register", { ...input, ...other }), {
+    status: 403,
+    message: account.register.testMailNotice,
+  });
+  assert.equal((await store().list("users")).length, 0);
+  assert.equal(inbox.length, 0);
+  const response = await authenticate("register", input);
+  assert.equal(response.next, undefined);
+  assert.equal(inbox.length, 1);
+  assert.equal((await store().list("users"))[0].verifiedAt, null);
+  await assert.rejects(authenticate("login", input), { status: 403 });
+  assert.equal((await store().list("sessions")).length, 0);
+  assert.equal(inbox.length, 2);
+  const token = inbox[1].text.split("?token=")[1];
+  await authenticate("verify", { token });
+  await assert.rejects(authenticate("verify", { token }));
+  assert.ok((await store().list("users"))[0].verifiedAt);
+  await store().save("users", { ...other, _id: "other", active: true, version: 1 });
+  const neutral = await authenticate("forgot", other);
+  assert.deepEqual(await authenticate("forgot", input), neutral);
+  assert.equal(inbox.length, 3);
+  assert.match(inbox[2].text, /restablecer/);
+  for (const message of inbox) assert.deepEqual(message.to, [owner]);
 });
 
 test("staff idle deadline, fresh password requirement, owner-scoped session revocation", async () => {

@@ -1,7 +1,7 @@
 import { registration } from "./marketing/attribution.js";
 import { siteDocument } from "./admin/site.js";
 import { cleanMemberships, studentName, assertNoClassRecords } from "./classroom/identity.js";
-import { mail, mailReady } from "./mail.js";
+import { accountMailReady, mail, mailReady, testMailRecipient } from "./mail.js";
 import { getAdminPath } from "./admin-path.js";
 import { cookies } from "next/headers.js";
 import { cache } from "react";
@@ -184,7 +184,7 @@ export async function createUser(input, admin = false, acceptance = null) {
 async function sendLink(user, kind, next = "") {
   // Local QA accounts have no deliverable mailbox. They stay unverified.
   if (
-    !mailReady() ||
+    !accountMailReady(user.email) ||
     (process.env.NODE_ENV === "development" && user.email.endsWith("@example.test"))
   )
     return false;
@@ -224,7 +224,7 @@ async function replacePassword(user, password, viaEmail = false) {
     delete next.verify;
   }
   const saved = await store().save("users", next, user.v);
-  if (mailReady() && !saved.email.endsWith("@example.test"))
+  if (accountMailReady(saved.email) && !saved.email.endsWith("@example.test"))
     await mail(
       saved.email,
       "Cambio de contraseña",
@@ -252,7 +252,11 @@ export async function authenticate(action, input, current, schedule = async (wor
     const site = await siteDocument();
     const teacher = next === "/profesores";
     const activation = process.env.VERCEL_ENV === "production";
-    if (activation && !mailReady()) throw new RequestError("Correo no disponible.", 503);
+    if (activation && !accountMailReady(validEmail(input.email))) {
+      const notice = site.fields.account.register.testMailNotice;
+      if (testMailRecipient() && notice) throw new RequestError(notice, 403);
+      throw new RequestError("Correo no disponible.", 503);
+    }
     const response = {
       message:
         "Revisa tu correo para verificar la cuenta. Si ya te registraste, inicia sesión o recupera la contraseña.",
@@ -276,12 +280,19 @@ export async function authenticate(action, input, current, schedule = async (wor
     });
     if (!u) return response;
     if (activation) {
-      await schedule(async () => {
-        await sendLink(u, "verify", next).catch(() =>
-          console.warn("Passly · verification_delivery_failed"),
+      // Report sandbox delivery failures immediately during owner testing.
+      if (testMailRecipient()) {
+        await sendLink(u, "verify", next);
+      } else {
+        await schedule(() =>
+          sendLink(u, "verify", next).catch(() =>
+            console.warn("Passly · verification_delivery_failed"),
+          ),
         );
-        if (input.instagram) await registration(input.instagram, u._id).catch(() => undefined);
-      });
+      }
+      if (input.instagram) {
+        await schedule(() => registration(input.instagram, u._id).catch(() => undefined));
+      }
       return response;
     }
     await login(u, input.claim === "yes");
@@ -297,10 +308,10 @@ export async function authenticate(action, input, current, schedule = async (wor
       1,
     );
     if (action === "forgot") {
-      if (!mailReady())
+      if (!mailReady() && !testMailRecipient())
         throw new RequestError("La recuperación por correo aún no está activa.", 503);
       // Keep the public reply identical. Never log the address, password or link.
-      if (u)
+      if (u && accountMailReady(u.email))
         await schedule(() =>
           sendLink(u, "reset").catch(() => {
             console.warn("Passly · password_reset_delivery_failed");
