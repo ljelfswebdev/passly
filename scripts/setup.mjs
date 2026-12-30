@@ -1,3 +1,5 @@
+import { trialPages } from "../src/lib/launch-content.js";
+import { productionDeployment } from "../src/lib/deployment.js";
 import { launchSecurity } from "../src/lib/security-config.js";
 import { restoreContent } from "../src/lib/admin/backup.js";
 import { readFileSync } from "node:fs";
@@ -42,6 +44,9 @@ async function run() {
     if (!mailReady()) blockers.push("Remitente de correo de producción");
     if (!(e.FORM_NOTIFICATION_EMAIL || e.CONTACT_RECIPIENT_EMAIL) || !mailProvider())
       blockers.push("Avisos al equipo");
+    for (const page of trialPages(data.settings)) {
+      blockers.push("Texto de prueba en /" + getAdminPath() + "/paginas/" + page);
+    }
     const { lessons, papers, profiles } = data;
     const mocks = mockExams(profiles, papers);
     let recordings = 0;
@@ -98,7 +103,7 @@ async function run() {
   if (!["restore", "admin", "check"].includes(operation)) throw Error("Comando inválido.");
   if (
     operation !== "check" &&
-    (e.NODE_ENV === "production" || e.POLITEST_LIVE === "yes" || e.VERCEL_ENV === "production")
+    (e.NODE_ENV === "production" || e.POLITEST_LIVE === "yes" || productionDeployment(e))
   )
     throw Error("Usa un entorno de preparación para el arranque inicial.");
   if (operation === "check") {

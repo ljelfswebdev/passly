@@ -1,3 +1,4 @@
+import { productionDeployment } from "./deployment.js";
 import { withQuestionStorage } from "./learning/question-storage.js";
 import mongoose from "mongoose";
 import { RequestError } from "./request-error.js";
@@ -15,7 +16,7 @@ export async function dbConnect() {
       .connect(process.env.MONGODB_URI, {
         dbName: databaseName(),
         serverSelectionTimeoutMS: 4000,
-        ...(process.env.VERCEL_ENV === "production"
+        ...(productionDeployment()
           ? {
               tls: true,
               tlsAllowInvalidCertificates: false,

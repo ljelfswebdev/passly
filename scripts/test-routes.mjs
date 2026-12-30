@@ -10,6 +10,7 @@ import { testStore } from "../tests/adapter.js";
 import next from "next";
 import fs from "node:fs";
 import sharp from "sharp";
+import Stripe from "stripe";
 import assert from "node:assert/strict";
 import { formRevision } from "../src/lib/forms.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -20,6 +21,10 @@ process.env.AUTH_SECRET = randomBytes(40).toString("hex");
 process.env.MONGODB_URI = "";
 process.env.ADMIN_PATH = "admin";
 process.env.STRIPE_SECRET_KEY = "sk_test_fixture";
+process.env.STRIPE_WEBHOOK_SECRET = "whsec_" + randomBytes(32).toString("hex");
+for (const key of Object.keys(process.env)) {
+  if (/^STRIPE_PRICE_(JUNIORS|PLUS|TEACHER)_/.test(key)) process.env[key] = "";
+}
 process.env.STRIPE_PRICE_ID = "price_fixture";
 process.env.STRIPE_PRODUCT_ID = "product_fixture";
 process.env.SMTP_URL = "";
@@ -71,12 +76,13 @@ const nonces = new Set();
 const visual = process.argv.includes("--visual"),
   pages = {};
 let state = "Público";
-async function visit(url, data, method = data ? "POST" : "GET", range = "") {
+async function visit(url, data, method = data ? "POST" : "GET", range = "", headers = {}) {
   const chunks = [];
   const req = new IncomingMessage(new Socket());
   req.url = url;
   req.method = method;
   req.headers = {
+    ...headers,
     ...(range ? { range } : {}),
     host: "localhost:3000",
     origin: "http://localhost:3000",
@@ -210,7 +216,56 @@ async function visit(url, data, method = data ? "POST" : "GET", range = "") {
   }
   return { status: res.statusCode, body, location: res.getHeader("location") };
 }
+async function checkCataloguePage(path) {
+  const response = await visit(path);
+  assert.equal(response.status, 200, path);
+  assert.equal(response.location, undefined, path);
+  assert.match(response.body, /<title>[^<]+<\/title>/, path);
+  assert.doesNotMatch(
+    response.body,
+    /NEXT_HTTP_ERROR_FALLBACK|digest":"[^"]+|MONGODB_URI|AUTH_SECRET/,
+    path,
+  );
+}
+
+async function checkStripeWebhook() {
+  // No matching customer exists in the empty user table, so the signed
+  // event exercises the compiled handler without a Stripe API request.
+  const event = {
+    id: "evt_route_test",
+    type: "invoice.paid",
+    livemode: false,
+    data: { object: { customer: "cus_unlinked" } },
+  };
+  const secret = process.env.STRIPE_WEBHOOK_SECRET;
+  const payload = JSON.stringify(event);
+  const sign = (timestamp) =>
+    Stripe.webhooks.generateTestHeaderString({ secret, payload, timestamp });
+  const post = async (body, signature) => {
+    const headers = signature ? { "stripe-signature": signature } : {};
+    const result = await visit("/api/stripe/webhook", body, "POST", "", headers);
+    return result.status;
+  };
+  const read = () => globalThis.__politestTestAdapter.get("events", event.id);
+  process.env.POLITEST_DISABLE_EXTERNAL = "0";
+  try {
+    assert.equal(await post(event), 400);
+    assert.equal(await post(event, "invalid"), 400);
+    assert.equal(await post(event, sign(Math.floor(Date.now() / 1000) - 600)), 400);
+    assert.equal(await post({ ...event, type: "invoice.payment_failed" }, sign()), 400);
+    assert.equal(await read(), null);
+    assert.equal(await post(event, sign()), 200);
+    const received = await read();
+    assert.equal(received.status, "done");
+    assert.equal(await post(event, sign()), 200);
+    assert.deepEqual(await read(), received);
+  } finally {
+    process.env.POLITEST_DISABLE_EXTERNAL = "1";
+  }
+}
+
 try {
+  await checkStripeWebhook();
   // A retired access setting in an existing database must not block registrations,
   // free practice, classroom entry or public forms.
   await globalThis.__politestTestAdapter.save("settings", {
@@ -281,7 +336,20 @@ try {
   const signUp = await visit("/registro");
   assert.match(signUp.body, /name="eligible"/);
   assert.match(signUp.body, /name="terms"/);
+  function checkSignup(page) {
+    const inputs = page.body.match(/<input[^>]+>/g);
+    for (const name of ["password", "confirmPassword"]) {
+      const fields = inputs.filter((tag) => tag.includes('name="' + name + '"'));
+      assert.equal(fields.length, 1);
+      assert.match(fields[0], /type="password"/i);
+      assert.match(fields[0], /required/i);
+      assert.match(fields[0], /autocomplete="new-password"/i);
+      assert.match(fields[0], /minlength="15"/i);
+    }
+  }
+  checkSignup(signUp);
   const teacherSignup = await visit("/registro?next=/profesores");
+  checkSignup(teacherSignup);
   assert.ok(teacherSignup.body.includes(snapshot.fields.account.register.teacherEligibility));
   const plusTopic = snapshot.items.g05.live;
   assert.equal(plusTopic.access, "plus");
@@ -453,6 +521,16 @@ try {
     (await visit("/api/attempts", { mode: "lesson", topic: "g04", stage: "easy" })).status,
     403,
   );
+  if (process.env.POLITEST_TEST_ALL_ROUTES === "1") {
+    const sitemap = await visit("/sitemap.xml");
+    const paths = [...sitemap.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map(
+      ([, url]) => new URL(url).pathname,
+    );
+    assert.ok(paths.length);
+    assert.equal(new Set(paths).size, paths.length);
+    for (const path of paths) await checkCataloguePage(path);
+    console.log("Checked public sitemap pages", paths.length);
+  }
   const form = snapshot.fields.forms.items.find((f) => f.id === snapshot.fields.forms.contact);
   const inquiry = {
     id: randomUUID(),
@@ -499,6 +577,7 @@ try {
     name: "Lucía",
     claim: "yes",
     password: original,
+    confirmPassword: original,
   });
   const disclosure = await visit("/.well-known/security.txt");
   assert.equal(disclosure.status, 200);
@@ -745,6 +824,7 @@ try {
     email: "new-student@example.test",
     name: "Test student",
     password,
+    confirmPassword: password,
   });
   const studentJar = new Map(jar);
   const [student] = await db.list("users", { email: "new-student@example.test" });
@@ -1094,6 +1174,7 @@ try {
       email: "teacher@example.test",
       name: "Instructor",
       password,
+      confirmPassword: password,
       teacher: true,
       next: "/profesores",
     });
@@ -1105,6 +1186,16 @@ try {
     switchSession(staffJar);
     await api("admin/tier", { id: teacher._id, tier: "teacher", version: teacher.v });
     switchSession(teacherJar);
+    if (process.env.POLITEST_TEST_ALL_ROUTES === "1") {
+      const paths = Object.values(snapshot.items).flatMap(({ live }) => {
+        if (live?.kind === "lesson") return ["/gramatica/" + live.slug, "/practicar/" + live.slug];
+        if (live?.kind === "paper") return ["/simulacros/" + live.slug];
+        return [];
+      });
+      assert.equal(new Set(paths).size, paths.length);
+      for (const path of paths) await checkCataloguePage(path);
+      console.log("Checked full-access catalogue pages", paths.length);
+    }
     const teacherHome = await visit("/profesores");
     assert.ok(teacherHome.body.includes(copy.newClass));
     if (copy.accountBack) assert.ok(teacherHome.body.includes(copy.accountBack));
@@ -1178,6 +1269,7 @@ try {
     assert.doesNotMatch((await visit(panel)).body, /Ana L\./);
     jar.clear();
     const registration = await visit("/registro?next=" + encodeURIComponent(panel));
+    checkSignup(registration);
     assert.ok(registration.body.includes(copy.enterName));
     const learner = await api("auth/register", {
       eligible: "yes",
@@ -1185,6 +1277,7 @@ try {
       email: "class-learner@example.test",
       name: "Paz R.",
       password,
+      confirmPassword: password,
       next: panel,
     });
     assert.equal(learner.next, panel);

@@ -183,15 +183,15 @@ export default function Prices({ settings, list }) {
         </div>
         <p id="payment-help" className="text-muted">
           {text(
-            "Activar los pagos permite nuevas suscripciones. Desactivarlos no cancela las suscripciones ni los pagos ya iniciados.",
-            "Enabling payments allows new subscriptions. Switching off does not cancel existing subscriptions or checkouts already in progress.",
+            "Al confirmar con los nueve precios, Passly los valida y configura el portal y el webhook de Stripe. Desactivarlos no cancela las suscripciones ni los pagos ya iniciados.",
+            "With all nine price IDs, confirming checks the prices and sets up the Stripe portal and webhook. Switching off does not cancel existing subscriptions or checkouts already in progress.",
           )}
         </p>
         {!settings.ready && (
           <p className="rounded-xl bg-tint p-4 text-sm">
             {text(
-              "Para activar los pagos, configura Stripe, su portal y el correo para alumnos. En producción también necesitas el dominio HTTPS propio y POLITEST_LIVE=yes en Vercel.",
-              "To enable payments, configure Stripe, its portal and student email. Production also requires your own HTTPS domain and POLITEST_LIVE=yes in Vercel.",
+              "Para activar los pagos, configura la clave de Stripe, los nueve precios y el correo para alumnos. En producción también necesitas el dominio HTTPS propio y POLITEST_LIVE=yes en el alojamiento.",
+              "To enable payments, configure the Stripe secret key, all nine price IDs and student email. Production also requires your own HTTPS domain and POLITEST_LIVE=yes on the host.",
             )}
           </p>
         )}

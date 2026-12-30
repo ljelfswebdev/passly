@@ -1,3 +1,4 @@
+import { hosted, netlifyContext, productionDeployment } from "./deployment.js";
 import { registration } from "./marketing/attribution.js";
 import { siteDocument } from "./admin/site.js";
 import { cleanMemberships, studentName, assertNoClassRecords } from "./classroom/identity.js";
@@ -32,7 +33,7 @@ const options = {
   httpOnly: true,
   sameSite: "lax",
   path: "/",
-  secure: Boolean(process.env.VERCEL_ENV) || siteUrl().startsWith("https:"),
+  secure: hosted() || siteUrl().startsWith("https:"),
   maxAge: 2592000,
 };
 const cookieName = "politest_session",
@@ -50,6 +51,7 @@ function guestId(s) {
 export function testRegistrationOpen(env = process.env) {
   const origin = env.PASSLY_TEST_REGISTRATION_ORIGIN;
   return (
+    !netlifyContext(env) &&
     env.VERCEL_ENV === "production" &&
     !!origin &&
     /^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(origin) &&
@@ -60,7 +62,7 @@ export function testRegistrationOpen(env = process.env) {
 
 export function canUseAccount(user, env = process.env) {
   return (
-    env.VERCEL_ENV !== "production" ||
+    !productionDeployment(env) ||
     !!user.verifiedAt ||
     (user.role === "student" && user.testRegistration === true && testRegistrationOpen(env))
   );
@@ -272,9 +274,10 @@ export async function authenticate(action, input, current, schedule = async (wor
     if (input.eligible !== "yes" || input.terms !== "yes") {
       throw new RequestError("Confirma los requisitos de edad y las condiciones de uso.", 422);
     }
+    confirmPassword(input);
     const site = await siteDocument();
     const teacher = next === "/profesores";
-    const activation = process.env.VERCEL_ENV === "production" && !testRegistrationOpen();
+    const activation = productionDeployment() && !testRegistrationOpen();
     if (activation && !accountMailReady(validEmail(input.email))) {
       const notice = site.fields.account.register.testMailNotice;
       if (testMailRecipient() && notice) throw new RequestError(notice, 403);

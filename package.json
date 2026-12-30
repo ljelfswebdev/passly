@@ -23,6 +23,8 @@
     "admin:bootstrap": "node scripts/setup.mjs admin",
     "content:validate": "node scripts/content.mjs",
     "check:launch": "node scripts/setup.mjs launch",
+    "test:catalogue": "node scripts/test-catalogue.mjs",
+    "test:stripe:sandbox": "node scripts/test-stripe.mjs",
     "test:routes": "node scripts/test-routes.mjs",
     "verify": "npm run lint && npm run format:check && npm run typecheck && npm run content:validate && npm run test:coverage && npm run build",
     "verify:integration": "npm run verify && npm run test:routes",

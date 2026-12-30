@@ -64,7 +64,7 @@ function Schedule({ data, send, ai }) {
           {[
             [t("Producción", "Production"), ready.live],
             ["OpenAI", ready.ai],
-            ["Vercel Cron", ready.cron],
+            ["Scheduled jobs", ready.cron],
             ["Instagram", ready.instagram],
             [t("Correo", "Email"), ready.mail],
           ].map(([name, ok]) => (
@@ -362,8 +362,8 @@ export default function Marketing({ base, data }) {
         {ready.live && !switchReady && (
           <p>
             {t(
-              "Comprueba OpenAI y Vercel Cron en Conexiones.",
-              "Check OpenAI and Vercel Cron under Connections.",
+              "Comprueba OpenAI y las tareas programadas en Conexiones.",
+              "Check OpenAI and Scheduled jobs under Connections.",
             )}
           </p>
         )}

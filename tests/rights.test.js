@@ -52,17 +52,22 @@ test("rights requests need no login or marketing permission, stay private and re
       },
     ],
   };
-  forms.items.push(rights);
+  if (!forms.items.some((item) => item.id === rights.id)) forms.items.push(rights);
   await assert.rejects(
     saveSite(admin, { version: 1, changes: { forms: { ...forms, contact: "derechos" } } }),
   );
   await saveSite(admin, { version: 1, changes: { forms, account } });
-  const form = (await siteDocument()).fields.forms.items.at(-1);
+  const form = (await siteDocument()).fields.forms.items.find((item) => item.id === rights.id);
   const data = {
     id: crypto.randomUUID(),
     form: form.id,
     revision: formRevision(form),
-    values: { email: "abc@example.test", request: "erase me" },
+    values: Object.fromEntries(
+      form.fields.map((field) => [
+        field.id,
+        field.type === "email" ? "abc@example.test" : "erase me",
+      ]),
+    ),
   };
   await submitForm(data, async () => true);
   assert.equal((await store().get("submissions", data.id)).read, false);
@@ -75,5 +80,9 @@ test("rights requests need no login or marketing permission, stay private and re
     (await siteDocument()).fields.account.register.termsLink,
     account.register.termsLink,
   );
-  assert.equal((await siteDocument()).fields.forms.items.at(-1).id, "derechos");
+  const restored = (await siteDocument()).fields.forms.items;
+  assert.deepEqual(
+    restored.filter((item) => item.id === rights.id),
+    [form],
+  );
 });

@@ -28,6 +28,11 @@ export function Form({
     )
       return;
     const values = Object.fromEntries(new FormData(e.currentTarget));
+    if (path === "auth/register" && values.password !== values.confirmPassword) {
+      set({ error: "Las contraseñas nuevas no coinciden." });
+      e.currentTarget.elements.namedItem("confirmPassword")?.focus();
+      return;
+    }
     set({ busy: true });
     try {
       const result = await request(path, { ...values, ...data });
@@ -104,14 +109,18 @@ function PasswordInput({ id, name, label, current = false }) {
   );
 }
 
-function NewPasswordFields() {
+function NewPasswordFields({ register = false }) {
   const { t } = useLanguage();
   return (
     <>
       <PasswordInput
-        id="new-password"
+        id={register ? "password" : "new-password"}
         name="password"
-        label={t("Nueva contraseña (mínimo 15 caracteres)")}
+        label={
+          register
+            ? "Contraseña (mínimo 15 caracteres)"
+            : t("Nueva contraseña (mínimo 15 caracteres)")
+        }
       />
       <PasswordInput
         id="confirm-password"
@@ -219,14 +228,10 @@ export function Access({
               <input type="email" name="email" required autoComplete="email" />
             </label>
           )}
-          {(signIn || register) && (
-            <PasswordInput
-              id="password"
-              name="password"
-              current={signIn}
-              label={signIn ? t("Contraseña") : "Contraseña (mínimo 15 caracteres)"}
-            />
+          {signIn && (
+            <PasswordInput id="password" name="password" current label={t("Contraseña")} />
           )}
+          {register && <NewPasswordFields register />}
           {copy?.transfer && !staff && (
             <label className="flex items-start gap-3 text-sm">
               <input name="claim" type="checkbox" value="yes" className="mt-1 shrink-0" />

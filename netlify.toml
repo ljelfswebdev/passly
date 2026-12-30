@@ -1,0 +1,12 @@
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions."billing-reconcile"]
+  schedule = "0 5 * * *"
+
+[functions."marketing-daily"]
+  schedule = "0 7 * * *"

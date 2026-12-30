@@ -1,3 +1,4 @@
+import { productionDeployment } from "./deployment.js";
 import { store } from "./db.js";
 import { mail, mailReady } from "./mail.js";
 import { rateLimit } from "./rate-limit.js";
@@ -18,8 +19,7 @@ const topics = {
 
 // Bound notification volume across workers and keep all account details out of mail.
 export async function securityAlert(event) {
-  if (!Object.hasOwn(topics, event) || !mailReady() || process.env.VERCEL_ENV !== "production")
-    return;
+  if (!Object.hasOwn(topics, event) || !mailReady() || !productionDeployment()) return;
   try {
     const result = await rateLimit({ key: "alert:" + event, limit: 1, windowMs: 900000 });
     if (!result.allowed) return;

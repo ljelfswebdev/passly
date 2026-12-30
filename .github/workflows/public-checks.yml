@@ -17,3 +17,5 @@ jobs:
         with:
           node-version: 22
       - run: node scripts/monitor.mjs
+        env:
+          PASSLY_MONITOR_URL: ${{ vars.PASSLY_MONITOR_URL }}

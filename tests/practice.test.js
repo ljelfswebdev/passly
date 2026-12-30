@@ -162,15 +162,36 @@ function solve(q, pack) {
   }
   return q.answer || q.accepted[0];
 }
-test("all 60 topic banks, every level and all 48,000 playable answer keys", () => {
+test("both preference constructions work in free translation without changing fixed exercises", () => {
+  const data = baseline();
+  const pack = structuredClone(data.byHash.get(data.doc.items.g01.live.hash));
+  const pattern = pack.patterns[0];
+  delete pattern.variants;
+  delete pattern.alternatives;
+  pattern.es = "Los alumnos preferirían @.";
+  pattern.terms = Array(10).fill(["salir", "leave"]);
+  const round = (type) => practiceRound(pack, type, "easy", 0, testData().fields)[0];
+  for (const target of ["rather", "prefer"]) {
+    pattern.frame = target === "prefer" ? "The pupils would ___ to @." : "The pupils would ___ @.";
+    pattern.forms = [target, "wanted", "like"];
+    const question = round("translation");
+    assert.ok(check(question, "The pupils would rather leave."));
+    assert.ok(check(question, "The pupils would prefer to leave."));
+    assert.ok(!check(question, "The pupils would rather to leave."));
+    assert.deepEqual(round("gap").accepted, [target]);
+    assert.equal(round("arrange").accepted.length, 1);
+  }
+});
+
+test("all generated topic banks, every level and every playable answer key", () => {
   const en = new Set(),
-    es = new Set(),
+    es = new Map(),
     ids = new Set();
   const data = baseline();
   const lessons = Object.values(data.doc.items).filter(
     (i) => i.live?.kind === "lesson" && data.byHash.get(i.live.hash).patterns,
   );
-  assert.equal(lessons.length, 60);
+  assert.equal(lessons.length, process.env.POLITEST_TEST_SNAPSHOT ? 204 : 60);
   const freeLessons = lessons.filter((i) => i.live.access === "free");
   // Editorial snapshots can change the free selection without changing the exercise bank.
   if (process.env.POLITEST_TEST_SNAPSHOT) {
@@ -201,18 +222,28 @@ test("all 60 topic banks, every level and all 48,000 playable answer keys", () =
                 n + i,
                 i,
               );
-              for (const [key, seen] of [
-                ["es", es],
-                ["en", en],
-              ]) {
-                const line = r[key]
+              const clean = (line) =>
+                line
                   .toLowerCase()
                   .replace(/[.?!,‘’']/gu, "")
                   .trim();
-                assert.ok(!seen.has(line), q.id + " duplicate sentence " + line);
-                assert.ok(!line.includes("___") && !line.includes("@"));
-                seen.add(line);
+              const source = clean(r.es);
+              const translation = clean(r.en);
+              assert.doesNotMatch(source + translation, /___|@/);
+              assert.ok(!en.has(translation), q.id + " duplicate English sentence");
+              en.add(translation);
+              const prior = es.get(source);
+              if (prior) {
+                // Only the paired preference lessons share a Spanish sentence.
+                assert.notEqual(prior.topic, item.live.id);
+                assert.match(source, / preferirían /);
+                assert.equal(
+                  prior.translation.replace(" would rather ", " would prefer to "),
+                  translation.replace(" would rather ", " would prefer to "),
+                  q.id,
+                );
               }
+              es.set(source, { topic: item.live.id, translation });
             }
 
             assert.equal(q.stage, stage);
@@ -233,9 +264,9 @@ test("all 60 topic banks, every level and all 48,000 playable answer keys", () =
         }
     }
   }
-  assert.equal(en.size, 94200);
-  assert.equal(es.size, 94200);
-  assert.equal(ids.size, 48000);
+  assert.equal(en.size, lessons.length * 1570);
+  if (!process.env.POLITEST_TEST_SNAPSHOT) assert.equal(es.size, en.size);
+  assert.equal(ids.size, lessons.length * 800);
 });
 
 test("fresh sets, opt-in review, access and feedback timing", async () => {

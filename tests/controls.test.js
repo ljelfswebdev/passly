@@ -143,7 +143,8 @@ test("form recipients stay private, submissions survive provider failures and re
   const site = await siteDocument();
   const forms = structuredClone(formEditorData(site));
   const recipient = "private@example.test";
-  const original = forms.items[0];
+  for (const form of forms.items) form.recipient = "default@example.test";
+  const original = forms.items.find((form) => form.id === forms.contact);
   original.recipient = recipient;
   await assert.rejects(
     saveSite(admin, {
@@ -153,9 +154,12 @@ test("form recipients stay private, submissions survive provider failures and re
     { status: 422 },
   );
   await saveSite(admin, { version: 1, changes: { forms } });
-  const form = (await siteFields()).forms.items[0];
+  const form = (await siteFields()).forms.items.find((item) => item.id === forms.contact);
   assert.ok(!JSON.stringify(form).includes(recipient));
-  assert.equal(formEditorData(await siteDocument()).items[0].recipient, recipient);
+  assert.equal(
+    formEditorData(await siteDocument()).items.find((item) => item.id === forms.contact).recipient,
+    recipient,
+  );
   const values = Object.fromEntries(
     form.fields.map((f) => [
       f.id,
@@ -186,7 +190,10 @@ test("form recipients stay private, submissions survive provider failures and re
   const newAddress = "updated@example.test";
   original.recipient = newAddress;
   await saveSite(admin, { version: 2, changes: { forms } });
-  assert.equal(formRevision((await siteFields()).forms.items[0]), payload.revision);
+  assert.equal(
+    formRevision((await siteFields()).forms.items.find((item) => item.id === forms.contact)),
+    payload.revision,
+  );
   await assert.rejects(manageSubmission(free, retry), { status: 403 });
   let notification;
   await manageSubmission(admin, retry, async (opts) => {
@@ -207,14 +214,15 @@ test("form recipients stay private, submissions survive provider failures and re
 test("each form keeps its own inbox and delivery preserves concurrent read changes", async () => {
   const site = await siteDocument();
   const forms = structuredClone(formEditorData(site));
-  const first = forms.items[0];
+  const first = forms.items.find((form) => form.id === forms.contact);
+  for (const form of forms.items) form.recipient = form.id + "@example.test";
   first.recipient = "first@example.test";
   forms.items.push({ ...first, id: "second", name: "Second", recipient: "second@example.test" });
   await saveSite(admin, { version: site.v, changes: { forms } });
   const saved = await siteDocument();
   assert.deepEqual(
     formEditorData(saved).items.map((f) => f.recipient),
-    ["first@example.test", "second@example.test"],
+    forms.items.map((form) => form.recipient),
   );
   for (const [index, form] of saved.fields.forms.items.entries()) {
     const id = randomUUID();

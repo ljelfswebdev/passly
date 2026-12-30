@@ -1,9 +1,13 @@
-// A Vercel deployment is private even if the credential was omitted during setup.
+import { netlifyContext } from "./deployment.js";
+// A preview stays private even when the access credentials are missing.
 export function requiresSiteAccess(env, hostname = "") {
+  const context = netlifyContext(env);
   return Boolean(
     env.SITE_ACCESS_SHA256 ||
     env.SITE_ACCESS_REQUIRED === "1" ||
     env.VERCEL_ENV === "preview" ||
+    (context && context !== "production") ||
+    hostname.endsWith(".netlify.app") ||
     (!env.VERCEL_ENV && hostname.endsWith(".vercel.app")),
   );
 }

@@ -1,3 +1,6 @@
+import { providerDomain } from "./deployment.js";
+import { requiresSiteAccess } from "./preview-access.js";
+
 export function launchSecurity(env) {
   const issues = [];
   if (
@@ -5,6 +8,13 @@ export function launchSecurity(env) {
     new URL(env.NEXT_PUBLIC_SITE_URL).protocol !== "https:"
   )
     issues.push("Origen HTTPS");
+  else {
+    const url = new URL(env.NEXT_PUBLIC_SITE_URL);
+    if (providerDomain(url.hostname) || url.origin + "/" !== url.href)
+      issues.push("Dominio propio sin ruta");
+  }
+  if (requiresSiteAccess(env)) issues.push("Acceso privado");
+  if (env.PASSLY_MAINTENANCE === "1") issues.push("Modo de mantenimiento");
   const secrets = ["AUTH_SECRET", "CRON_SECRET"];
   for (const key of secrets) {
     const value = env[key] || "";

@@ -1,3 +1,4 @@
+import { hosted } from "./deployment.js";
 import { RequestError } from "./request-error.js";
 
 // Keep API tokens and recipient addresses on the server.
@@ -47,7 +48,7 @@ export function deliverContact(message, env = process.env, send = fetch) {
     env.POLITEST_DISABLE_EXTERNAL === "1" &&
     env.PASSLY_LOCAL_CONTACT === "1" &&
     env.POLITEST_DEMO !== "1" &&
-    !env.VERCEL_ENV &&
+    !hosted(env) &&
     /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(env.NEXT_PUBLIC_SITE_URL) &&
     env.RESEND_API_KEY &&
     resendTestSender.test(env.RESEND_FROM_EMAIL) &&

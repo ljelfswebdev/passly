@@ -1,6 +1,8 @@
 // Read-only public checks. Keep contact details, query strings, private URLs and HTML out of logs.
 import assert from "node:assert/strict";
-const base = new URL(process.argv[2] || "https://passly-ingles.vercel.app");
+const base = new URL(
+  process.argv[2] || process.env.PASSLY_MONITOR_URL || "https://passly-ingles.vercel.app",
+);
 async function read(path) {
   const url = new URL(path, base);
   assert.equal(url.origin, base.origin);

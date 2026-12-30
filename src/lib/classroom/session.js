@@ -1,3 +1,4 @@
+import { hosted } from "../deployment.js";
 import { cookies } from "next/headers.js";
 import { deviceSeconds, member, roomByCode, studentToken } from "./rooms.js";
 import { RequestError } from "../request-error.js";
@@ -15,7 +16,7 @@ export async function setDevice(room, student) {
     jar.set(name(room), studentToken(room, student.id), {
       httpOnly: true,
       maxAge: deviceSeconds,
-      secure: Boolean(process.env.VERCEL_ENV) || siteUrl().startsWith("https:"),
+      secure: hosted() || siteUrl().startsWith("https:"),
       sameSite: "lax",
       path: "/",
     });

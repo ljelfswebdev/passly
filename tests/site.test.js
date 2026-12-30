@@ -31,6 +31,7 @@ test("independent audience content, shared page settings and conflicting writes"
 
 test("invalid form data never replaces the published copy", async () => {
   const { fields, v } = await siteDocument();
+  const published = await siteFields();
   for (const change of [
     { heading: "" },
     { eyebrow: "<b>text</b>" },
@@ -45,7 +46,8 @@ test("invalid form data never replaces the published copy", async () => {
     );
   }
   await assert.rejects(saveSite(admin, { version: v, changes: { oops: "test" } }));
-  assert.deepEqual(await siteFields(), fields);
+  assert.deepEqual((await siteDocument()).fields, fields);
+  assert.deepEqual(await siteFields(), published);
 });
 
 test("all editable sections round trip, answer keys stay private and old attempts keep the old questions", async () => {
@@ -68,21 +70,22 @@ test("editorial backups restore once and empty stores never serve starter lesson
   assert.equal(backup.posts.length, testData().posts.length);
   assert.equal(backup.users, undefined);
   if (backup.fields.pricing.comingSoon) {
-    const invalid = structuredClone(backup);
+    const invalid = { ...backup, fields: structuredClone(backup.fields) };
     invalid.fields.pricing.comingSoon = "<invalid>";
     assert.throws(() => validateBackup(invalid));
     assert.equal(backup.settings, undefined);
   }
   if (backup.fields.listings.mocks.skillLabel) {
-    const invalid = structuredClone(backup);
+    const invalid = { ...backup, fields: structuredClone(backup.fields) };
     invalid.fields.listings.mocks.skillReading = "";
     assert.throws(() => validateBackup(invalid));
   }
-  const incomplete = structuredClone(backup);
+  const incomplete = { ...backup, fields: { ...backup.fields } };
   delete incomplete.fields.forms;
   assert.throws(() => validateBackup(incomplete));
-  const bad = structuredClone(backup);
-  bad.revisions[0].pack.schemaVersion = 3;
+  const [first, ...remaining] = backup.revisions;
+  const invalidRevision = { ...first, pack: { ...first.pack, schemaVersion: 3 } };
+  const bad = { ...backup, revisions: [invalidRevision, ...remaining] };
   assert.throws(() => validateBackup(bad));
   globalThis.__politestTestAdapter = testStore({ empty: true });
   await assert.rejects(catalogue(), { status: 503 });
@@ -93,7 +96,15 @@ test("editorial backups restore once and empty stores never serve starter lesson
   const doc = await catalogue();
   assert.equal(Object.keys(doc.items).length, testData().revisions.length);
   assert.equal((await revision(doc.items.g25.live.hash)).topic.id, "g25");
-  assert.deepEqual(await siteFields(), backup.fields);
+  const restored = await siteDocument();
+  assert.deepEqual(restored.fields, backup.fields);
+  assert.deepEqual(restored.challenges, backup.challenges);
+  assert.deepEqual(restored.adventures, backup.adventures);
+  // Public views expose challenge labels without the private question bank.
+  const visible = backup.challenges
+    ? { ...backup.fields, challenges: backup.challenges.labels }
+    : backup.fields;
+  assert.deepEqual(await siteFields(), visible);
 });
 
 test("billing period labels validate together and survive editorial export and restore", async () => {

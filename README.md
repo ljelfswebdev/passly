@@ -2,6 +2,8 @@
 
 Preparación independiente de [Juniors](docs/JUNIORS.md) (Pre A1 Starters, A1 Movers y A2 Flyers), A2 Key, B1 Preliminary, B2 First y C1 Advanced en español e inglés. Consulta las [guías por nivel](http://localhost:3000/requisitos), las [series de Listening](http://localhost:3000/listening) y el [inventario con fuentes oficiales](docs/CONTENIDO.md).
 
+Para el cambio de alojamiento y la apertura al público consulta [Lanzamiento en Netlify](docs/NETLIFY.md).
+
 ## Arranque
 
 Usa Node 22.13 o posterior de la rama 22 para cubrir también el motor de ESLint. El mínimo de la aplicación es Node 22.12. El proyecto utiliza JavaScript, Next 16 App Router, React 19, Tailwind 4 y Mongoose.
@@ -48,6 +50,7 @@ Por defecto, la integración continua utiliza datos sintéticos sin conectar con
 
 - `npm run verify` ejecuta lint, formato, comprobación de JavaScript con JSDoc, validación del banco, pruebas con cobertura y compilación de producción.
 - `npm run verify:integration` también recorre las rutas compiladas con almacenamiento aislado y solicitudes HTTP en memoria.
+- `npm run test:catalogue` comprueba las respuestas, los permisos y el recorrido de los bloques publicados en memoria. Añade `-- --keys-only` para omitir los intentos. Para comprobar las rutas del mapa público y todas las páginas del catálogo con acceso Teacher, usa `POLITEST_TEST_ALL_ROUTES=1 npm run test:routes` con la copia privada. `POLITEST_TEST_CYCLES=1` añade las rotaciones de los misterios de Juniors.
 - `npm run qa:visual` crea `reports/Politest-QA.html` a partir de la compilación actual. Incluye estados de invitado, alumno gratuito, Plus, cancelación y administración. Las vistas son estáticas y los controles se prueban en la aplicación.
 - `npm run check:launch` revisa el origen HTTPS, los avisos, los temas, los componentes de cada simulacro, las pistas y las transcripciones. Solo comprueba los requisitos de cobro si los pagos están activos. La revisión editorial y legal queda a cargo del responsable.
 - `node scripts/monitor.mjs` comprueba páginas públicas y una muestra rotativa del mapa del sitio. Se ejecuta a diario en GitHub Actions. Para probar otra instalación, añade su origen HTTPS como argumento.

@@ -10,10 +10,11 @@ export function hasPaidPlus(user, now = Date.now()) {
     b?.paidThrough > now &&
     b?.verified &&
     b.price === (b.agreement?.price ?? process.env.STRIPE_PRICE_ID) &&
-    b.product === process.env.STRIPE_PRODUCT_ID &&
+    b.product === (b.agreement?.product ?? process.env.STRIPE_PRODUCT_ID) &&
     b.product &&
     b.price &&
-    b.live === !!process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_"),
+    typeof b.live === "boolean" &&
+    process.env.STRIPE_SECRET_KEY?.startsWith(b.live ? "sk_live_" : "sk_test_"),
   );
 }
 // Only the access checks use the override. Stripe always owns billing state.
@@ -86,11 +87,14 @@ export function permitted(item, user) {
 export function paidThrough(invoice, subscription, config = process.env, agreement = null) {
   const amount = agreement?.amount ?? legacyFee;
   const priceId = agreement?.price ?? config.STRIPE_PRICE_ID;
+  const product = agreement?.product ?? config.STRIPE_PRODUCT_ID;
   const item = subscription?.items?.data?.[0];
   if (
     !item ||
     subscription.items.data.length !== 1 ||
     invoice.status !== "paid" ||
+    invoice.paid_out_of_band ||
+    invoice.amount_paid_off_stripe > 0 ||
     invoice.currency !== "eur" ||
     !Number.isSafeInteger(amount) ||
     amount < 50 ||
@@ -103,10 +107,10 @@ export function paidThrough(invoice, subscription, config = process.env, agreeme
     return 0;
   const p = item.price;
   if (
-    !config.STRIPE_PRODUCT_ID ||
+    !product ||
     !priceId ||
     p.id !== priceId ||
-    p.product !== config.STRIPE_PRODUCT_ID ||
+    p.product !== product ||
     p.currency !== "eur" ||
     p.unit_amount !== amount ||
     !matchesTerm(p, agreement?.term) ||

@@ -1,3 +1,4 @@
+import { productionDeployment } from "./deployment.js";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import bcrypt from "bcryptjs";
@@ -34,7 +35,7 @@ export async function hashPassword(password) {
   if (
     new Set(password).size < 5 ||
     /^(password|contrasea|passly|qwerty|1234567890|abcdefghij|letmein|iloveyou)\d*$/.test(simple) ||
-    (process.env.VERCEL_ENV === "production" &&
+    (productionDeployment() &&
       process.env.POLITEST_DISABLE_EXTERNAL !== "1" &&
       (await compromised(password).catch(() => {
         console.warn("Passly · password_screen_unavailable");

@@ -110,6 +110,20 @@ export function practiceSentence(pack, type, series, row, card = 0) {
     : 0;
   return sentence(pattern, term, variant);
 }
+// The same Spanish preference prompt can introduce either English construction.
+// Only free translations allow the alternative. A gap or tile tray fixes the form.
+function translationAnswers(sentence) {
+  const { en, es, target } = sentence;
+  const answers = new Set([...alternatives(en), ...sentence.alternatives]);
+  if (es.includes(" preferirían ")) {
+    if (target === "rather" && en.includes(" would rather "))
+      answers.add(en.replace(" would rather ", " would prefer to "));
+    if (target === "prefer" && en.includes(" would prefer to "))
+      answers.add(en.replace(" would prefer to ", " would rather "));
+  }
+  return [...answers];
+}
+
 export function practiceRound(pack, type, stage, round, { dialogue, instructions }) {
   const level = difficulties.indexOf(stage);
   if (
@@ -142,7 +156,7 @@ export function practiceRound(pack, type, stage, round, { dialogue, instructions
       case "translation":
         return {
           ...q,
-          accepted: [...new Set([...alternatives(en), ...s.alternatives])],
+          accepted: translationAnswers(s),
         };
       case "arrange": {
         const words = tilesFor(en);

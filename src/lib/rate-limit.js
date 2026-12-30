@@ -1,3 +1,4 @@
+import { hosted, productionDeployment } from "./deployment.js";
 const store = globalThis.__cmsRateLimitStore || (globalThis.__cmsRateLimitStore = new Map());
 let warned = false;
 let sharedFailureWarned = false;
@@ -18,7 +19,7 @@ export async function rateLimit({ key, limit, windowMs }) {
   if (adapter?.consume) return adapter.consume({ key, limit, windowMs });
   if (
     process.env.NODE_ENV === "production" &&
-    (process.env.VERCEL_ENV || process.env.RATE_LIMIT_STORE !== "memory")
+    (hosted() || process.env.RATE_LIMIT_STORE !== "memory")
   ) {
     try {
       const [{ dbConnect }, { default: RateLimit }] = await Promise.all([
@@ -54,7 +55,7 @@ export async function rateLimit({ key, limit, windowMs }) {
       }
     }
   }
-  if (process.env.VERCEL_ENV === "production") {
+  if (productionDeployment()) {
     return { allowed: false, remaining: 0, retryAfter: 30 };
   }
   if (process.env.NODE_ENV === "production" && !warned) {

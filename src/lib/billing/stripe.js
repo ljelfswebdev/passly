@@ -5,26 +5,31 @@ import { randomUUID } from "node:crypto";
 import { store, update } from "../db.js";
 import { RequestError } from "../request-error.js";
 import { mail } from "../mail.js";
-import { billingReady, paymentSettings } from "./settings.js";
+import { billingReady, paymentSettings, stripeAvailable } from "./settings.js";
 import { siteUrl, requireUser } from "../auth.js";
 import { fmt } from "../learning/constants.js";
 import { membership, paidThrough, hasPaidPlus, tierOverride, hasSubscription } from "./access.js";
+import {
+  configuredPrice,
+  live,
+  newStripeClient,
+  stripeEvents,
+  stripeSetup,
+  usesPriceIds,
+  validPrice,
+  validatePortal,
+} from "./stripe-setup.js";
 export { billingReady };
 
 const config = process.env;
 const url = () => siteUrl() + "/mi-cuenta/suscripcion";
-const live = () => config.STRIPE_SECRET_KEY?.startsWith("sk_live_");
+
 function ensure(ok, message = "No se ha podido verificar la suscripción.") {
   if (!ok) throw new RequestError(message, 409);
 }
 export async function stripeClient() {
-  ensure(billingReady(), "Los pagos aún no están disponibles.");
-  const { default: Stripe } = await import("stripe");
-  return new Stripe(config.STRIPE_SECRET_KEY, {
-    apiVersion: "2025-11-17.clover",
-    maxNetworkRetries: 2,
-    timeout: 10000,
-  });
+  ensure(stripeAvailable(), "Los pagos aún no están disponibles.");
+  return newStripeClient();
 }
 function customerOk(u, c) {
   ensure(
@@ -35,12 +40,27 @@ function customerOk(u, c) {
   );
 }
 // Preserve existing monthly keys. Identical amounts on other schedules need distinct prices.
-async function recurringPrice(client, { amount, term }) {
-  const product = config.STRIPE_PRODUCT_ID;
+async function recurringPrice(client, { amount, term, plan }) {
+  const mapped = usesPriceIds();
+  const reference = mapped ? configuredPrice(plan, term) : config.STRIPE_PRICE_ID;
+  const anchor = mapped ? (await stripeSetup())?.prices?.[reference] : null;
+  ensure(!mapped || anchor);
+  const product = anchor?.product ?? config.STRIPE_PRODUCT_ID;
+  if (anchor?.amount === amount) {
+    const price = await client.prices.retrieve(reference);
+    ensure(
+      price.id === reference &&
+        price.product === product &&
+        price.unit_amount === amount &&
+        validPrice(price, term),
+    );
+    return price;
+  }
+  // Admin edits and discounts use a reusable rate on the same verified product.
   const base = [live() ? "live" : "test", product, amount].join("-");
   const key = term === "monthly" ? base : base + "-" + term;
   const saved = await store().get("stripePrices", key);
-  const id = saved?.price || config.STRIPE_PRICE_ID;
+  const id = saved?.price || reference;
   let price = await client.prices.retrieve(id);
   ensure(price.id === id && price.product === product && price.livemode === live());
   if (!saved && (price.unit_amount !== amount || !matchesTerm(price, term))) {
@@ -57,13 +77,9 @@ async function recurringPrice(client, { amount, term }) {
   }
   ensure(
     price.id &&
-      price.active &&
       price.product === product &&
-      price.currency === "eur" &&
       price.unit_amount === amount &&
-      matchesTerm(price, term) &&
-      price.livemode === live() &&
-      price.tax_behavior !== "exclusive",
+      validPrice(price, term),
   );
   if (!saved && price.id !== id)
     await store().insertMissing("stripePrices", [{ _id: key, price: price.id }]);
@@ -121,8 +137,12 @@ export async function changePlan(user, input, stripe = undefined) {
   );
   const price = await recurringPrice(client, quote);
   await selection(user, input);
-  ensure((await paymentSettings()).enabled, "Los pagos aún no están disponibles.");
-  const nextPlan = { ...quote, price: price.id };
+  const current = await paymentSettings();
+  ensure(
+    current.enabled && current.ready && current.version === settings.version,
+    "Los pagos aún no están disponibles.",
+  );
+  const nextPlan = { ...quote, price: price.id, product: price.product };
   const saved = await store().save("users", { ...user, billing: { ...b, nextPlan } }, user.v);
   try {
     await client.subscriptions.update(
@@ -157,11 +177,12 @@ export async function checkout(user, stripe, input = {}) {
   const quote = await selection(user, input);
   const client = stripe || (await stripeClient());
   const p = await recurringPrice(client, quote);
-  const agreement = { ...quote, price: p.id };
-  let u = await update("users", user._id, (v) => {
+  const agreement = { ...quote, price: p.id, product: p.product };
+  const u = await update("users", user._id, (v) => {
     const b = v.billing || {};
     ensure(
-      tierOverride(v) === "auto" &&
+      v.verifiedAt &&
+        tierOverride(v) === "auto" &&
         !hasPaidPlus(v) &&
         !b.pending &&
         !(b.lock > Date.now()) &&
@@ -173,6 +194,36 @@ export async function checkout(user, stripe, input = {}) {
       billing: { ...b, lock: Date.now() + 90000, checkoutKey: b.checkoutKey || randomUUID() },
     };
   });
+  try {
+    return await startSession(u, client, agreement, input.eligible, settings.version);
+  } catch (error) {
+    // Keep the same Stripe idempotency key if the network failed after creation.
+    await update("users", u._id, (v) => {
+      if (v.billing?.lock !== u.billing.lock || v.billing.pending) return null;
+      return { ...v, billing: { ...v.billing, lock: 0 } };
+    });
+    throw error;
+  }
+}
+
+export function checkoutParameters(customer, owner, price) {
+  const metadata = { politestId: owner };
+  return {
+    customer,
+    mode: "subscription",
+    client_reference_id: owner,
+    currency: "eur",
+    adaptive_pricing: { enabled: false },
+    payment_method_types: ["card"],
+    line_items: [{ price, quantity: 1 }],
+    subscription_data: { metadata },
+    metadata,
+    success_url: url() + "?pago=pendiente",
+    cancel_url: url() + "?pago=volver",
+  };
+}
+
+async function startSession(u, client, agreement, eligible, version) {
   let id = u.billing.customer;
   const metadata = { politestId: u._id };
   if (!id) {
@@ -190,43 +241,35 @@ export async function checkout(user, stripe, input = {}) {
       !subs.data.some((s) => !["canceled", "incomplete_expired"].includes(s.status)),
     "Ya tienes una suscripción pendiente o activa.",
   );
-  await selection(u, { ...quote, eligible: input.eligible });
-  ensure((await paymentSettings()).enabled, "Los pagos aún no están disponibles.");
-  const session = await client.checkout.sessions.create(
-    {
-      customer: id,
-      mode: "subscription",
-      client_reference_id: u._id,
-      currency: "eur",
-      line_items: [{ price: p.id, quantity: 1 }],
-      subscription_data: { metadata },
-      metadata,
-      success_url: url() + "?pago=pendiente",
-      cancel_url: url() + "?pago=volver",
-    },
-    { idempotencyKey: "politest-" + u.billing.checkoutKey + "-" + p.id },
+  await selection(u, { ...agreement, eligible });
+  const current = await paymentSettings();
+  ensure(
+    current.enabled && current.ready && current.version === version,
+    "Los pagos aún no están disponibles.",
   );
-  ensure(session.url && session.livemode === live());
-  await update("users", u._id, (v) => ({
-    ...v,
-    billing: { ...v.billing, lock: 0, pending: session.id, pendingPlan: agreement },
-  }));
+  const session = await client.checkout.sessions.create(
+    checkoutParameters(id, u._id, agreement.price),
+    { idempotencyKey: "politest-" + u.billing.checkoutKey + "-" + agreement.price },
+  );
+  ensure(session.id && session.url && session.livemode === live());
+  await update("users", u._id, (v) => {
+    ensure(v.billing?.lock === u.billing.lock && !v.billing.pending);
+    return {
+      ...v,
+      billing: { ...v.billing, lock: 0, pending: session.id, pendingPlan: agreement },
+    };
+  });
   return { url: session.url };
 }
-export async function portal(user, cancel) {
+export async function portal(user, cancel, stripe = undefined) {
   requireUser(user);
   const b = user.billing;
   ensure(b?.customer && b.subscription);
-  const client = await stripeClient();
+  const client = stripe || (await stripeClient());
   customerOk(user, await client.customers.retrieve(b.customer));
-  const configuration = config.STRIPE_PORTAL_CONFIGURATION;
-  const options = await client.billingPortal.configurations.retrieve(configuration);
-  ensure(
-    options.features.subscription_cancel.enabled &&
-      options.features.subscription_cancel.mode === "at_period_end" &&
-      !options.features.subscription_update?.enabled,
-    "El portal debe permitir cancelar al final del periodo pagado.",
-  );
+  const configuration = config.STRIPE_PORTAL_CONFIGURATION || (await stripeSetup())?.portal;
+  ensure(configuration);
+  validatePortal(await client.billingPortal.configurations.retrieve(configuration));
   const session = await client.billingPortal.sessions.create({
     customer: b.customer,
     configuration,
@@ -242,7 +285,7 @@ export async function portal(user, cancel) {
   });
   return { url: session.url };
 }
-export async function reconcile(user, client) {
+export async function reconcile(user, client, retries = 3) {
   const b = user.billing;
   if (!b?.customer) return user;
   customerOk(user, await client.customers.retrieve(b.customer));
@@ -301,13 +344,13 @@ export async function reconcile(user, client) {
     nextPlan,
     pendingPlan: pending ? b.pendingPlan : null,
     price: agreement?.price ?? config.STRIPE_PRICE_ID,
-    product: config.STRIPE_PRODUCT_ID,
+    product: agreement?.product ?? config.STRIPE_PRODUCT_ID,
     live: s.livemode,
     verified:
       verified ||
       (b.subscription === s.id &&
         b.verified &&
-        b.product === config.STRIPE_PRODUCT_ID &&
+        b.product === (agreement?.product ?? config.STRIPE_PRODUCT_ID) &&
         b.price === (agreement?.price ?? config.STRIPE_PRICE_ID)),
     paidThrough: Math.max(b.subscription === s.id ? b.paidThrough || 0 : 0, through),
     ending: s.cancel_at_period_end || s.status === "canceled",
@@ -325,11 +368,21 @@ export async function reconcile(user, client) {
       ...(b.redemptions || []),
     ];
   }
-  if (s.status === "incomplete_expired") {
+  if (completed && ["incomplete_expired", "canceled"].includes(s.status)) {
+    billing.pendingPlan = null;
     billing.pending = null;
     billing.checkoutKey = null;
   }
-  const updated = await store().save("users", { ...user, billing }, user.v);
+  let updated;
+  try {
+    updated = await store().save("users", { ...user, billing }, user.v);
+  } catch (error) {
+    // Checkout, invoice and subscription events often arrive together.
+    if (error.status !== 409 || !retries) throw error;
+    const latest = await store().get("users", user._id);
+    if (latest?.billing?.customer !== b.customer) throw error;
+    return reconcile(latest, client, retries - 1);
+  }
   if (!b.ending && billing.ending && billing.paidThrough)
     await mail(
       user.email,
@@ -341,20 +394,29 @@ export async function reconcile(user, client) {
 export async function billingEvent(event, client) {
   ensure(event.livemode === live());
   const db = store();
-  let row = await db.get("events", event.id);
-  if (row?.status === "done") return;
-  if (!row)
-    row = await db.save("events", {
-      _id: event.id,
-      created: Date.now(),
-      type: event.type,
-      status: "received",
-    });
-  const obj = event.data.object;
-  const tracked =
-    /^(checkout\.session\.(completed|expired|async_payment_succeeded)|invoice\.(paid|payment_failed)|customer\.subscription\.(created|updated|deleted)|charge\.(refunded|dispute\..+))$/;
+  const previous = await db.get("events", event.id);
+  if (previous?.status === "done") return;
+  if (previous?.status === "received" && previous.started > Date.now() - 60000) return;
+  let row;
   try {
-    if (tracked.test(event.type)) {
+    row = await db.save(
+      "events",
+      {
+        _id: event.id,
+        created: previous?.created ?? Date.now(),
+        started: Date.now(),
+        type: event.type,
+        status: "received",
+      },
+      previous?.v ?? 0,
+    );
+  } catch (error) {
+    if (error.status === 409 && (await db.get("events", event.id))?.status !== "failed") return;
+    throw error;
+  }
+  const obj = event.data.object;
+  try {
+    if (stripeEvents.includes(event.type)) {
       const customer =
         obj.customer ||
         (/dispute/.test(event.type) && obj.charge
@@ -362,15 +424,23 @@ export async function billingEvent(event, client) {
           : null);
       const [u] = customer ? await db.list("users", { "billing.customer": customer }) : [];
       if (u) {
-        await reconcile(u, client);
-        if (event.type === "invoice.payment_failed" && !(await db.get("notifications", obj.id))) {
-          await mail(
+        const updated = await reconcile(u, client);
+        const billing = updated.billing;
+        // An older failure may be delivered after a successful retry or a replacement subscription.
+        if (
+          event.type === "invoice.payment_failed" &&
+          billing.status === "past_due" &&
+          obj.parent?.subscription_details?.subscription === billing.subscription &&
+          !(await db.get("notifications", obj.id))
+        ) {
+          const delivered = await mail(
             u.email,
             "No se pudo renovar la suscripción",
             "Revisa el método de pago en " +
               url() +
               ". El acceso se mantiene hasta el fin del periodo pagado.",
           );
+          ensure(delivered);
           await db.save("notifications", { _id: obj.id, created: Date.now() });
         }
       }

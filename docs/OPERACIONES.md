@@ -71,10 +71,10 @@ El servidor valida los campos y guarda la consulta antes de intentar el envío. 
 
 ## Stripe y correo
 
-1. Instala las dependencias con npm, configura un producto de desarrollo de Passly con precios recurrentes en EUR. Los periodos de renovación son un mes, tres meses y un año. Conserva el identificador de precio original para contratos antiguos sin importe registrado. El servidor verifica la tarifa y crea o reutiliza el precio del producto para cada combinación de importe y periodo. Consulta la [guía de Juniors](JUNIORS.md) y usa las variables de `.env.example`.
-2. Configura Stripe Customer Portal con facturas, actualización del método de pago, cancelación al final del periodo y sin cambios a otros productos. Indica su identificador en `STRIPE_PORTAL_CONFIGURATION`. Habilita recibos en Stripe.
-3. Configura un endpoint de eventos de instantánea en `/api/stripe/webhook` con la versión `2025-11-17.clover` y su secreto de firma. Prueba `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `invoice.paid`, `invoice.payment_failed`, altas, cambios y bajas de suscripciones, reembolsos y disputas.
-4. Programa un POST diario a `/api/billing/reconcile` con cabecera `Authorization` de tipo bearer y `CRON_SECRET` aleatorio. Comprueba que `failed` sea cero. Reintenta los eventos fallidos desde Stripe. Los reembolsos y las disputas quedan señalados para revisión manual.
+1. Sigue la [guía de Stripe](STRIPE.md) para configurar la clave secreta y los nueve precios de Juniors, Plus y Teacher. Mantén separados los datos y las claves de pruebas y producción.
+2. En **Precios** confirma el entorno y la activación. Passly valida los importes y configura el portal y el webhook. Comprueba en Stripe el envío de recibos.
+3. Verifica entregas firmadas a `/api/stripe/webhook` y reintenta las fallidas. Consulta la guía antes de rotar `AUTH_SECRET`.
+4. En Netlify comprueba la conciliación diaria de `/api/billing/reconcile` con `CRON_SECRET`. Verifica que `failed` sea cero. Los reembolsos y las disputas quedan señalados para revisión manual.
 5. Prueba pago, abandono, autenticación adicional, repetición de eventos, cancelación, reactivación y fin de cobertura antes de activar la configuración comercial. Los datos del portal y la cobertura se vuelven a consultar en Stripe. Una redirección no activa Plus.
 6. En producción usa HTTPS, una base dedicada, credenciales ajenas al entorno local, Resend o una conexión SMTP autenticada y un remitente verificado. La activación en vivo requiere `POLITEST_LIVE=yes` y claves de producción. Revisa previamente identidad del titular, impuestos, privacidad, conservación, consentimiento y condiciones de contratación.
 

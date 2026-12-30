@@ -99,6 +99,30 @@ function productionMail(t) {
   return inbox;
 }
 
+test("registration rejects missing or mismatched confirmation before creating an account or sending mail", async (t) => {
+  const inbox = productionMail(t);
+  const password = secret();
+  for (const next of ["/mi-cuenta", "/profesores", "/clase/12345678"]) {
+    for (const confirmPassword of [undefined, "", password + " "]) {
+      await assert.rejects(
+        authenticate("register", {
+          name: "Test",
+          email: "signup@example.test",
+          terms: "yes",
+          eligible: "yes",
+          password,
+          confirmPassword,
+          next,
+        }),
+        { status: 400, message: "Las contraseñas nuevas no coinciden." },
+      );
+    }
+  }
+  assert.equal(inbox.length, 0);
+  assert.equal((await store().list("users")).length, 0);
+  assert.equal((await store().list("sessions")).length, 0);
+});
+
 test("production registration is neutral, requires verification and preserves the return page", async (t) => {
   globalThis.__politestTestAdapter = testStore();
   const inbox = productionMail(t);
@@ -110,6 +134,7 @@ test("production registration is neutral, requires verification and preserves th
     password: secret(),
     next: "/profesores",
   };
+  input.confirmPassword = input.password;
   const first = await authenticate("register", input);
   assert.equal(first.next, undefined);
   assert.deepEqual(await authenticate("register", input), first);
@@ -138,6 +163,7 @@ test("sandbox registration verifies just the owner and keeps reset mail private"
     terms: "yes",
     password: secret(),
   };
+  input.confirmPassword = input.password;
   const other = { email: "other@example.test" };
   await assert.rejects(authenticate("register", { ...input, ...other }), {
     status: 403,

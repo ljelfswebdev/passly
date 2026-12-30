@@ -1,7 +1,8 @@
+import { netlifyContext, productionDeployment } from "./src/lib/deployment.js";
 import { requiresSiteAccess } from "./src/lib/preview-access.js";
 import { connections } from "./src/lib/marketing/connections.js";
 
-if (process.env.VERCEL_ENV === "production") {
+if (productionDeployment()) {
   console.info("Passly marketing configuration", connections());
 }
 
@@ -27,6 +28,7 @@ const securityHeaders = [
 ];
 
 const nextConfig = {
+  env: { PASSLY_NETLIFY_CONTEXT: netlifyContext() },
   poweredByHeader: false,
   devIndicators: false,
   // Include CMS titles, descriptions and canonical links in the initial document head.

@@ -1,3 +1,4 @@
+import { productionDeployment } from "./deployment.js";
 import crypto from "node:crypto";
 
 export const JSON_LIMITS = Object.freeze({
@@ -77,7 +78,7 @@ export function assertTrustedMutation(request) {
     throw new RequestError("El origen de la solicitud no es válido.", 403);
   }
   if (
-    process.env.VERCEL_ENV === "production" &&
+    productionDeployment() &&
     originUrl.origin !== new URL(process.env.NEXT_PUBLIC_SITE_URL).origin
   )
     throw new RequestError("Solicitud de otro origen bloqueada.", 403);

@@ -1,3 +1,4 @@
+import { trialPages } from "../src/lib/launch-content.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { testStore } from "./adapter.js";
@@ -59,4 +60,27 @@ test("standalone, repeated and incomplete papers never inflate complete exam cou
   rows.push(paper("b"), paper("b"));
   assert.equal(examProgress(data, rows).complete.length, 1);
   assert.equal(examProgress(data, rows).partial.length, 0);
+});
+
+test("launch identifies published trial notices and ignores conditional sandbox messages", () => {
+  const settings = {
+    general: { notice: "Versión de prueba" },
+    classroom: { joinNote: "Las clases están en pruebas." },
+    privacidad: { sections: [["Aviso", "Datos pendientes de publicación."]] },
+    condiciones: { sections: [["Planes", "Actualmente no admitimos pagos."]] },
+    cookies: { sections: [["Versión de prueba", "Texto"]] },
+    pricing: { comingSoon: "Próximamente" },
+    account: { register: { testMailNotice: "El registro está en pruebas." } },
+  };
+  assert.deepEqual(trialPages(settings), [
+    "general",
+    "clases",
+    "privacidad",
+    "condiciones",
+    "cookies",
+  ]);
+  assert.deepEqual(
+    trialPages({ general: { notice: "Pruebas de nivel" }, account: settings.account }),
+    [],
+  );
 });
